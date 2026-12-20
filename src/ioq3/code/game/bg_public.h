@@ -264,6 +264,11 @@ typedef enum {
 #define EF_TEAMVOTED		0x00080000		// already cast a team vote
 
 // NOTE: may not have more than 16
+// minimods: antigravity gun settings
+#define ANTIGRAV_DURATION	5000	// ms of inverted gravity per hit
+#define ANTIGRAV_FIRE_TIME	700		// ms between shots
+#define ANTIGRAV_SPEED		1100	// projectile speed
+
 typedef enum {
 	PW_NONE,
 
@@ -283,6 +288,8 @@ typedef enum {
 	PW_DOUBLER,
 	PW_AMMOREGEN,
 	PW_INVULNERABILITY,
+
+	PW_ANTIGRAV,		// minimods: gravity inverted until this time
 
 	PW_NUM_POWERUPS
 
@@ -319,6 +326,8 @@ typedef enum {
 	WP_PROX_LAUNCHER,
 	WP_CHAINGUN,
 #endif
+
+	WP_ANTIGRAV,		// minimods: antigravity gun
 
 	WP_NUM_WEAPONS
 } weapon_t;

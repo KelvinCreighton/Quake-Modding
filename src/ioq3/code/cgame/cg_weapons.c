@@ -792,6 +792,15 @@ void CG_RegisterWeapon( int weaponNum ) {
 		cgs.media.railRingsShader = trap_R_RegisterShader( "railDisc" );
 		break;
 
+	case WP_ANTIGRAV:	// minimods: plasma gun sounds, green light
+		weaponInfo->missileSound = trap_S_RegisterSound( "sound/weapons/plasma/lasfly.wav", qfalse );
+		weaponInfo->missileDlight = 150;
+		MAKERGB( weaponInfo->missileDlightColor, 0.3f, 1.0f, 0.3f );
+		MAKERGB( weaponInfo->flashDlightColor, 0.3f, 1.0f, 0.3f );
+		weaponInfo->flashSound[0] = trap_S_RegisterSound( "sound/weapons/plasma/hyprbf1a.wav", qfalse );
+		cgs.media.plasmaExplosionShader = trap_R_RegisterShader( "plasmaExplosion" );
+		break;
+
 	case WP_RAILGUN:
 		weaponInfo->readySound = trap_S_RegisterSound( "sound/weapons/railgun/rg_hum.wav", qfalse );
 		MAKERGB( weaponInfo->flashDlightColor, 1, 0.5f, 0 );
@@ -1848,6 +1857,17 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 		mark = cgs.media.energyMarkShader;
 		radius = 16;
 		break;
+	case WP_ANTIGRAV:	// minimods
+		mod = cgs.media.ringFlashModel;
+		shader = cgs.media.plasmaExplosionShader;
+		sfx = cgs.media.sfx_plasmaexp;
+		mark = cgs.media.energyMarkShader;
+		radius = 24;
+		light = 200;
+		lightColor[0] = 0.3f;
+		lightColor[1] = 1.0f;
+		lightColor[2] = 0.3f;
+		break;
 	case WP_BFG:
 		mod = cgs.media.dishFlashModel;
 		shader = cgs.media.bfgExplosionShader;
@@ -1943,6 +1963,11 @@ CG_MissileHitPlayer
 =================
 */
 void CG_MissileHitPlayer( int weapon, vec3_t origin, vec3_t dir, int entityNum ) {
+	if ( weapon == WP_ANTIGRAV ) {	// minimods: no blood, just the green flash
+		CG_MissileHitWall( weapon, 0, origin, dir, IMPACTSOUND_FLESH );
+		return;
+	}
+
 	CG_Bleed( origin, entityNum );
 
 	// some weapons will make an explosion with the blood, while

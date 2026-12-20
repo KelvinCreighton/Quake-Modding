@@ -422,6 +422,18 @@ void Weapon_Plasmagun_Fire (gentity_t *ent) {
 /*
 ======================================================================
 
+ANTIGRAVITY GUN (minimods)
+
+======================================================================
+*/
+
+void Weapon_Antigrav_Fire (gentity_t *ent) {
+	fire_antigrav (ent, muzzle, forward);
+}
+
+/*
+======================================================================
+
 RAILGUN
 
 ======================================================================
@@ -864,6 +876,9 @@ void FireWeapon( gentity_t *ent ) {
 		break;
 	case WP_GRAPPLING_HOOK:
 		Weapon_GrapplingHook_Fire( ent );
+		break;
+	case WP_ANTIGRAV:
+		Weapon_Antigrav_Fire( ent );
 		break;
 #ifdef MISSIONPACK
 	case WP_NAILGUN:

@@ -40,6 +40,12 @@ Zip the *contents* of the mod folder, rename it to something like
 `zz-mymod.pk3`, and put it in a folder called `mymod/` in anyone's Quake 3
 install. Never include files from `pak0.pk3` in a mod you share.
 
+## Mods that change game code
+
+`minimods/` holds mini mods that change the game's code (new weapons,
+different rules). The code is in `src/ioq3/code/` and gets compiled with
+`./src/build.sh`. See [minimods/README.md](minimods/README.md).
+
 ## Notes
 
 - `example/` is a starter mod with no code: it only changes gravity and speed in

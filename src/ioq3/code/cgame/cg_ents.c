@@ -468,6 +468,15 @@ static void CG_Missile( centity_t *cent ) {
 	VectorCopy( cent->lerpOrigin, ent.origin);
 	VectorCopy( cent->lerpOrigin, ent.oldorigin);
 
+	if ( cent->currentState.weapon == WP_ANTIGRAV ) {	// minimods
+		ent.reType = RT_SPRITE;
+		ent.radius = 20;
+		ent.rotation = cg.time * 0.36f;		// slow spin
+		ent.customShader = cgs.media.antigravBallShader;
+		trap_R_AddRefEntityToScene( &ent );
+		return;
+	}
+
 	if ( cent->currentState.weapon == WP_PLASMAGUN ) {
 		ent.reType = RT_SPRITE;
 		ent.radius = 16;

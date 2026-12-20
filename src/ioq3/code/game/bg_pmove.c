@@ -50,6 +50,22 @@ int		c_pmove = 0;
 
 /*
 ===============
+PM_Gravity
+
+minimods: gravity to apply this frame. Negative (pulls up) while the
+player is under the antigravity gun's effect. ps->gravity itself stays
+positive because the engine networks it as an unsigned number.
+===============
+*/
+float PM_Gravity( void ) {
+	if ( pm->ps->powerups[PW_ANTIGRAV] > pm->ps->commandTime ) {
+		return -pm->ps->gravity;
+	}
+	return pm->ps->gravity;
+}
+
+/*
+===============
 PM_AddEvent
 
 ===============
@@ -453,7 +469,7 @@ static void PM_WaterJumpMove( void ) {
 
 	PM_StepSlideMove( qtrue );
 
-	pm->ps->velocity[2] -= pm->ps->gravity * pml.frametime;
+	pm->ps->velocity[2] -= PM_Gravity() * pml.frametime;
 	if (pm->ps->velocity[2] < 0) {
 		// cancel as soon as we are falling down again
 		pm->ps->pm_flags &= ~PMF_ALL_TIMES;
@@ -780,7 +796,7 @@ static void PM_WalkMove( void ) {
 	//Com_Printf("velocity1 = %1.1f\n", VectorLength(pm->ps->velocity));
 
 	if ( ( pml.groundTrace.surfaceFlags & SURF_SLICK ) || pm->ps->pm_flags & PMF_TIME_KNOCKBACK ) {
-		pm->ps->velocity[2] -= pm->ps->gravity * pml.frametime;
+		pm->ps->velocity[2] -= PM_Gravity() * pml.frametime;
 	} else {
 		// don't reset the z velocity for slopes
 //		pm->ps->velocity[2] = 0;
@@ -1106,6 +1122,15 @@ PM_GroundTrace
 static void PM_GroundTrace( void ) {
 	vec3_t		point;
 	trace_t		trace;
+
+	// minimods: with inverted gravity the floor can't hold you
+	if ( PM_Gravity() < 0 ) {
+		PM_GroundTraceMissed();
+		pm->ps->groundEntityNum = ENTITYNUM_NONE;
+		pml.groundPlane = qfalse;
+		pml.walking = qfalse;
+		return;
+	}
 
 	point[0] = pm->ps->origin[0];
 	point[1] = pm->ps->origin[1];
@@ -1673,6 +1698,9 @@ static void PM_Weapon( void ) {
 		break;
 	case WP_GRAPPLING_HOOK:
 		addTime = 400;
+		break;
+	case WP_ANTIGRAV:
+		addTime = ANTIGRAV_FIRE_TIME;
 		break;
 #ifdef MISSIONPACK
 	case WP_NAILGUN:

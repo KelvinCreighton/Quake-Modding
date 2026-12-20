@@ -57,12 +57,23 @@ game/                  the game install, shared by both platforms
     *.so / *.dll       same game code as native libraries
 mods/                  YOUR MODS: one folder per mod (see mods/README.md)
   example/             starter mod (low gravity)
+  minimods/            collection of code mini mods with on/off switches
+src/
+  ioq3/                ioquake3 game source (game rules, client effects, menus)
+  build.sh             compiles it into mods/minimods/vm/*.qvm (Linux)
 home/                  your configs, screenshots, demos, logs (made on first run, not in git)
 ```
 
 The launchers set `fs_homepath` to `home/`, so everything the game writes stays in
 this folder instead of `~/.q3a` or `%APPDATA%\Quake3`. They also point the engine's
 extra search path (`fs_steampath`) at `mods/`, so it reads mods straight from there.
+
+## Changing game code
+
+The game code lives in `src/ioq3/code/` (`game/` = server rules,
+`cgame/` = what players see and hear). After editing, run `./src/build.sh`.
+It needs `gcc` and `make` (`sudo apt install build-essential`), and builds
+`.qvm` files that run on Linux and Windows.
 
 ## Versions
 

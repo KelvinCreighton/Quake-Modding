@@ -2516,6 +2516,26 @@ void CG_DrawTimedMenus( void ) {
 #endif
 /*
 =================
+CG_DrawAntigrav
+
+minimods: big countdown while your gravity is inverted
+=================
+*/
+static void CG_DrawAntigrav( void ) {
+	int		left;
+	char	*s;
+	vec4_t	color = { 0.3f, 1.0f, 0.3f, 1.0f };
+
+	left = cg.snap->ps.powerups[PW_ANTIGRAV] - cg.time;
+	if ( left <= 0 ) {
+		return;
+	}
+	s = va( "ANTIGRAVITY %i", left / 1000 + 1 );
+	CG_DrawBigStringColor( 320 - CG_DrawStrlen( s ) * BIGCHAR_WIDTH / 2, 100, s, color );
+}
+
+/*
+=================
 CG_Draw2D
 =================
 */
@@ -2574,6 +2594,7 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 				CG_DrawCrosshair();
 			CG_DrawCrosshairNames();
 			CG_DrawWeaponSelect();
+			CG_DrawAntigrav();
 
 #ifndef MISSIONPACK
 			CG_DrawHoldableItem();
