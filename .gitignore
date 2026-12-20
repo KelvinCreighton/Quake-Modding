@@ -1,0 +1,11 @@
+# Retail game data: copyrighted by id Software, never commit it (see README)
+game/baseq3/pak0.pk3
+game/missionpack/pak0.pk3
+
+# Per-user game data written by the launchers (configs, screenshots, demos, logs)
+home/
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini

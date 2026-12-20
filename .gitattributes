@@ -1,0 +1,14 @@
+# Scripts: correct line endings on each platform
+*.sh   text eol=lf
+*.bat  text eol=crlf
+*.cfg  text
+*.md   text
+
+# Game and engine files: never touch these
+*.pk3  binary
+*.qvm  binary
+*.dll  binary
+*.so   binary
+*.exe  binary
+game/ioquake3.x86_64  binary
+game/ioq3ded.x86_64   binary
