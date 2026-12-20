@@ -18,6 +18,9 @@ cd Quake-Modding
 | Linux    | `./play.sh`      |
 | Windows  | double-click `play.bat` |
 
+To play one of your mods, add its folder name from `mods/`: `./play.sh example`
+or `play.bat example`. See [mods/README.md](mods/README.md) for how to make one.
+
 Extra arguments go straight to the game, e.g. `./play.sh +map q3dm17` or
 `play.bat +set r_mode -1 +set r_customwidth 2560 +set r_customheight 1440`.
 
@@ -52,11 +55,14 @@ game/                  the game install, shared by both platforms
     pak1-8.pk3         official 1.32 point-release patch data
     vm/*.qvm           game code (cgame, qagame, ui), platform independent
     *.so / *.dll       same game code as native libraries
+mods/                  YOUR MODS: one folder per mod (see mods/README.md)
+  example/             starter mod (low gravity)
 home/                  your configs, screenshots, demos, logs (made on first run, not in git)
 ```
 
 The launchers set `fs_homepath` to `home/`, so everything the game writes stays in
-this folder instead of `~/.q3a` or `%APPDATA%\Quake3`.
+this folder instead of `~/.q3a` or `%APPDATA%\Quake3`. They also point the engine's
+extra search path (`fs_steampath`) at `mods/`, so it reads mods straight from there.
 
 ## Versions
 

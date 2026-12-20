@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Launch Quake III Arena (ioquake3) from this repo on Linux.
-# Any extra arguments are passed to the game, e.g.:  ./play.sh +map q3dm17
+#   ./play.sh                      play normal Quake 3
+#   ./play.sh example              play the mod in mods/example
+#   ./play.sh example +map q3dm17  extra arguments are passed to the game
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 REPO="$PWD"
@@ -37,6 +39,26 @@ if ldd ./game/ioquake3.x86_64 2>/dev/null | grep -q 'libSDL2.*not found'; then
     exit 1
 fi
 
+# Optional first argument: name of a mod folder in mods/
+MOD_ARGS=()
+if [ $# -gt 0 ] && [[ "$1" != +* ]]; then
+    if [ ! -d "mods/$1" ]; then
+        echo "ERROR: no mod named '$1'. Mods in mods/:"
+        ls -1 mods | grep -v '\.md$' | sed 's/^/    /'
+        exit 1
+    fi
+    MOD_ARGS=(+set fs_game "$1")
+    shift
+fi
+
 # Keep configs, screenshots and logs inside the repo (home/, ignored by git)
 mkdir -p home
-exec ./game/ioquake3.x86_64 +set fs_basepath "$REPO/game" +set fs_homepath "$REPO/home" "$@"
+# fs_steampath is the engine's extra search path; we point it at mods/ so the
+# game reads your mods straight from there. sv_pure 0 lets it load loose
+# (un-zipped) files, so you can edit a mod without packing it into a .pk3.
+exec ./game/ioquake3.x86_64 \
+    +set fs_basepath "$REPO/game" \
+    +set fs_homepath "$REPO/home" \
+    +set fs_steampath "$REPO/mods" \
+    +set sv_pure 0 \
+    "${MOD_ARGS[@]}" "$@"
