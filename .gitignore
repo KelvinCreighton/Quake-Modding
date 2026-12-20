@@ -9,3 +9,6 @@ home/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Build output from src/build.sh
+src/ioq3/build/
