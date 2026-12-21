@@ -54,11 +54,9 @@ fi
 # Keep configs, screenshots and logs inside the repo (home/, ignored by git)
 mkdir -p home
 # fs_steampath is the engine's extra search path; we point it at mods/ so the
-# game reads your mods straight from there. sv_pure 0 lets it load loose
-# (un-zipped) files, so you can edit a mod without packing it into a .pk3.
+# game finds your mods there (and lists them in the Mods menu).
 exec ./game/ioquake3.x86_64 \
     +set fs_basepath "$REPO/game" \
     +set fs_homepath "$REPO/home" \
     +set fs_steampath "$REPO/mods" \
-    +set sv_pure 0 \
     "${MOD_ARGS[@]}" "$@"

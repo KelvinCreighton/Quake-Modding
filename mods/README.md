@@ -1,14 +1,16 @@
 # Your mods
 
-Each folder in here is one mod. The launchers make the game read these folders
-directly, so you can edit files and see the result without copying anything.
+Each folder in here is one mod. The launchers tell the game to look in here,
+so you don't need to copy anything into the game folder.
 
 ```
 ./play.sh example        (Linux)
 play.bat example         (Windows)
 ```
 
-You can also choose a mod in the game's **Mods** menu.
+A mod shows up in the game's **Mods** menu only if its folder contains a
+`.pk3` file (like `minimods/`). Loose-file mods like `example/` still work
+from the command line.
 
 ## Start a new mod
 
@@ -51,5 +53,8 @@ different rules). The code is in `src/ioq3/code/` and gets compiled with
 - `example/` is a starter mod with no code: it only changes gravity and speed in
   `autoexec.cfg`.
 - Settings the game saves while a mod is running go to `home/<modname>/`, not here.
-- The launchers turn off `sv_pure` so loose (un-zipped) files load. Online
-  servers you join may still require `.pk3` files.
+- Servers are *pure* by default: in a multiplayer game, only files inside
+  `.pk3`s (plus `.cfg` files) are used, and everyone joining must have the
+  exact same `.pk3`s as the server. Loose art or code won't load there.
+- `autoexec.cfg` must stay a loose file: the game refuses to run one from
+  inside a `.pk3`.

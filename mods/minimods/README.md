@@ -7,37 +7,40 @@ setting (a *cvar*) that you can change in the console (press `~`).
 ./play.sh minimods
 ```
 
+or start the game normally and pick **Minimods** in the **Mods** menu.
+
 | Mini mod        | Switch          | Default | What it does |
 |-----------------|-----------------|---------|--------------|
-| Antigravity gun | `mm_antigrav`   | 1 (on)  | A green railgun (weapon 11, key `g`) that fires exactly like the railgun, but instead of doing damage it flips the target's gravity for 5 seconds: they fall *up*, stick to the ceiling, then drop back down. Unlimited ammo. On maps where it's placed as a pickup (see `maps/`), that's the only way to get it. On other maps everyone spawns with it. |
+| Antigravity gun | `mm_antigrav`   | 1 (on)  | A green railgun (weapon 11, key `g`) that fires exactly like the railgun, but instead of doing damage it flips the target's gravity for 5 seconds: they fall *up*, stick to the ceiling, then drop back down. Unlimited ammo. On maps where it's placed as a pickup (see `src/minimods/maps/`), that's the only way to get it. On other maps everyone spawns with it. |
 
 Type e.g. `mm_antigrav 0` in the console to turn one off. Switches are saved,
 and most take effect the next time you respawn (or type `map_restart`).
 
 ## How it's built
 
-The mini mods are changes to the game code in `src/ioq3/code/`, marked with
-`minimods` comments. After changing the code, rebuild with:
+The files you edit live in `src/`, and this folder only holds the result:
+
+| Where | What |
+|-------|------|
+| `src/ioq3/code/` | game code; mini mod changes are marked with `minimods` comments |
+| `src/minimods/scripts/minimods.shader` | materials for the mini mods' effects |
+| `src/minimods/maps/<map>.add` | extra items added to maps (see below) |
+| `mods/minimods/minimods.pk3` | **built** by `./src/build.sh`: the compiled code plus everything in `src/minimods/` |
+| `mods/minimods/autoexec.cfg` | key bindings run when the mod loads (must stay outside the .pk3) |
+| `mods/minimods/description.txt` | name shown in the Mods menu |
+
+After changing anything in `src/`, run:
 
 ```
 ./src/build.sh
 ```
 
-This writes `vm/qagame.qvm` (server rules) and `vm/cgame.qvm` (what you see
-and hear) into this folder. QVM files run on Linux and Windows, so building
-on Linux is enough.
-
-| File / folder            | What it is                                  |
-|--------------------------|---------------------------------------------|
-| `vm/*.qvm`               | compiled game code (built by `src/build.sh`) |
-| `scripts/minimods.shader`| materials for the mini mods' effects         |
-| `autoexec.cfg`           | key bindings and messages run when the mod loads |
-| `maps/<map>.add`         | extra items/entities added to a map when it loads (see below) |
-| `description.txt`        | name shown in the Mods menu                  |
+then restart the map. The .pk3 runs on Linux and Windows, so building on
+Linux is enough. Commit the new `minimods.pk3` so others get the change.
 
 ## Adding items to maps (`maps/<map>.add`)
 
-`maps/q3tourney6.add` puts an antigravity gun on pillar A2 in each base of
+`src/minimods/maps/q3tourney6.add` puts an antigravity gun on pillar A2 in each base of
 q3tourney6. A `.add` file lists extra entities in the same format a map file
 uses, so it works for any item or entity:
 
@@ -53,6 +56,7 @@ uses, so it works for any item or entity:
 - To find a spot, stand there in-game and type `viewpos` in the console.
 - Any item name works, e.g. `weapon_rocketlauncher`, `item_quad`, `item_armor_body`.
 - The original map file is not changed.
+- Run `./src/build.sh` afterwards to pack it into the mod.
 
 ## Antigravity gun: where the code is
 

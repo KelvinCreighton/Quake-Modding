@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Build the minimods game code (QVMs) and copy it into mods/minimods/vm/.
+# Build the minimods mod: compile the game code (QVMs) and pack it, together
+# with everything in src/minimods/, into mods/minimods/minimods.pk3.
 # QVMs run on both Linux and Windows, so building on Linux is enough.
 #   ./src/build.sh          build
 #   ./src/build.sh clean    delete build output first
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 SRC="$PWD/ioq3"
-OUT="$PWD/../mods/minimods/vm"
+OUT="$PWD/../mods/minimods/minimods.pk3"
 
 if [ "${1:-}" = clean ]; then
     rm -rf "$SRC/build"
@@ -18,9 +19,12 @@ make -C "$SRC" -j"$(nproc)" \
     2>&1 | grep -E 'code/(game|cgame|q3_ui|qcommon)/.*(error|warning)|Q3ASM' || true
 
 VM=$(ls -d "$SRC"/build/release-*/baseq3/vm)
-mkdir -p "$OUT"
+STAGE="$SRC/build/minimods-stage"
+rm -rf "$STAGE" && mkdir -p "$STAGE/vm"
 for f in qagame cgame; do
     [ -f "$VM/$f.qvm" ] || { echo "BUILD FAILED: $f.qvm missing"; exit 1; }
-    cp "$VM/$f.qvm" "$OUT/"
+    cp "$VM/$f.qvm" "$STAGE/vm/"
 done
-echo "Built: mods/minimods/vm/qagame.qvm cgame.qvm"
+
+echo "Packing mods/minimods/minimods.pk3:"
+python3 -I "$PWD/pack.py" "$OUT" "$PWD/minimods" "$STAGE"

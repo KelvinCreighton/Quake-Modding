@@ -21,6 +21,8 @@ cd Quake-Modding
 To play one of your mods, add its folder name from `mods/`: `./play.sh example`
 or `play.bat example`. See [mods/README.md](mods/README.md) for how to make one.
 
+You can also start the game normally and load a mod from the **Mods** menu.
+
 Extra arguments go straight to the game, e.g. `./play.sh +map q3dm17` or
 `play.bat +set r_mode -1 +set r_customwidth 2560 +set r_customheight 1440`.
 
@@ -58,11 +60,38 @@ game/                  the game install, shared by both platforms
 mods/                  YOUR MODS: one folder per mod (see mods/README.md)
   example/             starter mod (low gravity)
   minimods/            collection of code mini mods with on/off switches
+    minimods.pk3       built by src/build.sh, don't edit
 src/
   ioq3/                ioquake3 game source (game rules, client effects, menus)
-  build.sh             compiles it into mods/minimods/vm/*.qvm (Linux)
+  minimods/            minimods files you edit (shaders, map .add files)
+  build.sh             compiles the code and packs mods/minimods/minimods.pk3 (Linux)
 home/                  your configs, screenshots, demos, logs (made on first run, not in git)
 ```
+
+## Playing together on a LAN
+
+Everyone needs this repo (same version: `git pull` first) and their own `pak0.pk3`.
+
+**Host**
+1. Start the game (`./play.sh` or `play.bat`).
+2. **Mods** → **Minimods** → **Load**.
+3. **Multiplayer** → **Create** → pick a map (e.g. *The Very End of You*,
+   q3tourney6), add bots if you like, then **Fight**.
+4. Tell the others your IP address (`hostname -I` on Linux, `ipconfig` on Windows).
+
+**Everyone else**
+- **Multiplayer** → set *Servers* to **Local** → pick the game, or
+- `./play.sh +connect 192.168.1.x` (Windows: `play.bat +connect 192.168.1.x`).
+
+The game switches to the host's mod by itself. Servers are *pure*: if someone's
+`minimods.pk3` differs from the host's, they're refused with an error about
+invalid pk3 files, so run `git pull` and try again.
+
+The host's firewall must allow UDP port 27960 (Linux: `sudo ufw allow 27960/udp`;
+Windows asks the first time). A game hosted this way isn't visible on the
+internet unless you forward that port on your router.
+
+## Launcher details
 
 The launchers set `fs_homepath` to `home/`, so everything the game writes stays in
 this folder instead of `~/.q3a` or `%APPDATA%\Quake3`. They also point the engine's
@@ -72,8 +101,8 @@ extra search path (`fs_steampath`) at `mods/`, so it reads mods straight from th
 
 The game code lives in `src/ioq3/code/` (`game/` = server rules,
 `cgame/` = what players see and hear). After editing, run `./src/build.sh`.
-It needs `gcc` and `make` (`sudo apt install build-essential`), and builds
-`.qvm` files that run on Linux and Windows.
+It needs `gcc`, `make` and `python3` (`sudo apt install build-essential python3`),
+and builds `mods/minimods/minimods.pk3`, which runs on Linux and Windows.
 
 ## Versions
 

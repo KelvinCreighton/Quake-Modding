@@ -57,6 +57,5 @@ goto argloop
 rem Keep configs, screenshots and logs inside the repo (home\, ignored by git)
 if not exist home mkdir home
 rem fs_steampath is the engine's extra search path; we point it at mods\ so the
-rem game reads your mods straight from there. sv_pure 0 lets it load loose
-rem (un-zipped) files, so you can edit a mod without packing it into a .pk3.
-start "" "game\ioquake3.x86_64.exe" +set fs_basepath "%~dp0game" +set fs_homepath "%~dp0home" +set fs_steampath "%~dp0mods" +set sv_pure 0 %MODARG%%ARGS%
+rem game finds your mods there (and lists them in the Mods menu).
+start "" "game\ioquake3.x86_64.exe" +set fs_basepath "%~dp0game" +set fs_homepath "%~dp0home" +set fs_steampath "%~dp0mods" %MODARG%%ARGS%
