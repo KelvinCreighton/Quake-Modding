@@ -66,9 +66,20 @@ for py in "$PWD"/maps/*.py; do
         ln -sfn "$PWD/../game/baseq3" "$MAPS/fs/baseq3"
         for d in scripts textures; do ln -sfn "$PWD/minimods/$d" "$MAPS/fs/minimods/$d"; done
         Q=("$BIN/q3map2.x86_64" -game quake3 -fs_basepath "$MAPS/fs" -fs_game minimods)
-        echo "Compiling map $name (log: src/ioq3/build/maps/$name.log)"
         Q3MAP2="$BIN/q3map2.x86_64" Q3FS="$MAPS/fs" \
             python3 -I "$py" "$MAPS/$name.map" "$MAPS/$name.$shot" > "$MAPS/$name.log"
+        # If only items/spawn points etc. changed (not brushes or lights), just
+        # swap the entity list into the old .bsp instead of a full compile.
+        geo=$(python3 -I "$PWD/tools/geometry_hash.py" "$MAPS/$name.map")
+        if [ -f "$MAPS/$name.bsp" ] && [ "$(cat "$MAPS/$name.geo" 2>/dev/null)" = "$geo" ]; then
+            echo "Updating items in map $name (log: src/ioq3/build/maps/$name.log)"
+            # (bot navigation is tied to the exact .bsp, so it's rebuilt too)
+            { "${Q[@]}" -bsp -onlyents "$MAPS/$name.map" &&
+              (cd "$MAPS" && "$BIN/mbspc.x86_64" -forcesidesvisible -bsp2aas "$name.bsp"); } \
+                >> "$MAPS/$name.log" 2>&1 || { echo "MAP BUILD FAILED, see the log"; exit 1; }
+        else
+        echo "Compiling map $name (log: src/ioq3/build/maps/$name.log)"
+        rm -f "$MAPS/$name.geo"
         {
             "${Q[@]}" -meta -flares "$MAPS/$name.map" &&
             "${Q[@]}" -vis -saveprt "$MAPS/$name.map" &&
@@ -76,6 +87,8 @@ for py in "$PWD"/maps/*.py; do
             (cd "$MAPS" && "$BIN/mbspc.x86_64" -forcesidesvisible -bsp2aas "$name.bsp")
         } >> "$MAPS/$name.log" 2>&1 || { echo "MAP BUILD FAILED, see the log"; exit 1; }
         if grep -q 'leaked' "$MAPS/$name.log"; then echo "MAP $name LEAKS, see the log"; exit 1; fi
+        echo "$geo" > "$MAPS/$name.geo"
+        fi
     fi
     cp "$MAPS/$name.bsp" "$MAPS/$name.aas" "$dest/maps/"
     cp "$MAPS/$name.$shot" "$dest/levelshots/"
