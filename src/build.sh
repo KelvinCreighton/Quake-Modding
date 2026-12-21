@@ -14,16 +14,27 @@ if [ "${1:-}" = clean ]; then
     rm -rf "$SRC/build"
 fi
 
+# Full compiler output goes to src/ioq3/build/build.log; problems are shown.
+mkdir -p "$SRC/build"
+LOG="$SRC/build/build.log"
+set +e
 make -C "$SRC" -j"$(nproc)" \
     BUILD_CLIENT=0 BUILD_SERVER=0 BUILD_GAME_SO=0 BUILD_GAME_QVM=1 \
-    BUILD_MISSIONPACK=0 BUILD_AUTOUPDATER=0 \
-    2>&1 | grep -E 'code/(game|cgame|q3_ui|qcommon)/.*(error|warning)|Q3ASM' || true
+    BUILD_MISSIONPACK=0 BUILD_AUTOUPDATER=0 > "$LOG" 2>&1
+MAKE_STATUS=$?
+set -e
+grep -E '^Q3ASM|code/(game|cgame|q3_ui|qcommon)/[^ ]*\.[ch]:[0-9]+|\.asm:[0-9]+|[Ee]rror' "$LOG" \
+    | grep -vE '^ +-|Werror' | head -40 || true
+if [ "$MAKE_STATUS" -ne 0 ]; then
+    echo "BUILD FAILED (make exit $MAKE_STATUS). Full log: src/ioq3/build/build.log"
+    exit 1
+fi
 
 VM=$(ls -d "$SRC"/build/release-*/baseq3/vm)
 STAGE="$SRC/build/minimods-stage"
 rm -rf "$STAGE" && mkdir -p "$STAGE/vm"
 for f in qagame cgame; do
-    [ -f "$VM/$f.qvm" ] || { echo "BUILD FAILED: $f.qvm missing"; exit 1; }
+    [ -f "$VM/$f.qvm" ] || { echo "BUILD FAILED: $f.qvm missing. Full log: src/ioq3/build/build.log"; exit 1; }
     cp "$VM/$f.qvm" "$STAGE/vm/"
 done
 
