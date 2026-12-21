@@ -1,0 +1,7 @@
+{
+map "mm_end4"
+longname "The Very End of Four"
+bots "sarge visor anarki"
+fraglimit 20
+type "ffa tourney"
+}

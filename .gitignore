@@ -12,3 +12,6 @@ desktop.ini
 
 # Build output from src/build.sh
 src/ioq3/build/
+
+# Map tools downloaded by src/tools/get-map-tools.sh
+src/tools/netradiant/
