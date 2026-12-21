@@ -520,64 +520,65 @@ static void G_BlackHolePull( gentity_t *hole, vec3_t center ) {
 
 /*
 ================
-G_HomeRocket
+G_GuideRocket
 
-minimods (mm_homing): turn a rocket towards the visible enemy closest to its
-path. The turn rate is limited, so it can be dodged.
+minimods (mm_guided): a rocket steers towards the line its shooter is pointing
+along and then follows it. The turn rate is limited, so it lags behind the
+mouse. It flies straight on while the shooter is dead or frozen.
 ================
 */
-static void G_HomeRocket( gentity_t *ent ) {
-	int			i;
-	float		dot, dist, maxTurn, bestDot = HOMING_CONE;
-	vec3_t		dir, want, side, best;
-	qboolean	found = qfalse;
-	trace_t		tr;
+static void G_GuideRocket( gentity_t *ent ) {
+	gentity_t	*owner = ent->parent;
+	float		dot, along, maxTurn;
+	vec3_t		dir, aim, eye, want, side;
+
+	if ( !owner || !owner->inuse || !owner->client || owner->health <= 0
+		|| owner->client->ps.pm_type != PM_NORMAL
+		|| owner->client->ps.powerups[PW_FROZEN] > level.time ) {
+		return;
+	}
 
 	VectorCopy( ent->s.pos.trDelta, dir );
 	VectorNormalize( dir );
-	VectorCopy( dir, best );
 
-	for ( i = 0 ; i < level.maxclients ; i++ ) {
-		gentity_t	*p = &g_entities[i];
-
-		if ( !p->inuse || !p->client || p == ent->parent || p->health <= 0
-			|| p->client->ps.pm_type != PM_NORMAL
-			|| p->client->ps.powerups[PW_FROZEN] > level.time
-			|| p->client->ps.powerups[PW_INVIS] > level.time
-			|| ( ent->parent && OnSameTeam( p, ent->parent ) ) ) {
-			continue;
-		}
-		VectorSubtract( p->r.currentOrigin, ent->r.currentOrigin, want );
-		dist = VectorNormalize( want );
-		dot = DotProduct( dir, want );
-		if ( dist > HOMING_RANGE || dot <= bestDot ) {
-			continue;
-		}
-		trap_Trace( &tr, ent->r.currentOrigin, NULL, NULL, p->r.currentOrigin, ent->s.number, MASK_SOLID );
-		if ( tr.fraction < 1.0f ) {
-			continue;		// behind a wall
-		}
-		bestDot = dot;
-		VectorCopy( want, best );
-		found = qtrue;
+	// the spot on the aim line a bit further along than the rocket is
+	AngleVectors( owner->client->ps.viewangles, aim, NULL, NULL );
+	VectorCopy( owner->client->ps.origin, eye );
+	eye[2] += owner->client->ps.viewheight;
+	VectorSubtract( ent->r.currentOrigin, eye, want );
+	along = DotProduct( want, aim );
+	if ( along < 0 ) {
+		along = 0;
 	}
-	if ( !found ) {
-		return;				// nobody to follow: straight on
-	}
+	VectorMA( eye, along + GUIDED_LOOKAHEAD, aim, want );
+	VectorSubtract( want, ent->r.currentOrigin, want );
+	VectorNormalize( want );
 
-	maxTurn = DEG2RAD( HOMING_TURN_RATE ) * ( level.time - level.previousTime ) * 0.001f;
-	if ( bestDot < cos( maxTurn ) ) {
+	maxTurn = DEG2RAD( GUIDED_TURN_RATE ) * ( level.time - level.previousTime ) * 0.001f;
+	dot = DotProduct( dir, want );
+	if ( dot < cos( maxTurn ) ) {
 		// too far round for one frame: turn as much as allowed
-		VectorMA( best, -bestDot, dir, side );
-		VectorNormalize( side );
-		VectorScale( dir, cos( maxTurn ), best );
-		VectorMA( best, sin( maxTurn ), side, best );
+		if ( dot < -0.8f && fabs( dir[2] ) < 0.9f ) {
+			// turning right around: swing round sideways, not over the top or
+			// down into the floor
+			VectorSet( side, dir[1], -dir[0], 0 );
+			if ( DotProduct( side, want ) < 0 ) {
+				VectorNegate( side, side );
+			}
+		} else {
+			VectorMA( want, -dot, dir, side );
+		}
+		if ( VectorNormalize( side ) < 0.001f ) {
+			PerpendicularVector( side, dir );
+		}
+		VectorScale( dir, cos( maxTurn ), want );
+		VectorMA( want, sin( maxTurn ), side, want );
 	}
 
 	// carry on from here in the new direction
 	VectorCopy( ent->r.currentOrigin, ent->s.pos.trBase );
 	ent->s.pos.trTime = level.time;
-	VectorScale( best, HOMING_SPEED, ent->s.pos.trDelta );
+	VectorScale( want, GUIDED_SPEED, ent->s.pos.trDelta );
 	SnapVector( ent->s.pos.trDelta );
 }
 
@@ -652,8 +653,8 @@ void G_RunMissile( gentity_t *ent ) {
 		}
 	}
 #endif
-	if ( mm_homing.integer && ent->s.weapon == WP_ROCKET_LAUNCHER ) {
-		G_HomeRocket( ent );	// minimods
+	if ( mm_guided.integer && ent->s.weapon == WP_ROCKET_LAUNCHER ) {
+		G_GuideRocket( ent );	// minimods
 	}
 
 	// check think function after bouncing
