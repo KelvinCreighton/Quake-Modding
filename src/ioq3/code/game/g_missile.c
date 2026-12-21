@@ -701,7 +701,8 @@ gentity_t *fire_bfg (gentity_t *self, vec3_t start, vec3_t dir) {
 fire_mirv
 
 minimods: a rocket on a shallow arc that splits into small rockets after
-MIRV_SPLIT_TIME, when it hits something, or when its owner clicks again
+MIRV_SPLIT_TIME, when it hits something, or when its owner presses the zoom
+key (oldest first, see ClientThink_real). Any number can be in the air.
 =================
 */
 gentity_t *fire_mirv (gentity_t *self, vec3_t start, vec3_t dir) {
@@ -722,28 +723,7 @@ gentity_t *fire_mirv (gentity_t *self, vec3_t start, vec3_t dir) {
 	VectorScale( dir, MIRV_SPEED, bolt->s.pos.trDelta );
 	SnapVector( bolt->s.pos.trDelta );
 
-	if ( self->client ) {
-		self->client->mirvMissile = bolt;
-		self->client->mirvArmed = qfalse;
-		self->client->ps.stats[STAT_MIRV_ACTIVE] = 1;
-	}
 	return bolt;
-}
-
-/*
-=================
-G_MirvClearOwner
-
-minimods: the owner's MIRV is gone, let them fire again
-=================
-*/
-static void G_MirvClearOwner( gentity_t *ent ) {
-	gentity_t	*owner = &g_entities[ ent->r.ownerNum ];
-
-	if ( owner->client && owner->client->mirvMissile == ent ) {
-		owner->client->mirvMissile = NULL;
-		owner->client->ps.stats[STAT_MIRV_ACTIVE] = 0;
-	}
 }
 
 /*
@@ -758,8 +738,6 @@ static void G_MirvRelease( gentity_t *ent, vec3_t origin, vec3_t normal ) {
 	gentity_t	*mini;
 	vec3_t		start, vel, carry, dir;
 	int			i;
-
-	G_MirvClearOwner( ent );
 
 	// start a little off the surface so they don't start inside it
 	VectorMA( origin, 8, normal, start );
@@ -795,7 +773,7 @@ static void G_MirvRelease( gentity_t *ent, vec3_t origin, vec3_t normal ) {
 =================
 G_MirvSplit
 
-minimods: split a MIRV rocket in the air (timer ran out, or its owner clicked)
+minimods: split a MIRV rocket in the air (timer ran out, or its owner pressed zoom)
 =================
 */
 void G_MirvSplit( gentity_t *ent ) {

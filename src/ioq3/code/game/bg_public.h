@@ -211,7 +211,8 @@ typedef enum {
 	STAT_DEAD_YAW,					// look this direction when dead (FIXME: get rid of?)
 	STAT_CLIENTS_READY,				// bit mask of clients wishing to exit the intermission (FIXME: configstring?)
 	STAT_MAX_HEALTH,				// health / armor limit, changeable by handicap
-	STAT_MIRV_ACTIVE				// minimods: 1 while this player's MIRV rocket is in the air
+	STAT_MIRV_ACTIVE,				// minimods: number of this player's MIRV rockets in the air
+	STAT_TELEPORTS					// minimods: personal teleporters held (they stack)
 } statIndex_t;
 
 
@@ -279,7 +280,7 @@ typedef enum {
 
 // minimods: swap gun settings
 #define SWAP_FIRE_TIME		200		// ms between shots (same as the BFG)
-#define SWAP_AMMO			5		// shots it holds (never more)
+#define SWAP_AMMO			50		// shots it holds (never more)
 
 // minimods: MIRV cluster rocket settings
 #define MIRV_FIRE_TIME		1200	// ms between shots (rocket launcher: 800)
@@ -287,10 +288,11 @@ typedef enum {
 #define MIRV_SPEED			900		// main rocket speed (same as rocket launcher)
 #define MIRV_GRAVITY		200		// main rocket gravity: low = shallow arc (players: 800)
 #define MIRV_SPLIT_TIME		3000	// ms until the main rocket splits by itself
+#define BUTTON_MIRVSPLIT	4096	// usercmd button 12: the zoom key while MIRVs are in the air
 #define MIRV_DAMAGE			60		// main rocket: direct hit damage (rocket: 100)
 #define MIRV_SPLASH			40		// main rocket: blast damage when it splits
 #define MIRV_RADIUS			100		// main rocket: blast radius
-#define MIRV_MINIS			12		// small rockets released when it splits
+#define MIRV_MINIS			36		// small rockets released when it splits
 #define MIRV_MINI_GRAVITY	800		// small rockets: normal gravity = deep arc
 #define MIRV_MINI_KEEP		0.35f	// small rockets keep this much of the main rocket's speed
 #define MIRV_MINI_SPREAD	220		// small rockets: random sideways speed

@@ -300,8 +300,6 @@ struct gclient_s {
 
 	int			lastKillTime;		// for multiple kill rewards
 
-	gentity_t	*mirvMissile;			// minimods: this player's MIRV rocket in the air
-	qboolean	mirvArmed;				// minimods: attack released since firing it
 
 	qboolean	fireHeld;			// used for hook
 	gentity_t	*hook;				// grapple hook if out

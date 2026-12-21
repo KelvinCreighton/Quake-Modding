@@ -440,7 +440,16 @@ static void CG_OffsetFirstPersonView( void ) {
 
 //======================================================================
 
+// minimods: while your MIRVs are in the air the zoom key splits them instead
+// of zooming. It's sent to the server as usercmd button 12 (BUTTON_MIRVSPLIT).
+static qboolean mirvSplitHeld;
+
 void CG_ZoomDown_f( void ) { 
+	if ( cg.snap && cg.snap->ps.stats[STAT_MIRV_ACTIVE] > 0 && cg.snap->ps.stats[STAT_HEALTH] > 0 ) {
+		trap_SendConsoleCommand( "+button12\n" );
+		mirvSplitHeld = qtrue;
+		return;
+	}
 	if ( cg.zoomed ) {
 		return;
 	}
@@ -449,6 +458,10 @@ void CG_ZoomDown_f( void ) {
 }
 
 void CG_ZoomUp_f( void ) { 
+	if ( mirvSplitHeld ) {
+		trap_SendConsoleCommand( "-button12\n" );
+		mirvSplitHeld = qfalse;
+	}
 	if ( !cg.zoomed ) {
 		return;
 	}

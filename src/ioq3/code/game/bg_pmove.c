@@ -1587,7 +1587,14 @@ static void PM_Weapon( void ) {
 			} else {
 				pm->ps->pm_flags |= PMF_USE_ITEM_HELD;
 				PM_AddEvent( EV_USE_ITEM0 + bg_itemlist[pm->ps->stats[STAT_HOLDABLE_ITEM]].giTag );
-				pm->ps->stats[STAT_HOLDABLE_ITEM] = 0;
+				// minimods: stacked personal teleporters: keep it until the last one
+				if ( bg_itemlist[pm->ps->stats[STAT_HOLDABLE_ITEM]].giTag == HI_TELEPORTER
+					&& pm->ps->stats[STAT_TELEPORTS] > 1 ) {
+					pm->ps->stats[STAT_TELEPORTS]--;
+				} else {
+					pm->ps->stats[STAT_HOLDABLE_ITEM] = 0;
+					pm->ps->stats[STAT_TELEPORTS] = 0;
+				}
 			}
 			return;
 		}
@@ -1633,12 +1640,6 @@ static void PM_Weapon( void ) {
 	// check for fire
 	if ( ! (pm->cmd.buttons & BUTTON_ATTACK) ) {
 		pm->ps->weaponTime = 0;
-		pm->ps->weaponstate = WEAPON_READY;
-		return;
-	}
-
-	// minimods: while your MIRV is in the air, clicking splits it instead of firing
-	if ( pm->ps->weapon == WP_MIRV && pm->ps->stats[STAT_MIRV_ACTIVE] ) {
 		pm->ps->weaponstate = WEAPON_READY;
 		return;
 	}

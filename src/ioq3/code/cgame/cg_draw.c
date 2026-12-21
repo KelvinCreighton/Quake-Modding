@@ -1421,6 +1421,11 @@ static void CG_DrawHoldableItem( void ) {
 	if ( value ) {
 		CG_RegisterItemVisuals( value );
 		CG_DrawPic( 640-ICON_SIZE, (SCREEN_HEIGHT-ICON_SIZE)/2, ICON_SIZE, ICON_SIZE, cg_items[ value ].icon );
+		// minimods: how many stacked personal teleporters
+		if ( cg.snap->ps.stats[STAT_TELEPORTS] > 1 ) {
+			const char *s = va( "x%i", cg.snap->ps.stats[STAT_TELEPORTS] );
+			CG_DrawSmallString( 640 - CG_DrawStrlen( s ) * SMALLCHAR_WIDTH, ( SCREEN_HEIGHT + ICON_SIZE ) / 2, s, 1.0F );
+		}
 	}
 
 }
@@ -2527,8 +2532,8 @@ static void CG_DrawAntigrav( void ) {
 	vec4_t	color = { 0.3f, 1.0f, 0.3f, 1.0f };
 
 	// minimods: MIRV hint
-	if ( cg.snap->ps.stats[STAT_MIRV_ACTIVE] && cg.snap->ps.weapon == WP_MIRV ) {
-		s = "CLICK TO SPLIT";
+	if ( cg.snap->ps.stats[STAT_MIRV_ACTIVE] > 0 ) {
+		s = va( "ZOOM TO SPLIT (%i)", cg.snap->ps.stats[STAT_MIRV_ACTIVE] );
 		CG_DrawSmallStringColor( 320 - CG_DrawStrlen( s ) * SMALLCHAR_WIDTH / 2, 300, s, colorYellow );
 	}
 

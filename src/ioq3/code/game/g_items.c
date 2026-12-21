@@ -194,6 +194,19 @@ int Pickup_PersistantPowerup( gentity_t *ent, gentity_t *other ) {
 
 int Pickup_Holdable( gentity_t *ent, gentity_t *other ) {
 
+	// minimods: personal teleporters stack. A dropped one carries everything
+	// its owner had in count.
+	if ( ent->item->giTag == HI_TELEPORTER ) {
+		int add = ent->count > 0 ? ent->count : 1;
+
+		if ( other->client->ps.stats[STAT_HOLDABLE_ITEM]
+			&& bg_itemlist[other->client->ps.stats[STAT_HOLDABLE_ITEM]].giTag == HI_TELEPORTER ) {
+			other->client->ps.stats[STAT_TELEPORTS] += add;
+		} else {
+			other->client->ps.stats[STAT_TELEPORTS] = add;
+		}
+	}
+
 	other->client->ps.stats[STAT_HOLDABLE_ITEM] = ent->item - bg_itemlist;
 
 	if( ent->item->giTag == HI_KAMIKAZE ) {

@@ -99,6 +99,12 @@ void TossClientItems( gentity_t *self ) {
 				n++;
 			}
 		}
+		// personal teleporters too, all of them in one pickup
+		if ( self->client->ps.stats[STAT_HOLDABLE_ITEM]
+			&& bg_itemlist[self->client->ps.stats[STAT_HOLDABLE_ITEM]].giTag == HI_TELEPORTER ) {
+			drop = Drop_Item( self, &bg_itemlist[self->client->ps.stats[STAT_HOLDABLE_ITEM]], 45 );
+			drop->count = self->client->ps.stats[STAT_TELEPORTS] > 0 ? self->client->ps.stats[STAT_TELEPORTS] : 1;
+		}
 	} else {
 
 	// drop the weapon if not a gauntlet or machinegun

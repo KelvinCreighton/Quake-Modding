@@ -994,22 +994,29 @@ void ClientThink_real( gentity_t *ent ) {
 	client->buttons = ucmd->buttons;
 	client->latched_buttons |= client->buttons & ~client->oldbuttons;
 
-	// minimods: a new click while holding the MIRV launcher splits the rocket in the air
-	if ( client->ps.stats[STAT_MIRV_ACTIVE] ) {
-		gentity_t *mirv = client->mirvMissile;
+	// minimods: this player's MIRVs in the air. Each press of the zoom key
+	// (sent as BUTTON_MIRVSPLIT, see CG_ZoomDown_f) splits the oldest one.
+	{
+		int			i, count = 0;
+		gentity_t	*oldest = NULL;
 
-		if ( !mirv || !mirv->inuse || mirv->s.eType != ET_MISSILE || mirv->r.ownerNum != ent->s.number ) {
-			// it's gone some other way
-			client->mirvMissile = NULL;
-			client->ps.stats[STAT_MIRV_ACTIVE] = 0;
-		} else if ( !( client->buttons & BUTTON_ATTACK ) ) {
-			client->mirvArmed = qtrue;		// released since firing
-		} else if ( client->mirvArmed && !( client->oldbuttons & BUTTON_ATTACK )
-			&& client->ps.weapon == WP_MIRV && client->ps.stats[STAT_HEALTH] > 0 ) {
-			G_MirvSplit( mirv );
-			// holding the button after the split shouldn't fire a new MIRV right away
-			client->ps.weaponTime = 500;
+		for ( i = MAX_CLIENTS ; i < level.num_entities ; i++ ) {
+			gentity_t *m = &g_entities[i];
+
+			if ( m->inuse && m->s.eType == ET_MISSILE && m->s.weapon == WP_MIRV && !m->s.generic1
+				&& !m->freeAfterEvent && m->r.ownerNum == ent->s.number ) {
+				count++;
+				if ( !oldest || m->s.pos.trTime < oldest->s.pos.trTime ) {
+					oldest = m;
+				}
+			}
 		}
+		if ( oldest && ( client->buttons & BUTTON_MIRVSPLIT ) && !( client->oldbuttons & BUTTON_MIRVSPLIT )
+			&& client->ps.stats[STAT_HEALTH] > 0 ) {
+			G_MirvSplit( oldest );
+			count--;
+		}
+		client->ps.stats[STAT_MIRV_ACTIVE] = count;
 	}
 
 	// check for respawning

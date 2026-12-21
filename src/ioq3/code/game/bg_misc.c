@@ -1218,8 +1218,10 @@ qboolean BG_CanItemBeGrabbed( int gametype, const entityState_t *ent, const play
 
 	case IT_HOLDABLE:
 		// can only hold one item at a time
+		// minimods: except personal teleporters, which stack
 		if ( ps->stats[STAT_HOLDABLE_ITEM] ) {
-			return qfalse;
+			return item->giTag == HI_TELEPORTER
+				&& bg_itemlist[ps->stats[STAT_HOLDABLE_ITEM]].giTag == HI_TELEPORTER;
 		}
 		return qtrue;
 
