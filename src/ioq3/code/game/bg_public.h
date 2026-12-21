@@ -278,9 +278,9 @@ typedef enum {
 
 // minimods: homing rocket settings (mm_homing)
 #define HOMING_SPEED		900			// rocket speed (same as normal)
-#define HOMING_TURN_RATE	120.0f		// most it can turn, degrees per second
+#define HOMING_TURN_RATE	60.0f		// most it can turn, degrees per second
 #define HOMING_RANGE		2000		// only follows players closer than this
-#define HOMING_CONE			0.7071f		// cos(45): only players within 45 degrees of its path
+#define HOMING_CONE			0.8660f		// cos(30): only players within 30 degrees of its path
 
 // minimods: black hole BFG settings (mm_blackhole)
 #define BLACKHOLE_SPEED			1000		// BFG ball speed (normally 2000)
