@@ -283,9 +283,9 @@ typedef enum {
 
 // minimods: black hole BFG settings (mm_blackhole)
 #define BLACKHOLE_SPEED			1000		// BFG ball speed (normally 2000)
-#define BLACKHOLE_STRENGTH		90000000.0f	// pull = this / distance^2 (units/s^2)
+#define BLACKHOLE_STRENGTH		70000000.0f	// pull = this / distance^2 (units/s^2)
 #define BLACKHOLE_MIN_DIST		64			// closer than this counts as this
-#define BLACKHOLE_MAX_PULL		7500		// strongest pull (units/s^2)
+#define BLACKHOLE_MAX_PULL		6000		// strongest pull (units/s^2)
 #define BLACKHOLE_RANGE			1200		// no pull further away than this
 #define BLACKHOLE_OWNER_DELAY	600			// ms before it pulls the shooter too
 
