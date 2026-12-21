@@ -15,3 +15,6 @@ src/ioq3/build/
 
 # Map tools downloaded by src/tools/get-map-tools.sh
 src/tools/netradiant/
+
+# Maps built from id maps in your own pak0 (src/maps/mm_t6copy.py): never commit
+mods/minimods/zz-t6copy.pk3

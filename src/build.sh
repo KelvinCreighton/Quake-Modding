@@ -29,34 +29,52 @@ done
 
 # Maps: each src/maps/NAME.py writes NAME.map, which q3map2 compiles to
 # maps/NAME.bsp (+ NAME.aas so bots can play it). Only rebuilt when the
-# script or the shader file changed.
+# script or the shader file changed. Maps made from id's maps (mm_t6copy)
+# go in their own pk3 that is never committed (see src/maps/mm_t6copy.py).
 MAPS="$SRC/build/maps"
-mkdir -p "$MAPS" "$STAGE/maps" "$STAGE/levelshots"
+LOCAL_STAGE="$SRC/build/local-stage"
+LOCAL_MAPS="mm_t6copy"
+rm -rf "$LOCAL_STAGE"
+mkdir -p "$MAPS" "$STAGE/maps" "$STAGE/levelshots" "$LOCAL_STAGE/maps" "$LOCAL_STAGE/levelshots"
 for py in "$PWD"/maps/*.py; do
     [ -e "$py" ] || continue
     name=$(basename "$py" .py)
+    case " $LOCAL_MAPS " in *" $name "*)
+        shot=jpg; dest="$LOCAL_STAGE"
+        [ -f "$PWD/../game/baseq3/pak0.pk3" ] || { echo "Skipping $name: needs game/baseq3/pak0.pk3"; continue; } ;;
+    *) shot=tga; dest="$STAGE" ;;
+    esac
     if [ ! -f "$MAPS/$name.aas" ] || [ "$py" -nt "$MAPS/$name.aas" ] \
             || [ "$PWD/minimods/scripts/minimods.shader" -nt "$MAPS/$name.aas" ]; then
         "$PWD/tools/get-map-tools.sh"
         BIN="$PWD/tools/netradiant/usr/bin"
         # q3map2 looks for textures in baseq3 and in the mod's source folder
-        mkdir -p "$MAPS/fs"
+        # (fs/minimods is a real folder: map scripts can write files there)
+        [ -L "$MAPS/fs/minimods" ] && rm "$MAPS/fs/minimods"
+        mkdir -p "$MAPS/fs/minimods"
         ln -sfn "$PWD/../game/baseq3" "$MAPS/fs/baseq3"
-        ln -sfn "$PWD/minimods" "$MAPS/fs/minimods"
+        for d in scripts textures; do ln -sfn "$PWD/minimods/$d" "$MAPS/fs/minimods/$d"; done
         Q=("$BIN/q3map2.x86_64" -game quake3 -fs_basepath "$MAPS/fs" -fs_game minimods)
         echo "Compiling map $name (log: src/ioq3/build/maps/$name.log)"
-        python3 -I "$py" "$MAPS/$name.map" "$MAPS/$name.tga" > "$MAPS/$name.log"
+        Q3MAP2="$BIN/q3map2.x86_64" Q3FS="$MAPS/fs" \
+            python3 -I "$py" "$MAPS/$name.map" "$MAPS/$name.$shot" > "$MAPS/$name.log"
         {
-            "${Q[@]}" -meta "$MAPS/$name.map"
+            "${Q[@]}" -meta -flares "$MAPS/$name.map"
             "${Q[@]}" -vis -saveprt "$MAPS/$name.map"
             "${Q[@]}" -light -fast -patchshadows -samples 2 -bounce 2 "$MAPS/$name.map"
             (cd "$MAPS" && "$BIN/mbspc.x86_64" -forcesidesvisible -bsp2aas "$name.bsp")
         } >> "$MAPS/$name.log" 2>&1 || { echo "MAP BUILD FAILED, see the log"; exit 1; }
         if grep -q 'leaked' "$MAPS/$name.log"; then echo "MAP $name LEAKS, see the log"; exit 1; fi
     fi
-    cp "$MAPS/$name.bsp" "$MAPS/$name.aas" "$STAGE/maps/"
-    cp "$MAPS/$name.tga" "$STAGE/levelshots/"
+    cp "$MAPS/$name.bsp" "$MAPS/$name.aas" "$dest/maps/"
+    cp "$MAPS/$name.$shot" "$dest/levelshots/"
+    [ -f "$PWD/maps/$name.arena" ] && mkdir -p "$dest/scripts" && cp "$PWD/maps/$name.arena" "$dest/scripts/"
 done
+
+if [ -n "$(ls "$LOCAL_STAGE/maps")" ]; then
+    echo "Packing mods/minimods/zz-t6copy.pk3 (local only, not committed):"
+    python3 -I "$PWD/pack.py" "$PWD/../mods/minimods/zz-t6copy.pk3" "$LOCAL_STAGE"
+fi
 
 echo "Packing mods/minimods/minimods.pk3:"
 python3 -I "$PWD/pack.py" "$OUT" "$PWD/minimods" "$STAGE"
