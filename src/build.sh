@@ -70,9 +70,9 @@ for py in "$PWD"/maps/*.py; do
         Q3MAP2="$BIN/q3map2.x86_64" Q3FS="$MAPS/fs" \
             python3 -I "$py" "$MAPS/$name.map" "$MAPS/$name.$shot" > "$MAPS/$name.log"
         {
-            "${Q[@]}" -meta -flares "$MAPS/$name.map"
-            "${Q[@]}" -vis -saveprt "$MAPS/$name.map"
-            "${Q[@]}" -light -fast -patchshadows -samples 2 -bounce 2 "$MAPS/$name.map"
+            "${Q[@]}" -meta -flares "$MAPS/$name.map" &&
+            "${Q[@]}" -vis -saveprt "$MAPS/$name.map" &&
+            "${Q[@]}" -light -fast -patchshadows -samples 2 -bounce 2 "$MAPS/$name.map" &&
             (cd "$MAPS" && "$BIN/mbspc.x86_64" -forcesidesvisible -bsp2aas "$name.bsp")
         } >> "$MAPS/$name.log" 2>&1 || { echo "MAP BUILD FAILED, see the log"; exit 1; }
         if grep -q 'leaked' "$MAPS/$name.log"; then echo "MAP $name LEAKS, see the log"; exit 1; fi

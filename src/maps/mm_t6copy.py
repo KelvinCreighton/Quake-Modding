@@ -1,4 +1,6 @@
-"""mm_t6copy: a working copy of q3tourney6 ("The Very End of You") to mod.
+"""mm_t6copy: q3tourney6 ("The Very End of You") rebuilt from your pak0, to mod.
+
+Changes so far: mirrored across the crusher, so there are 4 bases.
 
 The map itself is id Software's and is NOT in this repo. This script takes
 q3tourney6 out of your own game/baseq3/pak0.pk3, turns it back into an
@@ -39,22 +41,34 @@ def bake_models(bsp, text):
     first_surf, num_surf = struct.unpack_from("<2i", d, mo + 24)       # world model only
     so, _ = lump(13)
     lines, nv = ["# id's q3tourney6 decorations, rebuilt from your pak0 (never commit)"], 0
+    surfaces = []
     for i in range(first_surf, first_surf + num_surf):
         f = struct.unpack_from("<12i", d, so + i * 104)
         shader, typ, fv, nverts, fi, nidx = f[0], f[2], f[3], f[4], f[5], f[6]
         if typ != 3 or not shaders[shader].lower().startswith("models/"):
             continue
-        lines.append("usemtl " + shaders[shader])
-        for k in range(nverts):
-            v = struct.unpack_from("<10f", d, vo + (fv + k) * 44)
-            lines.append("v %f %f %f" % v[0:3])
-            lines.append("vt %f %f" % (v[3], 1.0 - v[4]))
-            lines.append("vn %f %f %f" % v[7:10])
+        verts = [struct.unpack_from("<10f", d, vo + (fv + k) * 44) for k in range(nverts)]
         idx = struct.unpack_from("<%di" % nidx, d, io_ + fi * 4)
-        for k in range(0, nidx, 3):
+        surfaces.append((shaders[shader], verts, idx))
+    # mirrored twins of the decorations, unless the twin is already there
+    centre = lambda vs: tuple(round(sum(v[a] for v in vs) / len(vs)) for a in range(3))
+    have = {(sh, len(vs), centre(vs)) for sh, vs, ix in surfaces}
+    for sh, vs, ix in list(surfaces):
+        mv = [(mx(v[0]),) + tuple(v[1:7]) + (-v[7],) + tuple(v[8:10]) for v in vs]
+        if max(v[0] for v in vs) <= MIRROR_X and (sh, len(mv), centre(mv)) not in have:
+            surfaces.append((sh, mv, tuple(ix[k + j] for k in range(0, len(ix), 3) for j in (0, 2, 1))))
+    for sh, verts, idx in surfaces:
+        lines.append("usemtl " + sh)
+        # the .obj loader treats y as up and turns (x, y, z) into (x, -z, y),
+        # so write (x, z, -y) to get the original orientation back
+        for v in verts:
+            lines.append("v %f %f %f" % (v[0], v[2], -v[1]))
+            lines.append("vt %f %f" % (v[3], 1.0 - v[4]))
+            lines.append("vn %f %f %f" % (v[7], v[9], -v[8]))
+        for k in range(0, len(idx), 3):
             a, b, c = (nv + idx[k + j] + 1 for j in range(3))
             lines.append("f %d/%d/%d %d/%d/%d %d/%d/%d" % (a, a, a, c, c, c, b, b, b))
-        nv += nverts
+        nv += len(verts)
     folder = os.path.join(os.environ["Q3FS"], "minimods", "models", NAME)
     os.makedirs(folder, exist_ok=True)
     open(os.path.join(folder, "decorations.obj"), "w").write("\n".join(lines) + "\n")
@@ -63,8 +77,259 @@ def bake_models(bsp, text):
     return text + '{\n"classname" "misc_model"\n"origin" "0 0 0"\n"model" "models/%s/decorations.obj"\n}\n' % NAME
 
 
+# ---------------------------------------------------------------------------
+# Mirror: everything west of the crusher gets a mirrored twin on the east, so
+# the crusher (centred on x = MIRROR_X) becomes the centre of the map.
+# ---------------------------------------------------------------------------
+MIRROR_X = 832.0
+SUFFIX = "_m"                      # added to target names/teams of the twins
+
+
+def mx(x):
+    return 2 * MIRROR_X - x
+
+
+PT = re.compile(r"\(\s*([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)\s*\)")
+NUM = r"([-\d.e]+)"
+FACE = re.compile(r"^(\s*)\(([^)]*)\)\s*\(([^)]*)\)\s*\(([^)]*)\)\s+(\S+)\s+" + r"\s+".join([NUM] * 5) + r"(.*)$")
+
+
+def parse(text):
+    """-> list of entities [{"keys": [(k, v)], "brushes": [[lines]]}]"""
+    ents, depth, cur, buf = [], 0, None, []
+    for ln in text.split("\n"):
+        st = ln.strip()
+        if not st or st.startswith("//"):
+            continue
+        if st == "{":
+            depth += 1
+            if depth == 1:
+                cur = {"keys": [], "brushes": []}
+            elif depth == 2:
+                buf = []
+            else:
+                buf.append(ln)
+        elif st == "}":
+            depth -= 1
+            if depth == 0:
+                ents.append(cur)
+            elif depth == 1:
+                cur["brushes"].append(buf)
+            else:
+                buf.append(ln)
+        elif depth == 1:
+            m = re.match(r'"([^"]*)"\s+"([^"]*)"', st)
+            cur["keys"].append((m.group(1), m.group(2)))
+        else:
+            buf.append(ln)
+    return ents
+
+
+def write(ents):
+    out = []
+    for i, e in enumerate(ents):
+        out += ["// entity %d" % i, "{"] + ['"%s" "%s"' % kv for kv in e["keys"]]
+        for b in e["brushes"]:
+            out += ["{"] + b + ["}"]
+        out.append("}")
+    return "\n".join(out) + "\n"
+
+
+def xrange_(brush):
+    pts = re.findall(r"\(\s*([-\d.e]+)\s+[-\d.e]+\s+[-\d.e]+", "\n".join(brush))
+    xs = [float(x) for x in pts]
+    return min(xs), max(xs)
+
+
+def plane_key(brush):
+    """brush -> frozenset of its planes, to spot a brush that is already there"""
+    if any("patchDef" in ln for ln in brush):
+        return ("patch", frozenset(tuple(round(float(v)) for v in m) for m in
+                                   re.findall(r"\(\s*([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)\s+[-\d.e]+\s+[-\d.e]+\s*\)",
+                                              "\n".join(brush))))
+    planes = set()
+    for ln in brush:
+        p = [tuple(float(v) for v in m.groups()) for m in PT.finditer(ln)][:3]
+        if len(p) < 3:
+            continue
+        a = [p[0][k] - p[1][k] for k in range(3)]
+        b = [p[2][k] - p[1][k] for k in range(3)]
+        n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+        ln_ = sum(v * v for v in n) ** 0.5
+        n = [v / ln_ for v in n]
+        planes.add(tuple(round(v, 2) for v in n) + (round(sum(n[k] * p[1][k] for k in range(3)), 0),))
+    return frozenset(planes)
+
+
+def tex_axis(normal):
+    """Quake 3's TextureAxisFromPlane: 0 = floor/ceiling, 1 = x wall, 2 = y wall"""
+    axes = [((0, 0, 1), 0), ((0, 0, -1), 0), ((1, 0, 0), 1), ((-1, 0, 0), 1), ((0, 1, 0), 2), ((0, -1, 0), 2)]
+    best, kind = 0, 0
+    for a, k in axes:
+        dot = sum(a[i] * normal[i] for i in range(3))
+        if dot > best:
+            best, kind = dot, k
+    return kind
+
+
+def mirror_face(ln):
+    m = FACE.match(ln)
+    if not m:
+        return ln
+    ind, p1, p2, p3, tex = m.group(1), m.group(2), m.group(3), m.group(4), m.group(5)
+    ss, st, rot, sx, sy = (float(m.group(i)) for i in range(6, 11))
+    rest = m.group(11)
+    pts = [[float(v) for v in q.split()] for q in (p1, p2, p3)]
+    a = [pts[0][k] - pts[1][k] for k in range(3)]
+    b = [pts[2][k] - pts[1][k] for k in range(3)]
+    n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    if tex_axis(n) != 1:
+        # the texture's s axis runs along x: flip it so the twin is a true mirror image
+        import math
+        th = math.radians(rot)
+        ss = ss + 2 * MIRROR_X * math.cos(th) / sx if sx else ss
+        st = st + 2 * MIRROR_X * math.sin(th) / sy if sy else st
+        rot, sx = -rot, -sx
+    mp = [(mx(q[0]), q[1], q[2]) for q in pts][::-1]      # reversed order keeps it facing out
+    f = lambda q: "( %.3f %.3f %.3f )" % q
+    return "%s%s %s %s %s %.8f %.8f %.8f %.8f %.8f%s" % (ind, f(mp[0]), f(mp[1]), f(mp[2]), tex, ss, st, rot, sx, sy, rest)
+
+
+def mirror_brush(brush):
+    if any("patchDef" in ln for ln in brush):
+        out = []
+        for ln in brush:
+            cps = re.findall(r"\(\s*[-\d.e]+\s+[-\d.e]+\s+[-\d.e]+\s+[-\d.e]+\s+[-\d.e]+\s*\)", ln)
+            if len(cps) > 0 and ln.strip().startswith("( (") or (len(cps) > 1):
+                row = []
+                for c in cps:
+                    v = [float(x) for x in c.strip("() ").split()]
+                    row.append("( %.3f %.3f %.3f %.6f %.6f )" % (mx(v[0]), v[1], v[2], v[3], v[4]))
+                lead = ln[:len(ln) - len(ln.lstrip())]
+                out.append(lead + "( " + " ".join(row[::-1]) + " )")
+            else:
+                out.append(ln)
+        return out
+    return [mirror_face(ln) for ln in brush]
+
+
+def stretch_brush(brush, xmin, xmax):
+    """A map-wide brush (sky, floor of the void, death zone): make it reach the
+    mirrored edge of the map too."""
+    new = 2 * MIRROR_X - xmin
+    def fix(m):
+        x = float(m.group(1))
+        return "( %.3f %s %s )" % (new if abs(x - xmax) < 0.5 else x, m.group(2), m.group(3))
+    return [PT.sub(fix, ln) for ln in brush]
+
+
+def mirror_keys(keys, renamed):
+    out = []
+    for k, v in keys:
+        if k == "origin":
+            x, y, z = (float(c) for c in v.split())
+            v = "%g %g %g" % (mx(x), y, z)
+        elif k == "angle" and float(v) >= 0:
+            v = "%g" % ((180 - float(v)) % 360)
+        elif k == "angles":
+            p, yw, r = (float(c) for c in v.split())
+            v = "%g %g %g" % (p, (180 - yw) % 360, -r)
+        elif k == "targetname" or (k == "target" and v in renamed) or k == "team":
+            v = v + SUFFIX
+        elif k == "phase":
+            v = "%g" % ((float(v) + 0.5) % 1)
+        out.append((k, v))
+    cls = dict(keys).get("classname", "")
+    flags = int(dict(keys).get("spawnflags", "0"))
+    if cls in ("func_bobbing", "func_pendulum") and flags & 1 and "phase" not in dict(keys):
+        out.append(("phase", "0.5"))        # x-axis bobbing: move opposite to the original
+    return out
+
+
+def mirror_map(text):
+    ents = parse(text)
+    world, rest = ents[0], ents[1:]
+    # world brushes
+    have = {plane_key(b) for b in world["brushes"]}
+    new_world = []
+    for b in world["brushes"]:
+        lo, hi = xrange_(b)
+        sky = any("skies/" in ln for ln in b)
+        if lo >= MIRROR_X - 0.5 and sky:
+            continue                                   # old east wall of the sky box
+        if hi <= MIRROR_X + 0.5:
+            new_world.append(b)
+            mb = mirror_brush(b)
+            if plane_key(mb) not in have:
+                new_world.append(mb)
+        elif lo < MIRROR_X - 1000:
+            new_world.append(stretch_brush(b, lo, hi))
+        else:
+            new_world.append(b)                        # the crusher area: stays single
+    world["brushes"] = new_world
+    # other entities
+    def where(e):
+        if e["brushes"]:
+            r = [xrange_(b) for b in e["brushes"]]
+            return min(a for a, _ in r), max(b for _, b in r)
+        o = dict(e["keys"]).get("origin")
+        if o is None:
+            return None, None
+        x = float(o.split()[0])
+        return x, x
+    to_mirror = []
+    for e in rest:
+        lo, hi = where(e)
+        if lo is None or dict(e["keys"]).get("model", "").startswith("models/%s/" % NAME):
+            continue                                   # decorations: mirrored in bake_models
+        if e["brushes"]:
+            if hi <= MIRROR_X + 0.5:
+                to_mirror.append(e)
+            elif lo < MIRROR_X - 1000:
+                e["brushes"] = [stretch_brush(b, lo, hi) for b in e["brushes"]]
+        elif hi < MIRROR_X - 16:
+            to_mirror.append(e)
+    # skip point entities whose twin is already there (decorations round the crusher)
+    def twin_exists(e):
+        if e["brushes"]:
+            return False
+        k = dict(e["keys"])
+        x, y, z = (float(c) for c in k["origin"].split())
+        for o in rest:
+            ko = dict(o["keys"])
+            if ko.get("classname") == k.get("classname") and "origin" in ko and not o["brushes"]:
+                ox, oy, oz = (float(c) for c in ko["origin"].split())
+                if abs(ox - mx(x)) < 4 and abs(oy - y) < 4 and abs(oz - z) < 4:
+                    return True
+        return False
+    to_mirror = [e for e in to_mirror if not twin_exists(e)]
+    # Trigger links: a name shared with something that stays single (like the
+    # crusher's "t180", also used by a relay) is not mirrored, and neither is
+    # anything only set off by such things. Twins of buttons then keep firing
+    # the one crusher.
+    changed = True
+    while changed:
+        changed = False
+        ids = {id(e) for e in to_mirror}
+        for e in list(to_mirror):
+            tn = dict(e["keys"]).get("targetname")
+            if not tn:
+                continue
+            holders = [o for o in rest if dict(o["keys"]).get("targetname") == tn]
+            callers = [o for o in rest if dict(o["keys"]).get("target") == tn]
+            if any(id(o) not in ids for o in holders) or (callers and all(id(o) not in ids for o in callers)):
+                to_mirror.remove(e)
+                changed = True
+    renamed = {dict(e["keys"])["targetname"] for e in to_mirror if "targetname" in dict(e["keys"])}
+    twins = [{"keys": mirror_keys(e["keys"], renamed), "brushes": [mirror_brush(b) for b in e["brushes"]]}
+             for e in to_mirror]
+    print("mirror: %d world brushes, %d entities (%d mirrored)" % (len(new_world), len(rest) + len(twins), len(twins)))
+    return write([world] + rest + twins)
+
+
 def edits(text):
-    """Our changes to the map go here (none yet: an exact copy)."""
+    """Our changes to the map."""
+    text = mirror_map(text)
     return text
 
 
