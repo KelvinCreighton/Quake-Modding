@@ -276,6 +276,12 @@ typedef enum {
 #define MINE_LIFETIME		120000	// ms before a mine disappears by itself
 #define MINE_MAX			10		// mines one player can have out; more removes the oldest
 
+// minimods: homing rocket settings (mm_homing)
+#define HOMING_SPEED		900			// rocket speed (same as normal)
+#define HOMING_TURN_RATE	120.0f		// most it can turn, degrees per second
+#define HOMING_RANGE		2000		// only follows players closer than this
+#define HOMING_CONE			0.7071f		// cos(45): only players within 45 degrees of its path
+
 // minimods: black hole BFG settings (mm_blackhole)
 #define BLACKHOLE_SPEED			1000		// BFG ball speed (normally 2000)
 #define BLACKHOLE_STRENGTH		90000000.0f	// pull = this / distance^2 (units/s^2)

@@ -518,6 +518,69 @@ static void G_BlackHolePull( gentity_t *hole, vec3_t center ) {
 	}
 }
 
+/*
+================
+G_HomeRocket
+
+minimods (mm_homing): turn a rocket towards the visible enemy closest to its
+path. The turn rate is limited, so it can be dodged.
+================
+*/
+static void G_HomeRocket( gentity_t *ent ) {
+	int			i;
+	float		dot, dist, maxTurn, bestDot = HOMING_CONE;
+	vec3_t		dir, want, side, best;
+	qboolean	found = qfalse;
+	trace_t		tr;
+
+	VectorCopy( ent->s.pos.trDelta, dir );
+	VectorNormalize( dir );
+	VectorCopy( dir, best );
+
+	for ( i = 0 ; i < level.maxclients ; i++ ) {
+		gentity_t	*p = &g_entities[i];
+
+		if ( !p->inuse || !p->client || p == ent->parent || p->health <= 0
+			|| p->client->ps.pm_type != PM_NORMAL
+			|| p->client->ps.powerups[PW_FROZEN] > level.time
+			|| p->client->ps.powerups[PW_INVIS] > level.time
+			|| ( ent->parent && OnSameTeam( p, ent->parent ) ) ) {
+			continue;
+		}
+		VectorSubtract( p->r.currentOrigin, ent->r.currentOrigin, want );
+		dist = VectorNormalize( want );
+		dot = DotProduct( dir, want );
+		if ( dist > HOMING_RANGE || dot <= bestDot ) {
+			continue;
+		}
+		trap_Trace( &tr, ent->r.currentOrigin, NULL, NULL, p->r.currentOrigin, ent->s.number, MASK_SOLID );
+		if ( tr.fraction < 1.0f ) {
+			continue;		// behind a wall
+		}
+		bestDot = dot;
+		VectorCopy( want, best );
+		found = qtrue;
+	}
+	if ( !found ) {
+		return;				// nobody to follow: straight on
+	}
+
+	maxTurn = DEG2RAD( HOMING_TURN_RATE ) * ( level.time - level.previousTime ) * 0.001f;
+	if ( bestDot < cos( maxTurn ) ) {
+		// too far round for one frame: turn as much as allowed
+		VectorMA( best, -bestDot, dir, side );
+		VectorNormalize( side );
+		VectorScale( dir, cos( maxTurn ), best );
+		VectorMA( best, sin( maxTurn ), side, best );
+	}
+
+	// carry on from here in the new direction
+	VectorCopy( ent->r.currentOrigin, ent->s.pos.trBase );
+	ent->s.pos.trTime = level.time;
+	VectorScale( best, HOMING_SPEED, ent->s.pos.trDelta );
+	SnapVector( ent->s.pos.trDelta );
+}
+
 void G_RunMissile( gentity_t *ent ) {
 	vec3_t		origin;
 	trace_t		tr;
@@ -589,6 +652,10 @@ void G_RunMissile( gentity_t *ent ) {
 		}
 	}
 #endif
+	if ( mm_homing.integer && ent->s.weapon == WP_ROCKET_LAUNCHER ) {
+		G_HomeRocket( ent );	// minimods
+	}
+
 	// check think function after bouncing
 	G_RunThink( ent );
 }
