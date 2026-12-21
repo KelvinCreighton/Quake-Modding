@@ -874,6 +874,11 @@ int G_ItemDisabled( gitem_t *item ) {
 
 	char name[128];
 
+	// minimods: mm_antigrav 0 removes placed antigravity guns too
+	if ( item->giType == IT_WEAPON && item->giTag == WP_ANTIGRAV && !mm_antigrav.integer ) {
+		return 1;
+	}
+
 	Com_sprintf(name, sizeof(name), "disable_%s", item->classname);
 	return trap_Cvar_VariableIntegerValue( name );
 }
@@ -895,6 +900,10 @@ void G_SpawnItem (gentity_t *ent, gitem_t *item) {
 	RegisterItem( item );
 	if ( G_ItemDisabled(item) )
 		return;
+
+	if ( item->giType == IT_WEAPON && item->giTag == WP_ANTIGRAV ) {
+		level.antigravPlaced = qtrue;	// minimods: pickup-only on this map
+	}
 
 	ent->item = item;
 	// some movers spawn on the second frame, so delay item

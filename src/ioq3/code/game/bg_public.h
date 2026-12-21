@@ -266,8 +266,7 @@ typedef enum {
 // NOTE: may not have more than 16
 // minimods: antigravity gun settings
 #define ANTIGRAV_DURATION	5000	// ms of inverted gravity per hit
-#define ANTIGRAV_FIRE_TIME	700		// ms between shots
-#define ANTIGRAV_SPEED		1100	// projectile speed
+#define ANTIGRAV_FIRE_TIME	1500	// ms between shots (same as the railgun)
 
 typedef enum {
 	PW_NONE,

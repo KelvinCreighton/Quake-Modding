@@ -620,6 +620,105 @@ G_SpawnEntitiesFromString
 Parses textual entity definitions out of an entstring and spawns gentities.
 ==============
 */
+/*
+====================
+G_ParseSpawnVarsFromText
+
+minimods: same as G_ParseSpawnVars, but reads from a text buffer
+====================
+*/
+static qboolean G_ParseSpawnVarsFromText( char **text, const char *filename ) {
+	char	keyname[MAX_TOKEN_CHARS];
+	char	*token;
+
+	level.numSpawnVars = 0;
+	level.numSpawnVarChars = 0;
+
+	token = COM_Parse( text );
+	if ( !token[0] ) {
+		return qfalse;
+	}
+	if ( token[0] != '{' ) {
+		G_Printf( S_COLOR_YELLOW "%s: found '%s' when expecting {\n", filename, token );
+		return qfalse;
+	}
+
+	while ( 1 ) {
+		token = COM_Parse( text );
+		if ( !token[0] ) {
+			G_Printf( S_COLOR_YELLOW "%s: missing closing brace\n", filename );
+			return qfalse;
+		}
+		if ( token[0] == '}' ) {
+			break;
+		}
+		Q_strncpyz( keyname, token, sizeof( keyname ) );
+
+		token = COM_Parse( text );
+		if ( !token[0] || token[0] == '}' ) {
+			G_Printf( S_COLOR_YELLOW "%s: key '%s' has no value\n", filename, keyname );
+			return qfalse;
+		}
+		if ( level.numSpawnVars == MAX_SPAWN_VARS ) {
+			G_Printf( S_COLOR_YELLOW "%s: too many keys in one entity\n", filename );
+			return qfalse;
+		}
+		level.spawnVars[ level.numSpawnVars ][0] = G_AddSpawnVarToken( keyname );
+		level.spawnVars[ level.numSpawnVars ][1] = G_AddSpawnVarToken( token );
+		level.numSpawnVars++;
+	}
+	return qtrue;
+}
+
+/*
+====================
+G_SpawnExtraEntities
+
+minimods: spawn extra entities listed in maps/<mapname>.add, written in the
+same format as a map's entities, e.g.
+
+{
+"classname" "weapon_antigrav"
+"origin" "214 -688 160"
+}
+====================
+*/
+#define MAX_ADD_FILE 32768
+static char addFileText[MAX_ADD_FILE];
+
+static void G_SpawnExtraEntities( void ) {
+	char			mapname[MAX_QPATH];
+	char			filename[MAX_QPATH];
+	fileHandle_t	f;
+	int				len, count;
+	char			*text;
+
+	trap_Cvar_VariableStringBuffer( "mapname", mapname, sizeof( mapname ) );
+	Com_sprintf( filename, sizeof( filename ), "maps/%s.add", mapname );
+
+	len = trap_FS_FOpenFile( filename, &f, FS_READ );
+	if ( !f ) {
+		return;
+	}
+	if ( len <= 0 || len >= MAX_ADD_FILE ) {
+		G_Printf( S_COLOR_YELLOW "%s: empty or too large\n", filename );
+		trap_FS_FCloseFile( f );
+		return;
+	}
+	trap_FS_Read( addFileText, len, f );
+	addFileText[len] = 0;
+	trap_FS_FCloseFile( f );
+
+	text = addFileText;
+	count = 0;
+	COM_BeginParseSession( filename );
+	while ( G_ParseSpawnVarsFromText( &text, filename ) ) {
+		G_SpawnGEntityFromSpawnVars();
+		count++;
+	}
+	G_Printf( "%s: added %i entities\n", filename, count );
+}
+
 void G_SpawnEntitiesFromString( void ) {
 	// allow calls to G_Spawn*()
 	level.spawning = qtrue;
@@ -637,6 +736,8 @@ void G_SpawnEntitiesFromString( void ) {
 	while( G_ParseSpawnVars() ) {
 		G_SpawnGEntityFromSpawnVars();
 	}	
+
+	G_SpawnExtraEntities();		// minimods
 
 	level.spawning = qfalse;			// any future calls to G_Spawn*() will be errors
 }

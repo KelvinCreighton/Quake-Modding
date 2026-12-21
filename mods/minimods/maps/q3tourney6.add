@@ -1,0 +1,16 @@
+// Extra entities added to q3tourney6 ("The Very End of You") by minimods.
+// Same format as entities in a map file. "origin" is x y z: put the item a
+// bit above the surface and it drops onto it when the map loads.
+// Find a spot's coordinates in-game with the "viewpos" console command.
+
+// Antigravity gun on pillar A2 (front row, second from the left), south base
+{
+"classname" "weapon_antigrav"
+"origin" "214 -688 160"
+}
+
+// Antigravity gun on pillar A2, north base
+{
+"classname" "weapon_antigrav"
+"origin" "214 1392 160"
+}

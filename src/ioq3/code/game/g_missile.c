@@ -304,16 +304,6 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 		}
 	}
 #endif
-	// minimods: antigravity gun flips the target's gravity for a while
-	if ( ent->s.weapon == WP_ANTIGRAV && other->client
-		&& other->client->ps.stats[STAT_HEALTH] > 0 ) {
-		other->client->ps.powerups[PW_ANTIGRAV] = level.time + ANTIGRAV_DURATION;
-		other->client->ps.groundEntityNum = ENTITYNUM_NONE;
-		if ( other->client->ps.velocity[2] < 100 ) {
-			other->client->ps.velocity[2] = 100;	// small lift off the floor
-		}
-	}
-
 	// impact damage
 	if (other->takedamage) {
 		// FIXME: wrong damage direction?
@@ -561,48 +551,6 @@ gentity_t *fire_plasma (gentity_t *self, vec3_t start, vec3_t dir) {
 
 	return bolt;
 }	
-
-//=============================================================================
-
-/*
-=================
-fire_antigrav
-
-minimods: slow orb that does no damage but inverts the target's gravity
-=================
-*/
-gentity_t *fire_antigrav (gentity_t *self, vec3_t start, vec3_t dir) {
-	gentity_t	*bolt;
-
-	VectorNormalize (dir);
-
-	bolt = G_Spawn();
-	bolt->classname = "antigrav";
-	bolt->nextthink = level.time + 10000;
-	bolt->think = G_ExplodeMissile;
-	bolt->s.eType = ET_MISSILE;
-	bolt->r.svFlags = SVF_USE_CURRENT_ORIGIN;
-	bolt->s.weapon = WP_ANTIGRAV;
-	bolt->r.ownerNum = self->s.number;
-	bolt->parent = self;
-	bolt->damage = 0;
-	bolt->splashDamage = 0;
-	bolt->splashRadius = 0;
-	bolt->methodOfDeath = MOD_PLASMA;
-	bolt->splashMethodOfDeath = MOD_PLASMA_SPLASH;
-	bolt->clipmask = MASK_SHOT;
-	bolt->target_ent = NULL;
-
-	bolt->s.pos.trType = TR_LINEAR;
-	bolt->s.pos.trTime = level.time - MISSILE_PRESTEP_TIME;
-	VectorCopy( start, bolt->s.pos.trBase );
-	VectorScale( dir, ANTIGRAV_SPEED, bolt->s.pos.trDelta );
-	SnapVector( bolt->s.pos.trDelta );
-
-	VectorCopy (start, bolt->r.currentOrigin);
-
-	return bolt;
-}
 
 //=============================================================================
 

@@ -763,7 +763,6 @@ typedef struct {
 	qhandle_t	invisShader;
 	qhandle_t	regenShader;
 	qhandle_t	antigravShellShader;	// minimods
-	qhandle_t	antigravBallShader;		// minimods
 	qhandle_t	battleSuitShader;
 	qhandle_t	battleWeaponShader;
 	qhandle_t	hastePuffShader;
@@ -1368,6 +1367,9 @@ void CG_ShotgunFire( entityState_t *es );
 void CG_Bullet( vec3_t origin, int sourceEntityNum, vec3_t normal, qboolean flesh, int fleshEntityNum );
 
 void CG_RailTrail( clientInfo_t *ci, vec3_t start, vec3_t end );
+void CG_RailTrailColor( const vec3_t color1, const vec3_t color2, vec3_t start, vec3_t end );
+extern const vec3_t	antigravColor;		// minimods: color of the antigravity gun
+const float *CG_RailColor( int weapon, int clientNum );
 void CG_GrappleTrail( centity_t *ent, const weaponInfo_t *wi );
 void CG_AddViewWeapon (playerState_t *ps);
 void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent, int team );

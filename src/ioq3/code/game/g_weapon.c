@@ -422,18 +422,6 @@ void Weapon_Plasmagun_Fire (gentity_t *ent) {
 /*
 ======================================================================
 
-ANTIGRAVITY GUN (minimods)
-
-======================================================================
-*/
-
-void Weapon_Antigrav_Fire (gentity_t *ent) {
-	fire_antigrav (ent, muzzle, forward);
-}
-
-/*
-======================================================================
-
 RAILGUN
 
 ======================================================================
@@ -446,7 +434,33 @@ weapon_railgun_fire
 =================
 */
 #define	MAX_RAIL_HITS	4
-void weapon_railgun_fire (gentity_t *ent) {
+/*
+=================
+G_AntigravHit
+
+minimods: flip a player's gravity for ANTIGRAV_DURATION
+=================
+*/
+static void G_AntigravHit( gentity_t *targ ) {
+	if ( !targ->client || targ->client->ps.stats[STAT_HEALTH] <= 0 ) {
+		return;
+	}
+	targ->client->ps.powerups[PW_ANTIGRAV] = level.time + ANTIGRAV_DURATION;
+	targ->client->ps.groundEntityNum = ENTITYNUM_NONE;
+	if ( targ->client->ps.velocity[2] < 100 ) {
+		targ->client->ps.velocity[2] = 100;	// small lift off the floor
+	}
+}
+
+/*
+=================
+Rail_Fire
+
+Railgun shot. minimods: with antigrav set, the same shot flips gravity
+instead of doing damage (antigravity gun).
+=================
+*/
+static void Rail_Fire (gentity_t *ent, qboolean antigrav) {
 	vec3_t		end;
 #ifdef MISSIONPACK
 	vec3_t impactpoint, bouncedir;
@@ -501,13 +515,21 @@ void weapon_railgun_fire (gentity_t *ent) {
 				if( LogAccuracyHit( traceEnt, ent ) ) {
 					hits++;
 				}
-				G_Damage (traceEnt, ent, ent, forward, trace.endpos, damage, 0, MOD_RAILGUN);
+				if ( antigrav ) {
+					G_AntigravHit( traceEnt );
+				} else {
+					G_Damage (traceEnt, ent, ent, forward, trace.endpos, damage, 0, MOD_RAILGUN);
+				}
 			}
 #else
 				if( LogAccuracyHit( traceEnt, ent ) ) {
 					hits++;
 				}
-				G_Damage (traceEnt, ent, ent, forward, trace.endpos, damage, 0, MOD_RAILGUN);
+				if ( antigrav ) {
+					G_AntigravHit( traceEnt );
+				} else {
+					G_Damage (traceEnt, ent, ent, forward, trace.endpos, damage, 0, MOD_RAILGUN);
+				}
 #endif
 		}
 		if ( trace.contents & CONTENTS_SOLID ) {
@@ -534,6 +556,7 @@ void weapon_railgun_fire (gentity_t *ent) {
 
 	// set player number for custom colors on the railtrail
 	tent->s.clientNum = ent->s.clientNum;
+	tent->s.weapon = antigrav ? WP_ANTIGRAV : WP_RAILGUN;	// minimods: green trail
 
 	VectorCopy( muzzle, tent->s.origin2 );
 	// move origin a bit to come closer to the drawn gun muzzle
@@ -566,6 +589,14 @@ void weapon_railgun_fire (gentity_t *ent) {
 		ent->client->accuracy_hits++;
 	}
 
+}
+
+void weapon_railgun_fire (gentity_t *ent) {
+	Rail_Fire( ent, qfalse );
+}
+
+void Weapon_Antigrav_Fire (gentity_t *ent) {
+	Rail_Fire( ent, qtrue );
 }
 
 

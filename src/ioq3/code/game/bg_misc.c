@@ -917,14 +917,14 @@ Only in One Flag CTF games
 #endif
 
 /*QUAKED weapon_antigrav (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
-minimods: antigravity gun (reuses the plasma gun's model and icon)
+minimods: antigravity gun (a green-tinted railgun)
 */
 	{
 		"weapon_antigrav",
 		"sound/misc/w_pkup.wav",
-        { "models/weapons2/plasma/plasma.md3",
+        { "models/weapons2/railgun/railgun.md3",
 		NULL, NULL, NULL},
-/* icon */		"icons/iconw_plasma",
+/* icon */		"icons/iconw_railgun",
 /* pickup */	"Antigravity Gun",
 		0,
 		IT_WEAPON,

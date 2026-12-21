@@ -880,7 +880,6 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.invisShader = trap_R_RegisterShader("powerups/invisibility" );
 	cgs.media.regenShader = trap_R_RegisterShader("powerups/regen" );
 	cgs.media.antigravShellShader = trap_R_RegisterShader( "minimods/antigravShell" );
-	cgs.media.antigravBallShader = trap_R_RegisterShader( "minimods/antigravBall" );
 	cgs.media.hastePuffShader = trap_R_RegisterShader("hasteSmokePuff" );
 
 #ifdef MISSIONPACK

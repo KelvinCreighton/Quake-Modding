@@ -299,6 +299,12 @@ static void CG_Item( centity_t *cent ) {
 		clientInfo_t *ci = &cgs.clientinfo[cg.snap->ps.clientNum];
 		Byte4Copy( ci->c1RGBA, ent.shaderRGBA );
 	}
+	if( item->giType == IT_WEAPON && item->giTag == WP_ANTIGRAV ) {	// minimods
+		ent.shaderRGBA[0] = 255 * antigravColor[0];
+		ent.shaderRGBA[1] = 255 * antigravColor[1];
+		ent.shaderRGBA[2] = 255 * antigravColor[2];
+		ent.shaderRGBA[3] = 255;
+	}
 
 	ent.hModel = cg_items[es->modelindex].models[0];
 
@@ -467,15 +473,6 @@ static void CG_Missile( centity_t *cent ) {
 	memset (&ent, 0, sizeof(ent));
 	VectorCopy( cent->lerpOrigin, ent.origin);
 	VectorCopy( cent->lerpOrigin, ent.oldorigin);
-
-	if ( cent->currentState.weapon == WP_ANTIGRAV ) {	// minimods
-		ent.reType = RT_SPRITE;
-		ent.radius = 20;
-		ent.rotation = cg.time * 0.36f;		// slow spin
-		ent.customShader = cgs.media.antigravBallShader;
-		trap_R_AddRefEntityToScene( &ent );
-		return;
-	}
 
 	if ( cent->currentState.weapon == WP_PLASMAGUN ) {
 		ent.reType = RT_SPRITE;

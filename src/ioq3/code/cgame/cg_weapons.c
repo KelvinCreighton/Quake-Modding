@@ -212,7 +212,28 @@ static void CG_NailgunEjectBrass( centity_t *cent ) {
 CG_RailTrail
 ==========================
 */
+const vec3_t antigravColor = { 0.2f, 1.0f, 0.2f };
+
+/*
+==========================
+CG_RailColor
+
+minimods: the color a rail-style weapon is drawn in. The railgun uses the
+player's chosen rail color, the antigravity gun is always green.
+==========================
+*/
+const float *CG_RailColor( int weapon, int clientNum ) {
+	if ( weapon == WP_ANTIGRAV ) {
+		return antigravColor;
+	}
+	return cgs.clientinfo[clientNum].color1;
+}
+
 void CG_RailTrail (clientInfo_t *ci, vec3_t start, vec3_t end) {
+	CG_RailTrailColor( ci->color1, ci->color2, start, end );
+}
+
+void CG_RailTrailColor( const vec3_t color1, const vec3_t color2, vec3_t start, vec3_t end ) {
 	vec3_t axis[36], move, move2, vec, temp;
 	float  len;
 	int    i, j, skip;
@@ -241,14 +262,14 @@ void CG_RailTrail (clientInfo_t *ci, vec3_t start, vec3_t end) {
 	VectorCopy(start, re->origin);
 	VectorCopy(end, re->oldorigin);
  
-	re->shaderRGBA[0] = ci->color1[0] * 255;
-	re->shaderRGBA[1] = ci->color1[1] * 255;
-	re->shaderRGBA[2] = ci->color1[2] * 255;
+	re->shaderRGBA[0] = color1[0] * 255;
+	re->shaderRGBA[1] = color1[1] * 255;
+	re->shaderRGBA[2] = color1[2] * 255;
 	re->shaderRGBA[3] = 255;
 
-	le->color[0] = ci->color1[0] * 0.75;
-	le->color[1] = ci->color1[1] * 0.75;
-	le->color[2] = ci->color1[2] * 0.75;
+	le->color[0] = color1[0] * 0.75;
+	le->color[1] = color1[1] * 0.75;
+	le->color[2] = color1[2] * 0.75;
 	le->color[3] = 1.0f;
 
 	AxisClear( re->axis );
@@ -294,14 +315,14 @@ void CG_RailTrail (clientInfo_t *ci, vec3_t start, vec3_t end) {
 			re->radius = 1.1f;
 			re->customShader = cgs.media.railRingsShader;
 
-			re->shaderRGBA[0] = ci->color2[0] * 255;
-			re->shaderRGBA[1] = ci->color2[1] * 255;
-			re->shaderRGBA[2] = ci->color2[2] * 255;
+			re->shaderRGBA[0] = color2[0] * 255;
+			re->shaderRGBA[1] = color2[1] * 255;
+			re->shaderRGBA[2] = color2[2] * 255;
 			re->shaderRGBA[3] = 255;
 
-			le->color[0] = ci->color2[0] * 0.75;
-			le->color[1] = ci->color2[1] * 0.75;
-			le->color[2] = ci->color2[2] * 0.75;
+			le->color[0] = color2[0] * 0.75;
+			le->color[1] = color2[1] * 0.75;
+			le->color[2] = color2[2] * 0.75;
 			le->color[3] = 1.0f;
 
 			le->pos.trType = TR_LINEAR;
@@ -792,13 +813,13 @@ void CG_RegisterWeapon( int weaponNum ) {
 		cgs.media.railRingsShader = trap_R_RegisterShader( "railDisc" );
 		break;
 
-	case WP_ANTIGRAV:	// minimods: plasma gun sounds, green light
-		weaponInfo->missileSound = trap_S_RegisterSound( "sound/weapons/plasma/lasfly.wav", qfalse );
-		weaponInfo->missileDlight = 150;
-		MAKERGB( weaponInfo->missileDlightColor, 0.3f, 1.0f, 0.3f );
-		MAKERGB( weaponInfo->flashDlightColor, 0.3f, 1.0f, 0.3f );
-		weaponInfo->flashSound[0] = trap_S_RegisterSound( "sound/weapons/plasma/hyprbf1a.wav", qfalse );
-		cgs.media.plasmaExplosionShader = trap_R_RegisterShader( "plasmaExplosion" );
+	case WP_ANTIGRAV:	// minimods: exactly like the railgun, green light
+		weaponInfo->readySound = trap_S_RegisterSound( "sound/weapons/railgun/rg_hum.wav", qfalse );
+		MAKERGB( weaponInfo->flashDlightColor, 0.2f, 1.0f, 0.2f );
+		weaponInfo->flashSound[0] = trap_S_RegisterSound( "sound/weapons/railgun/railgf1a.wav", qfalse );
+		cgs.media.railExplosionShader = trap_R_RegisterShader( "railExplosion" );
+		cgs.media.railRingsShader = trap_R_RegisterShader( "railDisc" );
+		cgs.media.railCoreShader = trap_R_RegisterShader( "railCore" );
 		break;
 
 	case WP_RAILGUN:
@@ -1226,17 +1247,19 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 	gun.renderfx = parent->renderfx;
 
 	// set custom shading for railgun refire rate
-	if( weaponNum == WP_RAILGUN ) {
-		clientInfo_t *ci = &cgs.clientinfo[cent->currentState.clientNum];
+	if( weaponNum == WP_RAILGUN || weaponNum == WP_ANTIGRAV ) {
+		const float *c = CG_RailColor( weaponNum, cent->currentState.clientNum );
+		byte rgba[4];
+		rgba[0] = 255 * c[0]; rgba[1] = 255 * c[1]; rgba[2] = 255 * c[2]; rgba[3] = 255;
 		if( cent->pe.railFireTime + 1500 > cg.time ) {
 			int scale = 255 * ( cg.time - cent->pe.railFireTime ) / 1500;
-			gun.shaderRGBA[0] = ( ci->c1RGBA[0] * scale ) >> 8;
-			gun.shaderRGBA[1] = ( ci->c1RGBA[1] * scale ) >> 8;
-			gun.shaderRGBA[2] = ( ci->c1RGBA[2] * scale ) >> 8;
+			gun.shaderRGBA[0] = ( rgba[0] * scale ) >> 8;
+			gun.shaderRGBA[1] = ( rgba[1] * scale ) >> 8;
+			gun.shaderRGBA[2] = ( rgba[2] * scale ) >> 8;
 			gun.shaderRGBA[3] = 255;
 		}
 		else {
-			Byte4Copy( ci->c1RGBA, gun.shaderRGBA );
+			Byte4Copy( rgba, gun.shaderRGBA );
 		}
 	}
 
@@ -1331,13 +1354,11 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 	AnglesToAxis( angles, flash.axis );
 
 	// colorize the railgun blast
-	if ( weaponNum == WP_RAILGUN ) {
-		clientInfo_t	*ci;
-
-		ci = &cgs.clientinfo[ cent->currentState.clientNum ];
-		flash.shaderRGBA[0] = 255 * ci->color1[0];
-		flash.shaderRGBA[1] = 255 * ci->color1[1];
-		flash.shaderRGBA[2] = 255 * ci->color1[2];
+	if ( weaponNum == WP_RAILGUN || weaponNum == WP_ANTIGRAV ) {
+		const float *c = CG_RailColor( weaponNum, cent->currentState.clientNum );
+		flash.shaderRGBA[0] = 255 * c[0];
+		flash.shaderRGBA[1] = 255 * c[1];
+		flash.shaderRGBA[2] = 255 * c[2];
 	}
 
 	CG_PositionRotatedEntityOnTag( &flash, &gun, weapon->weaponModel, "tag_flash");
@@ -1710,7 +1731,7 @@ void CG_FireWeapon( centity_t *cent ) {
 		}
 	}
 
-	if( ent->weapon == WP_RAILGUN ) {
+	if( ent->weapon == WP_RAILGUN || ent->weapon == WP_ANTIGRAV ) {
 		cent->pe.railFireTime = cg.time;
 	}
 
@@ -1843,6 +1864,7 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 		}
 		break;
 	case WP_RAILGUN:
+	case WP_ANTIGRAV:	// minimods
 		mod = cgs.media.ringFlashModel;
 		shader = cgs.media.railExplosionShader;
 		//sfx = cgs.media.sfx_railg;
@@ -1857,17 +1879,7 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 		mark = cgs.media.energyMarkShader;
 		radius = 16;
 		break;
-	case WP_ANTIGRAV:	// minimods
-		mod = cgs.media.ringFlashModel;
-		shader = cgs.media.plasmaExplosionShader;
-		sfx = cgs.media.sfx_plasmaexp;
-		mark = cgs.media.energyMarkShader;
-		radius = 24;
-		light = 200;
-		lightColor[0] = 0.3f;
-		lightColor[1] = 1.0f;
-		lightColor[2] = 0.3f;
-		break;
+
 	case WP_BFG:
 		mod = cgs.media.dishFlashModel;
 		shader = cgs.media.bfgExplosionShader;
@@ -1931,9 +1943,9 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 							   duration, isSprite );
 		le->light = light;
 		VectorCopy( lightColor, le->lightColor );
-		if ( weapon == WP_RAILGUN ) {
+		if ( weapon == WP_RAILGUN || weapon == WP_ANTIGRAV ) {
 			// colorize with client color
-			VectorCopy( cgs.clientinfo[clientNum].color1, le->color );
+			VectorCopy( CG_RailColor( weapon, clientNum ), le->color );
 			le->refEntity.shaderRGBA[0] = le->color[0] * 0xff;
 			le->refEntity.shaderRGBA[1] = le->color[1] * 0xff;
 			le->refEntity.shaderRGBA[2] = le->color[2] * 0xff;
@@ -1945,11 +1957,11 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 	// impact mark
 	//
 	alphaFade = (mark == cgs.media.energyMarkShader);	// plasma fades alpha, all others fade color
-	if ( weapon == WP_RAILGUN ) {
-		float	*color;
+	if ( weapon == WP_RAILGUN || weapon == WP_ANTIGRAV ) {
+		const float	*color;
 
 		// colorize with client color
-		color = cgs.clientinfo[clientNum].color1;
+		color = CG_RailColor( weapon, clientNum );
 		CG_ImpactMark( mark, origin, dir, random()*360, color[0],color[1], color[2],1, alphaFade, radius, qfalse );
 	} else {
 		CG_ImpactMark( mark, origin, dir, random()*360, 1,1,1,1, alphaFade, radius, qfalse );
@@ -1963,11 +1975,6 @@ CG_MissileHitPlayer
 =================
 */
 void CG_MissileHitPlayer( int weapon, vec3_t origin, vec3_t dir, int entityNum ) {
-	if ( weapon == WP_ANTIGRAV ) {	// minimods: no blood, just the green flash
-		CG_MissileHitWall( weapon, 0, origin, dir, IMPACTSOUND_FLESH );
-		return;
-	}
-
 	CG_Bleed( origin, entityNum );
 
 	// some weapons will make an explosion with the blood, while

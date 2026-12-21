@@ -1176,7 +1176,8 @@ void ClientSpawn(gentity_t *ent) {
 	client->ps.ammo[WP_GRAPPLING_HOOK] = -1;
 
 	// minimods: antigravity gun, unlimited ammo
-	if ( mm_antigrav.integer ) {
+	// (only if the map doesn't have it as a pickup)
+	if ( mm_antigrav.integer && !level.antigravPlaced ) {
 		client->ps.stats[STAT_WEAPONS] |= ( 1 << WP_ANTIGRAV );
 		client->ps.ammo[WP_ANTIGRAV] = -1;
 	}
