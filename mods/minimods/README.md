@@ -13,6 +13,7 @@ or start the game normally and pick **Minimods** in the **Mods** menu.
 |-----------------|-----------------|---------|--------------|
 | Antigravity gun | `mm_antigrav`   | 1 (on)  | A green railgun (weapon 11, key `g`) that fires exactly like the railgun, but instead of doing damage it flips the target's gravity for 5 seconds: they fall *up*, stick to the ceiling, then drop back down. Unlimited ammo. On maps where it's placed as a pickup (see `src/minimods/maps/`), that's the only way to get it. On other maps everyone spawns with it. |
 | MIRV launcher   | `mm_mirv`       | 1 (on)  | A glowing orange rocket launcher (weapon 12, key `h`). Its rocket flies in a shallow arc and splits into 6 small rockets after 3 seconds, when it hits something, or earlier when you click again ("CLICK TO SPLIT" shows while it's in the air). The small rockets pop up and rain down in steep arcs. You can't fire a second MIRV while one is in the air. 5 shots per pickup. Same pickup/spawn rules as the antigravity gun. |
+| Drop all        | `mm_dropall`    | 1 (on)  | When you die you drop every weapon you carry (not just the one in your hand), spread in a circle. Each keeps exactly the ammo you had, so an empty gun is still empty when picked up. Gauntlet, machine gun and grappling hook don't drop (everyone spawns with those). Off = normal Quake 3 (only the weapon in your hand, with default ammo). |
 
 Type e.g. `mm_antigrav 0` in the console to turn one off. Switches are saved,
 and most take effect the next time you respawn (or type `map_restart`).
@@ -81,3 +82,9 @@ uses, so it works for any item or entity:
 | `game/g_active.c`           | the click-to-split check |
 | `cgame/cg_ents.c`           | rockets point along their arc, small rockets drawn smaller, orange glow on the main rocket |
 | `cgame/cg_draw.c`           | the "CLICK TO SPLIT" hint |
+
+## Drop all: where the code is
+
+`TossClientItems()` in `src/ioq3/code/game/g_combat.c`. A dropped gun's ammo is
+stored in the item's `count` (`-1` = no ammo), which `Pickup_Weapon()` in
+`g_items.c` gives to whoever picks it up.
