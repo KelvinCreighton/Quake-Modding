@@ -300,6 +300,9 @@ struct gclient_s {
 
 	int			lastKillTime;		// for multiple kill rewards
 
+	gentity_t	*mirvMissile;			// minimods: this player's MIRV rocket in the air
+	qboolean	mirvArmed;				// minimods: attack released since firing it
+
 	qboolean	fireHeld;			// used for hook
 	gentity_t	*hook;				// grapple hook if out
 
@@ -520,6 +523,7 @@ gentity_t *fire_grenade (gentity_t *self, vec3_t start, vec3_t aimdir);
 gentity_t *fire_rocket (gentity_t *self, vec3_t start, vec3_t dir);
 gentity_t *fire_bfg (gentity_t *self, vec3_t start, vec3_t dir);
 gentity_t *fire_mirv (gentity_t *self, vec3_t start, vec3_t dir);
+void G_MirvSplit( gentity_t *ent );
 gentity_t *fire_grapple (gentity_t *self, vec3_t start, vec3_t dir);
 #ifdef MISSIONPACK
 gentity_t *fire_nail( gentity_t *self, vec3_t start, vec3_t forward, vec3_t right, vec3_t up );

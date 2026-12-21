@@ -24,7 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #define	MISSILE_PRESTEP_TIME	50
 
-static void G_MirvSplit( gentity_t *ent, vec3_t origin, vec3_t normal );	// minimods
+static void G_MirvRelease( gentity_t *ent, vec3_t origin, vec3_t normal );	// minimods
 
 /*
 ================
@@ -83,9 +83,6 @@ void G_ExplodeMissile( gentity_t *ent ) {
 
 	ent->freeAfterEvent = qtrue;
 
-	if ( ent->s.weapon == WP_MIRV ) {
-		G_MirvSplit( ent, origin, dir );		// minimods
-	}
 
 	// splash damage
 	if ( ent->splashDamage ) {
@@ -412,8 +409,8 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 		return;
 	}
 
-	if ( ent->s.weapon == WP_MIRV ) {
-		G_MirvSplit( ent, trace->endpos, trace->plane.normal );	// minimods
+	if ( ent->s.weapon == WP_MIRV && !ent->s.generic1 ) {
+		G_MirvRelease( ent, trace->endpos, trace->plane.normal );	// minimods: hit something
 	}
 
 	// is it cheaper in bandwidth to just remove this ent and create a new
@@ -651,7 +648,8 @@ gentity_t *fire_bfg (gentity_t *self, vec3_t start, vec3_t dir) {
 =================
 fire_mirv
 
-minimods: a rocket that splits into bomblets when it explodes
+minimods: a rocket on a shallow arc that splits into small rockets after
+MIRV_SPLIT_TIME, when it hits something, or when its owner clicks again
 =================
 */
 gentity_t *fire_mirv (gentity_t *self, vec3_t start, vec3_t dir) {
@@ -663,49 +661,99 @@ gentity_t *fire_mirv (gentity_t *self, vec3_t start, vec3_t dir) {
 	bolt->damage = MIRV_DAMAGE;
 	bolt->splashDamage = MIRV_SPLASH;
 	bolt->splashRadius = MIRV_RADIUS;
+	bolt->nextthink = level.time + MIRV_SPLIT_TIME;
+	bolt->think = G_MirvSplit;
+
+	bolt->s.pos.trType = TR_GRAVITY;
+	bolt->s.pos.trDuration = MIRV_GRAVITY;		// custom gravity, see BG_EvaluateTrajectory
 	VectorNormalize( dir );
 	VectorScale( dir, MIRV_SPEED, bolt->s.pos.trDelta );
 	SnapVector( bolt->s.pos.trDelta );
 
+	if ( self->client ) {
+		self->client->mirvMissile = bolt;
+		self->client->mirvArmed = qfalse;
+		self->client->ps.stats[STAT_MIRV_ACTIVE] = 1;
+	}
 	return bolt;
+}
+
+/*
+=================
+G_MirvClearOwner
+
+minimods: the owner's MIRV is gone, let them fire again
+=================
+*/
+static void G_MirvClearOwner( gentity_t *ent ) {
+	gentity_t	*owner = &g_entities[ ent->r.ownerNum ];
+
+	if ( owner->client && owner->client->mirvMissile == ent ) {
+		owner->client->mirvMissile = NULL;
+		owner->client->ps.stats[STAT_MIRV_ACTIVE] = 0;
+	}
+}
+
+/*
+=================
+G_MirvRelease
+
+minimods: launch the small rockets from where the MIRV split. "normal"
+points away from the surface it hit (straight up when it split in the air).
+=================
+*/
+static void G_MirvRelease( gentity_t *ent, vec3_t origin, vec3_t normal ) {
+	gentity_t	*mini;
+	vec3_t		start, vel, carry, dir;
+	int			i;
+
+	G_MirvClearOwner( ent );
+
+	// start a little off the surface so they don't start inside it
+	VectorMA( origin, 8, normal, start );
+
+	// keep part of the main rocket's sideways speed so the rain moves forward
+	BG_EvaluateTrajectoryDelta( &ent->s.pos, level.time, carry );
+	carry[2] = 0;
+	VectorScale( carry, MIRV_MINI_KEEP, carry );
+
+	for ( i = 0 ; i < MIRV_MINIS ; i++ ) {
+		vel[0] = carry[0] + crandom() * MIRV_MINI_SPREAD;
+		vel[1] = carry[1] + crandom() * MIRV_MINI_SPREAD;
+		vel[2] = MIRV_MINI_POP * ( 1.0f + 0.5f * random() );
+		VectorMA( vel, 150, normal, vel );		// away from a wall it hit
+
+		VectorCopy( vel, dir );		// fire_rocket normalizes the vector it's given
+		mini = fire_rocket( ent->parent, start, dir );
+		mini->classname = "mirv_mini";
+		mini->s.weapon = WP_MIRV;
+		mini->s.generic1 = 1;		// small rocket (cgame draws it smaller)
+		mini->damage = MIRV_MINI_DAMAGE;
+		mini->splashDamage = MIRV_MINI_DAMAGE;
+		mini->splashRadius = MIRV_MINI_RADIUS;
+		mini->s.pos.trType = TR_GRAVITY;
+		mini->s.pos.trDuration = MIRV_MINI_GRAVITY;
+		mini->s.pos.trTime = level.time;
+		VectorCopy( vel, mini->s.pos.trDelta );
+		SnapVector( mini->s.pos.trDelta );
+	}
 }
 
 /*
 =================
 G_MirvSplit
 
-minimods: throw MIRV_BOMBLETS grenades out from where the MIRV rocket
-exploded. "normal" points away from the surface it hit.
+minimods: split a MIRV rocket in the air (timer ran out, or its owner clicked)
 =================
 */
-static void G_MirvSplit( gentity_t *ent, vec3_t origin, vec3_t normal ) {
-	gentity_t	*bomb;
-	vec3_t		start, dir;
-	int			i;
+void G_MirvSplit( gentity_t *ent ) {
+	vec3_t	origin, up = { 0, 0, 1 };
 
-	// start a little off the surface so the bomblets don't start inside it
-	VectorMA( origin, 8, normal, start );
+	BG_EvaluateTrajectory( &ent->s.pos, level.time, origin );
+	G_MirvRelease( ent, origin, up );
 
-	for ( i = 0 ; i < MIRV_BOMBLETS ; i++ ) {
-		// random direction, pushed away from the surface and a bit upwards
-		dir[0] = crandom();
-		dir[1] = crandom();
-		dir[2] = crandom();
-		VectorNormalize( dir );
-		VectorMA( dir, 1.2f, normal, dir );
-		dir[2] += 0.5f;
-		VectorNormalize( dir );
-
-		bomb = fire_grenade( ent->parent, start, dir );
-		bomb->classname = "mirv_bomblet";
-		bomb->damage = MIRV_BOMBLET_DAMAGE;
-		bomb->splashDamage = MIRV_BOMBLET_DAMAGE;
-		bomb->splashRadius = MIRV_BOMBLET_RADIUS;
-		bomb->nextthink = level.time + MIRV_BOMBLET_FUSE + rand() % 500;
-		bomb->s.pos.trTime = level.time;
-		VectorScale( dir, MIRV_BOMBLET_SPEED * ( 1.0f + 0.5f * random() ), bomb->s.pos.trDelta );
-		SnapVector( bomb->s.pos.trDelta );
-	}
+	ent->think = NULL;
+	G_ExplodeMissile( ent );	// the main rocket's own small blast
 }
 
 /*

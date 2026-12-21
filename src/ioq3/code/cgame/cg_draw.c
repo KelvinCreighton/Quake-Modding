@@ -2526,6 +2526,12 @@ static void CG_DrawAntigrav( void ) {
 	char	*s;
 	vec4_t	color = { 0.3f, 1.0f, 0.3f, 1.0f };
 
+	// minimods: MIRV hint
+	if ( cg.snap->ps.stats[STAT_MIRV_ACTIVE] && cg.snap->ps.weapon == WP_MIRV ) {
+		s = "CLICK TO SPLIT";
+		CG_DrawSmallStringColor( 320 - CG_DrawStrlen( s ) * SMALLCHAR_WIDTH / 2, 300, s, colorYellow );
+	}
+
 	left = cg.snap->ps.powerups[PW_ANTIGRAV] - cg.time;
 	if ( left <= 0 ) {
 		return;

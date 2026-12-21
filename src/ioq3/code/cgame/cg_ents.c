@@ -503,6 +503,14 @@ static void CG_Missile( centity_t *cent ) {
 #endif
 
 	// convert direction of travel into axis
+	if ( s1->weapon == WP_MIRV && s1->pos.trType == TR_GRAVITY ) {
+		// minimods: MIRV rockets fly in arcs, so point along the current direction
+		vec3_t	vel;
+		BG_EvaluateTrajectoryDelta( &s1->pos, cg.time, vel );
+		if ( VectorNormalize2( vel, ent.axis[0] ) == 0 ) {
+			ent.axis[0][2] = 1;
+		}
+	} else
 	if ( VectorNormalize2( s1->pos.trDelta, ent.axis[0] ) == 0 ) {
 		ent.axis[0][2] = 1;
 	}
@@ -522,10 +530,17 @@ static void CG_Missile( centity_t *cent ) {
 		}
 	}
 
+	if ( s1->weapon == WP_MIRV && s1->generic1 ) {	// minimods: small rockets
+		VectorScale( ent.axis[0], 0.6f, ent.axis[0] );
+		VectorScale( ent.axis[1], 0.6f, ent.axis[1] );
+		VectorScale( ent.axis[2], 0.6f, ent.axis[2] );
+		ent.nonNormalizedAxes = qtrue;
+	}
+
 	// add to refresh list, possibly with quad glow
 	CG_AddRefEntityWithPowerups( &ent, s1, TEAM_FREE );
 
-	if ( s1->weapon == WP_MIRV ) {	// minimods: orange glow on the MIRV rocket
+	if ( s1->weapon == WP_MIRV && !s1->generic1 ) {	// minimods: orange glow on the main MIRV rocket
 		ent.customShader = cgs.media.mirvShader;
 		trap_R_AddRefEntityToScene( &ent );
 	}

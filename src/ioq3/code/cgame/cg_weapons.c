@@ -822,7 +822,7 @@ void CG_RegisterWeapon( int weaponNum ) {
 		cgs.media.railCoreShader = trap_R_RegisterShader( "railCore" );
 		break;
 
-	case WP_MIRV:	// minimods: rocket launcher visuals; bomblets are grenades
+	case WP_MIRV:	// minimods: rocket launcher visuals
 		weaponInfo->missileModel = trap_R_RegisterModel( "models/ammo/rocket/rocket.md3" );
 		weaponInfo->missileSound = trap_S_RegisterSound( "sound/weapons/rocket/rockfly.wav", qfalse );
 		weaponInfo->missileTrailFunc = CG_RocketTrail;
@@ -833,7 +833,6 @@ void CG_RegisterWeapon( int weaponNum ) {
 		MAKERGB( weaponInfo->flashDlightColor, 1, 0.4f, 0 );
 		weaponInfo->flashSound[0] = trap_S_RegisterSound( "sound/weapons/rocket/rocklf1a.wav", qfalse );
 		cgs.media.rocketExplosionShader = trap_R_RegisterShader( "rocketExplosion" );
-		CG_RegisterWeapon( WP_GRENADE_LAUNCHER );
 		break;
 
 	case WP_RAILGUN:

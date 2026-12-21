@@ -12,7 +12,7 @@ or start the game normally and pick **Minimods** in the **Mods** menu.
 | Mini mod        | Switch          | Default | What it does |
 |-----------------|-----------------|---------|--------------|
 | Antigravity gun | `mm_antigrav`   | 1 (on)  | A green railgun (weapon 11, key `g`) that fires exactly like the railgun, but instead of doing damage it flips the target's gravity for 5 seconds: they fall *up*, stick to the ceiling, then drop back down. Unlimited ammo. On maps where it's placed as a pickup (see `src/minimods/maps/`), that's the only way to get it. On other maps everyone spawns with it. |
-| MIRV launcher   | `mm_mirv`       | 1 (on)  | A glowing orange rocket launcher (weapon 12, key `h`). Its rocket explodes with a smaller blast and throws out 6 bomblets that bounce and go off about a second later. 5 shots per pickup. Same pickup/spawn rules as the antigravity gun. |
+| MIRV launcher   | `mm_mirv`       | 1 (on)  | A glowing orange rocket launcher (weapon 12, key `h`). Its rocket flies in a shallow arc and splits into 6 small rockets after 3 seconds, when it hits something, or earlier when you click again ("CLICK TO SPLIT" shows while it's in the air). The small rockets pop up and rain down in steep arcs. You can't fire a second MIRV while one is in the air. 5 shots per pickup. Same pickup/spawn rules as the antigravity gun. |
 
 Type e.g. `mm_antigrav 0` in the console to turn one off. Switches are saved,
 and most take effect the next time you respawn (or type `map_restart`).
@@ -74,7 +74,10 @@ uses, so it works for any item or entity:
 
 | File (in `src/ioq3/code/`) | Part |
 |-----------------------------|------|
-| `game/bg_public.h`          | `WP_MIRV` and the tuning numbers (`MIRV_*`: damage, number of bomblets, fuse time...) |
-| `game/g_missile.c`          | `fire_mirv()` (a modified rocket) and `G_MirvSplit()` (throws the bomblets) |
-| `game/g_weapon.c`           | `Weapon_Mirv_Fire()` |
-| `cgame/cg_weapons.c`, `cgame/cg_ents.c` | rocket look and orange glow (`minimods/mirvGlow` shader) |
+| `game/bg_public.h`          | `WP_MIRV`, `STAT_MIRV_ACTIVE` and the tuning numbers (`MIRV_*`: arc, split time, number of small rockets, damage...) |
+| `game/bg_misc.c`            | per-projectile gravity: a `TR_GRAVITY` trajectory uses `trDuration` as its gravity when set |
+| `game/bg_pmove.c`           | blocks firing while your MIRV is in the air (so the click splits it instead) |
+| `game/g_missile.c`          | `fire_mirv()`, `G_MirvSplit()` (split in the air) and `G_MirvRelease()` (launches the small rockets) |
+| `game/g_active.c`           | the click-to-split check |
+| `cgame/cg_ents.c`           | rockets point along their arc, small rockets drawn smaller, orange glow on the main rocket |
+| `cgame/cg_draw.c`           | the "CLICK TO SPLIT" hint |

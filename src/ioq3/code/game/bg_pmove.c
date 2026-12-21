@@ -1637,6 +1637,12 @@ static void PM_Weapon( void ) {
 		return;
 	}
 
+	// minimods: while your MIRV is in the air, clicking splits it instead of firing
+	if ( pm->ps->weapon == WP_MIRV && pm->ps->stats[STAT_MIRV_ACTIVE] ) {
+		pm->ps->weaponstate = WEAPON_READY;
+		return;
+	}
+
 	// start the animation even if out of ammo
 	if ( pm->ps->weapon == WP_GAUNTLET ) {
 		// the guantlet only "fires" when it actually hits something

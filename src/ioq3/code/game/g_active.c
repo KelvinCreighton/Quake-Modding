@@ -994,6 +994,24 @@ void ClientThink_real( gentity_t *ent ) {
 	client->buttons = ucmd->buttons;
 	client->latched_buttons |= client->buttons & ~client->oldbuttons;
 
+	// minimods: a new click while holding the MIRV launcher splits the rocket in the air
+	if ( client->ps.stats[STAT_MIRV_ACTIVE] ) {
+		gentity_t *mirv = client->mirvMissile;
+
+		if ( !mirv || !mirv->inuse || mirv->s.eType != ET_MISSILE || mirv->r.ownerNum != ent->s.number ) {
+			// it's gone some other way
+			client->mirvMissile = NULL;
+			client->ps.stats[STAT_MIRV_ACTIVE] = 0;
+		} else if ( !( client->buttons & BUTTON_ATTACK ) ) {
+			client->mirvArmed = qtrue;		// released since firing
+		} else if ( client->mirvArmed && !( client->oldbuttons & BUTTON_ATTACK )
+			&& client->ps.weapon == WP_MIRV && client->ps.stats[STAT_HEALTH] > 0 ) {
+			G_MirvSplit( mirv );
+			// holding the button after the split shouldn't fire a new MIRV right away
+			client->ps.weaponTime = 500;
+		}
+	}
+
 	// check for respawning
 	if ( client->ps.stats[STAT_HEALTH] <= 0 ) {
 		// wait for the attack button to be pressed

@@ -210,7 +210,8 @@ typedef enum {
 	STAT_ARMOR,				
 	STAT_DEAD_YAW,					// look this direction when dead (FIXME: get rid of?)
 	STAT_CLIENTS_READY,				// bit mask of clients wishing to exit the intermission (FIXME: configstring?)
-	STAT_MAX_HEALTH					// health / armor limit, changeable by handicap
+	STAT_MAX_HEALTH,				// health / armor limit, changeable by handicap
+	STAT_MIRV_ACTIVE				// minimods: 1 while this player's MIRV rocket is in the air
 } statIndex_t;
 
 
@@ -271,15 +272,19 @@ typedef enum {
 // minimods: MIRV cluster rocket settings
 #define MIRV_FIRE_TIME		1200	// ms between shots (rocket launcher: 800)
 #define MIRV_AMMO			5		// shots per pickup
-#define MIRV_SPEED			900		// rocket speed (same as rocket launcher)
+#define MIRV_SPEED			900		// main rocket speed (same as rocket launcher)
+#define MIRV_GRAVITY		200		// main rocket gravity: low = shallow arc (players: 800)
+#define MIRV_SPLIT_TIME		3000	// ms until the main rocket splits by itself
 #define MIRV_DAMAGE			60		// main rocket: direct hit damage (rocket: 100)
-#define MIRV_SPLASH			60		// main rocket: splash damage (rocket: 100)
-#define MIRV_RADIUS			100		// main rocket: splash radius (rocket: 120)
-#define MIRV_BOMBLETS		6		// bomblets released when the rocket explodes
-#define MIRV_BOMBLET_SPEED	350		// how hard bomblets are thrown (+ random up to 50%)
-#define MIRV_BOMBLET_FUSE	800		// ms before a bomblet explodes (+ random up to 500)
-#define MIRV_BOMBLET_DAMAGE	40		// each bomblet: direct hit and splash damage
-#define MIRV_BOMBLET_RADIUS	100		// each bomblet: splash radius
+#define MIRV_SPLASH			40		// main rocket: blast damage when it splits
+#define MIRV_RADIUS			100		// main rocket: blast radius
+#define MIRV_MINIS			6		// small rockets released when it splits
+#define MIRV_MINI_GRAVITY	800		// small rockets: normal gravity = deep arc
+#define MIRV_MINI_KEEP		0.35f	// small rockets keep this much of the main rocket's speed
+#define MIRV_MINI_SPREAD	220		// small rockets: random sideways speed
+#define MIRV_MINI_POP		250		// small rockets: upward kick (+ random up to 50%)
+#define MIRV_MINI_DAMAGE	50		// each small rocket: direct hit and splash damage
+#define MIRV_MINI_RADIUS	100		// each small rocket: splash radius
 
 typedef enum {
 	PW_NONE,
