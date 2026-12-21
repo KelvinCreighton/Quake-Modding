@@ -268,6 +268,19 @@ typedef enum {
 #define ANTIGRAV_DURATION	5000	// ms of inverted gravity per hit
 #define ANTIGRAV_FIRE_TIME	1500	// ms between shots (same as the railgun)
 
+// minimods: MIRV cluster rocket settings
+#define MIRV_FIRE_TIME		1200	// ms between shots (rocket launcher: 800)
+#define MIRV_AMMO			5		// shots per pickup
+#define MIRV_SPEED			900		// rocket speed (same as rocket launcher)
+#define MIRV_DAMAGE			60		// main rocket: direct hit damage (rocket: 100)
+#define MIRV_SPLASH			60		// main rocket: splash damage (rocket: 100)
+#define MIRV_RADIUS			100		// main rocket: splash radius (rocket: 120)
+#define MIRV_BOMBLETS		6		// bomblets released when the rocket explodes
+#define MIRV_BOMBLET_SPEED	350		// how hard bomblets are thrown (+ random up to 50%)
+#define MIRV_BOMBLET_FUSE	800		// ms before a bomblet explodes (+ random up to 500)
+#define MIRV_BOMBLET_DAMAGE	40		// each bomblet: direct hit and splash damage
+#define MIRV_BOMBLET_RADIUS	100		// each bomblet: splash radius
+
 typedef enum {
 	PW_NONE,
 
@@ -327,6 +340,7 @@ typedef enum {
 #endif
 
 	WP_ANTIGRAV,		// minimods: antigravity gun
+	WP_MIRV,			// minimods: MIRV cluster rocket launcher
 
 	WP_NUM_WEAPONS
 } weapon_t;

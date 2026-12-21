@@ -1182,6 +1182,12 @@ void ClientSpawn(gentity_t *ent) {
 		client->ps.ammo[WP_ANTIGRAV] = -1;
 	}
 
+	// minimods: MIRV launcher (only if the map doesn't have it as a pickup)
+	if ( mm_mirv.integer && !level.mirvPlaced ) {
+		client->ps.stats[STAT_WEAPONS] |= ( 1 << WP_MIRV );
+		client->ps.ammo[WP_MIRV] = MIRV_AMMO;
+	}
+
 	// health will count down towards max_health
 	ent->health = client->ps.stats[STAT_HEALTH] = client->ps.stats[STAT_MAX_HEALTH] + 25;
 

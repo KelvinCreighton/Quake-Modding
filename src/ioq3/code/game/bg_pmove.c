@@ -1702,6 +1702,9 @@ static void PM_Weapon( void ) {
 	case WP_ANTIGRAV:
 		addTime = ANTIGRAV_FIRE_TIME;
 		break;
+	case WP_MIRV:
+		addTime = MIRV_FIRE_TIME;
+		break;
 #ifdef MISSIONPACK
 	case WP_NAILGUN:
 		addTime = 1000;

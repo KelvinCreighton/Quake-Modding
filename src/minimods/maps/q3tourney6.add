@@ -14,3 +14,15 @@
 "classname" "weapon_antigrav"
 "origin" "214 1392 160"
 }
+
+// MIRV cluster rocket launcher on pillar A3 (front row, third from the left), south base
+{
+"classname" "weapon_mirv"
+"origin" "438 -688 160"
+}
+
+// MIRV launcher on pillar A3, north base
+{
+"classname" "weapon_mirv"
+"origin" "438 1392 160"
+}

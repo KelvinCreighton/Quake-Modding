@@ -933,6 +933,23 @@ minimods: antigravity gun (a green-tinted railgun)
 /* sounds */ ""
 	},
 
+/*QUAKED weapon_mirv (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+minimods: MIRV cluster rocket launcher (a glowing rocket launcher)
+*/
+	{
+		"weapon_mirv",
+		"sound/misc/w_pkup.wav",
+        { "models/weapons2/rocketl/rocketl.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_rocket",
+/* pickup */	"MIRV Launcher",
+		MIRV_AMMO,
+		IT_WEAPON,
+		WP_MIRV,
+/* precache */ "",
+/* sounds */ ""
+	},
+
 	// end of list marker
 	{NULL}
 };

@@ -12,6 +12,7 @@ or start the game normally and pick **Minimods** in the **Mods** menu.
 | Mini mod        | Switch          | Default | What it does |
 |-----------------|-----------------|---------|--------------|
 | Antigravity gun | `mm_antigrav`   | 1 (on)  | A green railgun (weapon 11, key `g`) that fires exactly like the railgun, but instead of doing damage it flips the target's gravity for 5 seconds: they fall *up*, stick to the ceiling, then drop back down. Unlimited ammo. On maps where it's placed as a pickup (see `src/minimods/maps/`), that's the only way to get it. On other maps everyone spawns with it. |
+| MIRV launcher   | `mm_mirv`       | 1 (on)  | A glowing orange rocket launcher (weapon 12, key `h`). Its rocket explodes with a smaller blast and throws out 6 bomblets that bounce and go off about a second later. 5 shots per pickup. Same pickup/spawn rules as the antigravity gun. |
 
 Type e.g. `mm_antigrav 0` in the console to turn one off. Switches are saved,
 and most take effect the next time you respawn (or type `map_restart`).
@@ -40,8 +41,8 @@ Linux is enough. Commit the new `minimods.pk3` so others get the change.
 
 ## Adding items to maps (`maps/<map>.add`)
 
-`src/minimods/maps/q3tourney6.add` puts an antigravity gun on pillar A2 in each base of
-q3tourney6. A `.add` file lists extra entities in the same format a map file
+`src/minimods/maps/q3tourney6.add` puts an antigravity gun on pillar A2 and a
+MIRV launcher on pillar A3 in each base of q3tourney6. A `.add` file lists extra entities in the same format a map file
 uses, so it works for any item or entity:
 
 ```
@@ -68,3 +69,12 @@ uses, so it works for any item or entity:
 | `game/g_client.c`, `game/g_items.c` | spawning with it, or pickup-only when the map has it placed |
 | `game/g_spawn.c`            | `G_SpawnExtraEntities()` loads `maps/<map>.add` |
 | `cgame/cg_*.c`              | green rail look (`CG_RailColor`), green glow on the victim, on-screen countdown |
+
+## MIRV launcher: where the code is
+
+| File (in `src/ioq3/code/`) | Part |
+|-----------------------------|------|
+| `game/bg_public.h`          | `WP_MIRV` and the tuning numbers (`MIRV_*`: damage, number of bomblets, fuse time...) |
+| `game/g_missile.c`          | `fire_mirv()` (a modified rocket) and `G_MirvSplit()` (throws the bomblets) |
+| `game/g_weapon.c`           | `Weapon_Mirv_Fire()` |
+| `cgame/cg_weapons.c`, `cgame/cg_ents.c` | rocket look and orange glow (`minimods/mirvGlow` shader) |

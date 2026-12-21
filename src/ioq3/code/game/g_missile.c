@@ -24,6 +24,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #define	MISSILE_PRESTEP_TIME	50
 
+static void G_MirvSplit( gentity_t *ent, vec3_t origin, vec3_t normal );	// minimods
+
 /*
 ================
 G_BounceMissile
@@ -80,6 +82,10 @@ void G_ExplodeMissile( gentity_t *ent ) {
 	G_AddEvent( ent, EV_MISSILE_MISS, DirToByte( dir ) );
 
 	ent->freeAfterEvent = qtrue;
+
+	if ( ent->s.weapon == WP_MIRV ) {
+		G_MirvSplit( ent, origin, dir );		// minimods
+	}
 
 	// splash damage
 	if ( ent->splashDamage ) {
@@ -406,6 +412,10 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 		return;
 	}
 
+	if ( ent->s.weapon == WP_MIRV ) {
+		G_MirvSplit( ent, trace->endpos, trace->plane.normal );	// minimods
+	}
+
 	// is it cheaper in bandwidth to just remove this ent and create a new
 	// one, rather than changing the missile into the explosion?
 
@@ -636,6 +646,67 @@ gentity_t *fire_bfg (gentity_t *self, vec3_t start, vec3_t dir) {
 
 //=============================================================================
 
+
+/*
+=================
+fire_mirv
+
+minimods: a rocket that splits into bomblets when it explodes
+=================
+*/
+gentity_t *fire_mirv (gentity_t *self, vec3_t start, vec3_t dir) {
+	gentity_t	*bolt;
+
+	bolt = fire_rocket( self, start, dir );
+	bolt->classname = "mirv";
+	bolt->s.weapon = WP_MIRV;
+	bolt->damage = MIRV_DAMAGE;
+	bolt->splashDamage = MIRV_SPLASH;
+	bolt->splashRadius = MIRV_RADIUS;
+	VectorNormalize( dir );
+	VectorScale( dir, MIRV_SPEED, bolt->s.pos.trDelta );
+	SnapVector( bolt->s.pos.trDelta );
+
+	return bolt;
+}
+
+/*
+=================
+G_MirvSplit
+
+minimods: throw MIRV_BOMBLETS grenades out from where the MIRV rocket
+exploded. "normal" points away from the surface it hit.
+=================
+*/
+static void G_MirvSplit( gentity_t *ent, vec3_t origin, vec3_t normal ) {
+	gentity_t	*bomb;
+	vec3_t		start, dir;
+	int			i;
+
+	// start a little off the surface so the bomblets don't start inside it
+	VectorMA( origin, 8, normal, start );
+
+	for ( i = 0 ; i < MIRV_BOMBLETS ; i++ ) {
+		// random direction, pushed away from the surface and a bit upwards
+		dir[0] = crandom();
+		dir[1] = crandom();
+		dir[2] = crandom();
+		VectorNormalize( dir );
+		VectorMA( dir, 1.2f, normal, dir );
+		dir[2] += 0.5f;
+		VectorNormalize( dir );
+
+		bomb = fire_grenade( ent->parent, start, dir );
+		bomb->classname = "mirv_bomblet";
+		bomb->damage = MIRV_BOMBLET_DAMAGE;
+		bomb->splashDamage = MIRV_BOMBLET_DAMAGE;
+		bomb->splashRadius = MIRV_BOMBLET_RADIUS;
+		bomb->nextthink = level.time + MIRV_BOMBLET_FUSE + rand() % 500;
+		bomb->s.pos.trTime = level.time;
+		VectorScale( dir, MIRV_BOMBLET_SPEED * ( 1.0f + 0.5f * random() ), bomb->s.pos.trDelta );
+		SnapVector( bomb->s.pos.trDelta );
+	}
+}
 
 /*
 =================

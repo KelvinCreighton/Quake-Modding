@@ -13,3 +13,17 @@ minimods/antigravShell
 		tcMod scroll 1 .1
 	}
 }
+
+// MIRV launcher: orange shimmer on the gun, the pickup and the rocket
+minimods/mirvGlow
+{
+	deformVertexes wave 100 sin 0.5 0 0 0
+	{
+		map textures/effects/envmapyel.tga
+		blendfunc GL_ONE GL_ONE
+		rgbGen const ( 1.0 0.45 0.1 )
+		tcGen environment
+		tcMod rotate 30
+		tcMod scroll 1 .1
+	}
+}

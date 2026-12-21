@@ -763,6 +763,7 @@ typedef struct {
 	qhandle_t	invisShader;
 	qhandle_t	regenShader;
 	qhandle_t	antigravShellShader;	// minimods
+	qhandle_t	mirvShader;				// minimods: glow on the MIRV launcher and rocket
 	qhandle_t	battleSuitShader;
 	qhandle_t	battleWeaponShader;
 	qhandle_t	hastePuffShader;

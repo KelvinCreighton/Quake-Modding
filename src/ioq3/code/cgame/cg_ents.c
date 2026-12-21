@@ -355,6 +355,12 @@ static void CG_Item( centity_t *cent ) {
 	// add to refresh list
 	trap_R_AddRefEntityToScene(&ent);
 
+	if ( item->giType == IT_WEAPON && item->giTag == WP_MIRV ) {	// minimods: orange glow
+		ent.customShader = cgs.media.mirvShader;
+		trap_R_AddRefEntityToScene( &ent );
+		ent.customShader = 0;
+	}
+
 	if ( item->giType == IT_WEAPON && wi && wi->barrelModel ) {
 		refEntity_t	barrel;
 		vec3_t		angles;
@@ -518,6 +524,11 @@ static void CG_Missile( centity_t *cent ) {
 
 	// add to refresh list, possibly with quad glow
 	CG_AddRefEntityWithPowerups( &ent, s1, TEAM_FREE );
+
+	if ( s1->weapon == WP_MIRV ) {	// minimods: orange glow on the MIRV rocket
+		ent.customShader = cgs.media.mirvShader;
+		trap_R_AddRefEntityToScene( &ent );
+	}
 }
 
 /*

@@ -599,6 +599,22 @@ void Weapon_Antigrav_Fire (gentity_t *ent) {
 	Rail_Fire( ent, qtrue );
 }
 
+/*
+======================================================================
+
+MIRV LAUNCHER (minimods)
+
+======================================================================
+*/
+
+void Weapon_Mirv_Fire (gentity_t *ent) {
+	gentity_t	*m;
+
+	m = fire_mirv (ent, muzzle, forward);
+	m->damage *= s_quadFactor;
+	m->splashDamage *= s_quadFactor;
+}
+
 
 /*
 ======================================================================
@@ -910,6 +926,9 @@ void FireWeapon( gentity_t *ent ) {
 		break;
 	case WP_ANTIGRAV:
 		Weapon_Antigrav_Fire( ent );
+		break;
+	case WP_MIRV:
+		Weapon_Mirv_Fire( ent );
 		break;
 #ifdef MISSIONPACK
 	case WP_NAILGUN:
