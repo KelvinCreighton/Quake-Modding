@@ -454,13 +454,58 @@ static void G_AntigravHit( gentity_t *targ ) {
 
 /*
 =================
-Rail_Fire
+G_SwapPlaces
 
-Railgun shot. minimods: with antigrav set, the same shot flips gravity
-instead of doing damage (antigravity gun).
+minimods: swap gun hit. The shooter and the target trade places, like a
+teleport for both (no telefrag). Each keeps their own view direction and
+stops dead; crouching goes with the spot, so nobody ends up stuck.
 =================
 */
-static void Rail_Fire (gentity_t *ent, qboolean antigrav) {
+static void G_SwapPlaces( gentity_t *a, gentity_t *b ) {
+	gentity_t	*ents[2];
+	vec3_t		origins[2];
+	int			ducked[2];
+	int			i;
+	gentity_t	*tent;
+
+	if ( !a->client || !b->client || a == b ||
+		a->client->ps.stats[STAT_HEALTH] <= 0 || b->client->ps.stats[STAT_HEALTH] <= 0 ) {
+		return;
+	}
+	ents[0] = a;
+	ents[1] = b;
+	for ( i = 0 ; i < 2 ; i++ ) {
+		VectorCopy( ents[i]->client->ps.origin, origins[i] );
+		ducked[i] = ents[i]->client->ps.pm_flags & PMF_DUCKED;
+		tent = G_TempEntity( origins[i], EV_PLAYER_TELEPORT_OUT );
+		tent->s.clientNum = ents[i]->s.clientNum;
+	}
+	for ( i = 0 ; i < 2 ; i++ ) {
+		gclient_t *c = ents[i]->client;
+
+		VectorCopy( origins[1 - i], c->ps.origin );
+		c->ps.pm_flags = ( c->ps.pm_flags & ~PMF_DUCKED ) | ducked[1 - i];
+		VectorClear( c->ps.velocity );
+		c->ps.groundEntityNum = ENTITYNUM_NONE;
+		c->ps.eFlags ^= EF_TELEPORT_BIT;	// tell clients not to slide between spots
+		BG_PlayerStateToEntityState( &c->ps, &ents[i]->s, qtrue );
+		VectorCopy( c->ps.origin, ents[i]->r.currentOrigin );
+		trap_LinkEntity( ents[i] );
+		tent = G_TempEntity( c->ps.origin, EV_PLAYER_TELEPORT_IN );
+		tent->s.clientNum = ents[i]->s.clientNum;
+	}
+}
+
+/*
+=================
+Rail_Fire
+
+Railgun shot. minimods: the antigravity gun (WP_ANTIGRAV) and the swap gun
+(WP_SWAP) fire the same shot: the first flips gravity instead of doing
+damage, the second swaps places with the first player it hits.
+=================
+*/
+static void Rail_Fire (gentity_t *ent, int weapon) {
 	vec3_t		end;
 #ifdef MISSIONPACK
 	vec3_t impactpoint, bouncedir;
@@ -474,6 +519,7 @@ static void Rail_Fire (gentity_t *ent, qboolean antigrav) {
 	int			unlinked;
 	int			passent;
 	gentity_t	*unlinkedEntities[MAX_RAIL_HITS];
+	gentity_t	*swapWith = NULL;	// minimods: swap gun target
 
 	damage = 100 * s_quadFactor;
 
@@ -515,8 +561,12 @@ static void Rail_Fire (gentity_t *ent, qboolean antigrav) {
 				if( LogAccuracyHit( traceEnt, ent ) ) {
 					hits++;
 				}
-				if ( antigrav ) {
+				if ( weapon == WP_ANTIGRAV ) {
 					G_AntigravHit( traceEnt );
+				} else if ( weapon == WP_SWAP ) {
+					if ( !swapWith && traceEnt->client && traceEnt->client->ps.stats[STAT_HEALTH] > 0 ) {
+						swapWith = traceEnt;	// first player hit; swapped below
+					}
 				} else {
 					G_Damage (traceEnt, ent, ent, forward, trace.endpos, damage, 0, MOD_RAILGUN);
 				}
@@ -525,8 +575,12 @@ static void Rail_Fire (gentity_t *ent, qboolean antigrav) {
 				if( LogAccuracyHit( traceEnt, ent ) ) {
 					hits++;
 				}
-				if ( antigrav ) {
+				if ( weapon == WP_ANTIGRAV ) {
 					G_AntigravHit( traceEnt );
+				} else if ( weapon == WP_SWAP ) {
+					if ( !swapWith && traceEnt->client && traceEnt->client->ps.stats[STAT_HEALTH] > 0 ) {
+						swapWith = traceEnt;	// first player hit; swapped below
+					}
 				} else {
 					G_Damage (traceEnt, ent, ent, forward, trace.endpos, damage, 0, MOD_RAILGUN);
 				}
@@ -546,6 +600,11 @@ static void Rail_Fire (gentity_t *ent, qboolean antigrav) {
 		trap_LinkEntity( unlinkedEntities[i] );
 	}
 
+	// minimods: swap gun, now that everyone is linked back in
+	if ( swapWith ) {
+		G_SwapPlaces( ent, swapWith );
+	}
+
 	// the final trace endpos will be the terminal point of the rail trail
 
 	// snap the endpos to integers to save net bandwidth, but nudged towards the line
@@ -556,7 +615,7 @@ static void Rail_Fire (gentity_t *ent, qboolean antigrav) {
 
 	// set player number for custom colors on the railtrail
 	tent->s.clientNum = ent->s.clientNum;
-	tent->s.weapon = antigrav ? WP_ANTIGRAV : WP_RAILGUN;	// minimods: green trail
+	tent->s.weapon = weapon;	// minimods: green/purple trail for the rail-style guns
 
 	VectorCopy( muzzle, tent->s.origin2 );
 	// move origin a bit to come closer to the drawn gun muzzle
@@ -592,11 +651,15 @@ static void Rail_Fire (gentity_t *ent, qboolean antigrav) {
 }
 
 void weapon_railgun_fire (gentity_t *ent) {
-	Rail_Fire( ent, qfalse );
+	Rail_Fire( ent, WP_RAILGUN );
 }
 
 void Weapon_Antigrav_Fire (gentity_t *ent) {
-	Rail_Fire( ent, qtrue );
+	Rail_Fire( ent, WP_ANTIGRAV );
+}
+
+void Weapon_Swap_Fire (gentity_t *ent) {
+	Rail_Fire( ent, WP_SWAP );
 }
 
 /*
@@ -926,6 +989,9 @@ void FireWeapon( gentity_t *ent ) {
 		break;
 	case WP_ANTIGRAV:
 		Weapon_Antigrav_Fire( ent );
+		break;
+	case WP_SWAP:
+		Weapon_Swap_Fire( ent );
 		break;
 	case WP_MIRV:
 		Weapon_Mirv_Fire( ent );

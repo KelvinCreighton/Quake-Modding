@@ -1370,6 +1370,7 @@ void CG_Bullet( vec3_t origin, int sourceEntityNum, vec3_t normal, qboolean fles
 void CG_RailTrail( clientInfo_t *ci, vec3_t start, vec3_t end );
 void CG_RailTrailColor( const vec3_t color1, const vec3_t color2, vec3_t start, vec3_t end );
 extern const vec3_t	antigravColor;		// minimods: color of the antigravity gun
+extern const vec3_t	swapColor;			// minimods: color of the swap gun
 const float *CG_RailColor( int weapon, int clientNum );
 void CG_GrappleTrail( centity_t *ent, const weaponInfo_t *wi );
 void CG_AddViewWeapon (playerState_t *ps);

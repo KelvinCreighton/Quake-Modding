@@ -1,7 +1,8 @@
 """mm_t6copy: q3tourney6 ("The Very End of You") rebuilt from your pak0, to mod.
 
 Changes so far: mirrored across the crusher, so there are 4 bases; in the
-mirrored half the railguns are antigravity guns and the rocket launchers MIRVs.
+mirrored half the railguns are antigravity guns and the rocket launchers MIRVs;
+in the original half the railguns are swap guns.
 
 The map itself is id Software's and is NOT in this repo. This script takes
 q3tourney6 out of your own game/baseq3/pak0.pk3, turns it back into an
@@ -86,6 +87,8 @@ MIRROR_X = 832.0
 SUFFIX = "_m"                      # added to target names/teams of the twins
 # guns that become minimods guns in the mirrored (copied) half
 TWIN_SWAPS = {"weapon_railgun": "weapon_antigrav", "weapon_rocketlauncher": "weapon_mirv"}
+# guns that become minimods guns in the original half
+ORIGINAL_SWAPS = {"weapon_railgun": "weapon_swapgun"}
 
 
 def mx(x):
@@ -328,6 +331,8 @@ def mirror_map(text):
              for e in to_mirror]
     for t in twins:
         t["keys"] = [(k, TWIN_SWAPS.get(v, v) if k == "classname" else v) for k, v in t["keys"]]
+    for e in rest:
+        e["keys"] = [(k, ORIGINAL_SWAPS.get(v, v) if k == "classname" else v) for k, v in e["keys"]]
     print("mirror: %d world brushes, %d entities (%d mirrored)" % (len(new_world), len(rest) + len(twins), len(twins)))
     return write([world] + rest + twins)
 

@@ -269,6 +269,10 @@ typedef enum {
 #define ANTIGRAV_DURATION	5000	// ms of inverted gravity per hit
 #define ANTIGRAV_FIRE_TIME	1500	// ms between shots (same as the railgun)
 
+// minimods: swap gun settings
+#define SWAP_FIRE_TIME		1500	// ms between shots (same as the railgun)
+#define SWAP_AMMO			1		// shots it holds (never more)
+
 // minimods: MIRV cluster rocket settings
 #define MIRV_FIRE_TIME		1200	// ms between shots (rocket launcher: 800)
 #define MIRV_AMMO			5		// shots per pickup
@@ -346,6 +350,7 @@ typedef enum {
 
 	WP_ANTIGRAV,		// minimods: antigravity gun
 	WP_MIRV,			// minimods: MIRV cluster rocket launcher
+	WP_SWAP,			// minimods: swap gun
 
 	WP_NUM_WEAPONS
 } weapon_t;

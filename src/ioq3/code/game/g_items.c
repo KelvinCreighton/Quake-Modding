@@ -264,6 +264,10 @@ int Pickup_Weapon (gentity_t *ent, gentity_t *other) {
 	if (ent->item->giTag == WP_GRAPPLING_HOOK || ent->item->giTag == WP_ANTIGRAV)
 		other->client->ps.ammo[ent->item->giTag] = -1; // unlimited ammo
 
+	// minimods: the swap gun never holds more than SWAP_AMMO shots
+	if ( ent->item->giTag == WP_SWAP && other->client->ps.ammo[WP_SWAP] > SWAP_AMMO )
+		other->client->ps.ammo[WP_SWAP] = SWAP_AMMO;
+
 	// team deathmatch has slow weapon respawns
 	if ( g_gametype.integer == GT_TEAM ) {
 		return g_weaponTeamRespawn.integer;
@@ -817,6 +821,9 @@ void ClearRegisteredItems( void ) {
 	if ( mm_mirv.integer ) {
 		RegisterItem( BG_FindItemForWeapon( WP_MIRV ) );
 	}
+	if ( mm_swap.integer ) {
+		RegisterItem( BG_FindItemForWeapon( WP_SWAP ) );
+	}
 #ifdef MISSIONPACK
 	if( g_gametype.integer == GT_HARVESTER ) {
 		RegisterItem( BG_FindItem( "Red Cube" ) );
@@ -884,6 +891,9 @@ int G_ItemDisabled( gitem_t *item ) {
 	if ( item->giType == IT_WEAPON && item->giTag == WP_MIRV && !mm_mirv.integer ) {
 		return 1;
 	}
+	if ( item->giType == IT_WEAPON && item->giTag == WP_SWAP && !mm_swap.integer ) {
+		return 1;
+	}
 
 	Com_sprintf(name, sizeof(name), "disable_%s", item->classname);
 	return trap_Cvar_VariableIntegerValue( name );
@@ -912,6 +922,9 @@ void G_SpawnItem (gentity_t *ent, gitem_t *item) {
 	}
 	if ( item->giType == IT_WEAPON && item->giTag == WP_MIRV ) {
 		level.mirvPlaced = qtrue;		// minimods: pickup-only on this map
+	}
+	if ( item->giType == IT_WEAPON && item->giTag == WP_SWAP ) {
+		level.swapPlaced = qtrue;		// minimods: pickup-only on this map
 	}
 
 	ent->item = item;

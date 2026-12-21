@@ -386,6 +386,7 @@ typedef struct {
 	// spawn variables
 	qboolean	spawning;				// the G_Spawn*() functions are valid
 	qboolean	antigravPlaced;			// minimods: map has antigravity gun pickups
+	qboolean	swapPlaced;				// minimods: map has swap gun pickups
 	qboolean	mirvPlaced;				// minimods: map has MIRV launcher pickups
 	int			numSpawnVars;
 	char		*spawnVars[MAX_SPAWN_VARS][2];	// key / value pairs
@@ -718,6 +719,7 @@ extern	vmCvar_t	g_needpass;
 extern	vmCvar_t	g_gravity;
 extern	vmCvar_t	g_speed;
 extern	vmCvar_t	mm_antigrav;
+extern	vmCvar_t	mm_swap;
 extern	vmCvar_t	mm_mirv;
 extern	vmCvar_t	mm_dropall;
 extern	vmCvar_t	g_knockback;

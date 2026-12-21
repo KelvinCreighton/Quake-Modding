@@ -13,6 +13,7 @@ or start the game normally and pick **Minimods** in the **Mods** menu.
 |-----------------|-----------------|---------|--------------|
 | Antigravity gun | `mm_antigrav`   | 1 (on)  | A green railgun (weapon 11, key `g`) that fires exactly like the railgun, but instead of doing damage it flips the target's gravity for 5 seconds: they fall *up*, stick to the ceiling, then drop back down. Unlimited ammo. On maps where it's placed as a pickup (see `src/minimods/maps/`), that's the only way to get it. On other maps everyone spawns with it. |
 | MIRV launcher   | `mm_mirv`       | 1 (on)  | A glowing orange rocket launcher (weapon 12, key `h`). Its rocket flies in a shallow arc and splits into 6 small rockets after 3 seconds, when it hits something, or earlier when you click again ("CLICK TO SPLIT" shows while it's in the air). The small rockets pop up and rain down in steep arcs. You can't fire a second MIRV while one is in the air. 5 shots per pickup. Same pickup/spawn rules as the antigravity gun. |
+| Swap gun        | `mm_swap`       | 1 (on)  | A purple railgun (weapon 13, key `j`) that fires exactly like the railgun, but instead of doing damage you trade places with the first player you hit (no damage, both stop where they land). Holds 1 shot, and picking up another never gives more than 1. Same pickup/spawn rules as the antigravity gun. |
 | Drop all        | `mm_dropall`    | 1 (on)  | When you die you drop every weapon you carry (not just the one in your hand), spread in a circle. Each keeps exactly the ammo you had, so an empty gun is still empty when picked up. Gauntlet, machine gun and grappling hook don't drop (everyone spawns with those). Off = normal Quake 3 (only the weapon in your hand, with default ammo). |
 
 Type e.g. `mm_antigrav 0` in the console to turn one off. Switches are saved,
@@ -103,6 +104,24 @@ uses, so it works for any item or entity:
 | `game/g_active.c`           | the click-to-split check |
 | `cgame/cg_ents.c`           | rockets point along their arc, small rockets drawn smaller, orange glow on the main rocket |
 | `cgame/cg_draw.c`           | the "CLICK TO SPLIT" hint |
+
+## Map: The Very End of You, mirrored (`mm_t6copy`)
+
+id's q3tourney6, rebuilt from your own `game/baseq3/pak0.pk3` by
+`src/maps/mm_t6copy.py` (so id's map is never in this repo), mirrored across
+the crusher: 4 bases with the crusher in the middle, one crusher button on
+each side. Guns: the original half has rocket launchers and **swap guns**
+(where the railguns were), the mirrored half has **antigravity guns** and
+**MIRVs**. `./src/build.sh` writes it to `mods/minimods/zz-t6copy.pk3`, which
+is not committed: copy that file to other computers yourself. To change which
+guns go where, edit `TWIN_SWAPS` / `ORIGINAL_SWAPS` in the script.
+
+## Swap gun: where the code is
+
+- `src/ioq3/code/game/g_weapon.c`: `G_SwapPlaces()` (the swap itself) and
+  `Rail_Fire()` (shared by railgun, antigravity gun and swap gun).
+- `g_items.c` (`Pickup_Weapon`): caps it at 1 shot.
+- Client side (`cgame/`): purple color in `CG_RailColor()` in `cg_weapons.c`.
 
 ## Drop all: where the code is
 

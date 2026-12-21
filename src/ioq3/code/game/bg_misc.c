@@ -950,6 +950,23 @@ minimods: MIRV cluster rocket launcher (a glowing rocket launcher)
 /* sounds */ ""
 	},
 
+/*QUAKED weapon_swapgun (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+minimods: swap gun (a purple railgun: trade places with who you hit)
+*/
+	{
+		"weapon_swapgun",
+		"sound/misc/w_pkup.wav",
+        { "models/weapons2/railgun/railgun.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_railgun",
+/* pickup */	"Swap Gun",
+		SWAP_AMMO,
+		IT_WEAPON,
+		WP_SWAP,
+/* precache */ "",
+/* sounds */ ""
+	},
+
 	// end of list marker
 	{NULL}
 };

@@ -299,10 +299,11 @@ static void CG_Item( centity_t *cent ) {
 		clientInfo_t *ci = &cgs.clientinfo[cg.snap->ps.clientNum];
 		Byte4Copy( ci->c1RGBA, ent.shaderRGBA );
 	}
-	if( item->giType == IT_WEAPON && item->giTag == WP_ANTIGRAV ) {	// minimods
-		ent.shaderRGBA[0] = 255 * antigravColor[0];
-		ent.shaderRGBA[1] = 255 * antigravColor[1];
-		ent.shaderRGBA[2] = 255 * antigravColor[2];
+	if( item->giType == IT_WEAPON && ( item->giTag == WP_ANTIGRAV || item->giTag == WP_SWAP ) ) {	// minimods
+		const float *c = CG_RailColor( item->giTag, 0 );
+		ent.shaderRGBA[0] = 255 * c[0];
+		ent.shaderRGBA[1] = 255 * c[1];
+		ent.shaderRGBA[2] = 255 * c[2];
 		ent.shaderRGBA[3] = 255;
 	}
 

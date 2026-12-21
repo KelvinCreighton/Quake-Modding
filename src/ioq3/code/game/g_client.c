@@ -1182,6 +1182,12 @@ void ClientSpawn(gentity_t *ent) {
 		client->ps.ammo[WP_ANTIGRAV] = -1;
 	}
 
+	// minimods: swap gun, one shot (only if the map doesn't have it as a pickup)
+	if ( mm_swap.integer && !level.swapPlaced ) {
+		client->ps.stats[STAT_WEAPONS] |= ( 1 << WP_SWAP );
+		client->ps.ammo[WP_SWAP] = SWAP_AMMO;
+	}
+
 	// minimods: MIRV launcher (only if the map doesn't have it as a pickup)
 	if ( mm_mirv.integer && !level.mirvPlaced ) {
 		client->ps.stats[STAT_WEAPONS] |= ( 1 << WP_MIRV );
