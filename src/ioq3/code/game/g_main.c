@@ -54,6 +54,7 @@ vmCvar_t	mm_antigrav;
 vmCvar_t	mm_swap;
 vmCvar_t	mm_mirv;
 vmCvar_t	mm_dropall;
+vmCvar_t	mm_blackhole;
 vmCvar_t	g_gravity;
 vmCvar_t	g_cheats;
 vmCvar_t	g_knockback;
@@ -151,6 +152,8 @@ static cvarTable_t		gameCvarTable[] = {
 	{ &mm_mirv, "mm_mirv", "1", CVAR_ARCHIVE, 0, qtrue },
 	// minimods: 1 = drop every weapon you carry when you die, not just the one in your hands
 	{ &mm_dropall, "mm_dropall", "1", CVAR_ARCHIVE, 0, qtrue },
+	// minimods: 1 = BFG balls are slow black holes that pull players in
+	{ &mm_blackhole, "mm_blackhole", "1", CVAR_ARCHIVE, 0, qtrue },
 	{ &g_gravity, "g_gravity", "800", 0, 0, qtrue  },
 	{ &g_knockback, "g_knockback", "1000", 0, 0, qtrue  },
 	{ &g_quadfactor, "g_quadfactor", "3", 0, 0, qtrue  },

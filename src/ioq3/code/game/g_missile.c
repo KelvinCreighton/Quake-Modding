@@ -452,6 +452,53 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 G_RunMissile
 ================
 */
+/*
+================
+G_BlackHolePull
+
+minimods (mm_blackhole): a BFG ball in flight pulls every living player
+towards it, harder the closer they are (inverse square law).
+================
+*/
+static void G_BlackHolePull( gentity_t *hole, vec3_t center ) {
+	int		i;
+	float	dt = ( level.time - level.previousTime ) * 0.001f;
+
+	for ( i = 0 ; i < level.maxclients ; i++ ) {
+		gentity_t	*p = &g_entities[i];
+		gclient_t	*c = p->client;
+		vec3_t		dir;
+		float		dist, pull;
+
+		if ( !p->inuse || !c || c->ps.pm_type != PM_NORMAL || p->health <= 0 ) {
+			continue;
+		}
+		if ( p->s.number == hole->r.ownerNum && level.time - hole->s.pos.trTime < BLACKHOLE_OWNER_DELAY ) {
+			continue;	// don't yank the shooter forward the moment they fire
+		}
+		VectorSubtract( center, c->ps.origin, dir );
+		dist = VectorNormalize( dir );
+		if ( dist > BLACKHOLE_RANGE ) {
+			continue;
+		}
+		if ( dist < BLACKHOLE_MIN_DIST ) {
+			dist = BLACKHOLE_MIN_DIST;
+		}
+		pull = BLACKHOLE_STRENGTH / ( dist * dist );
+		if ( pull > BLACKHOLE_MAX_PULL ) {
+			pull = BLACKHOLE_MAX_PULL;
+		}
+		VectorMA( c->ps.velocity, pull * dt, dir, c->ps.velocity );
+		// stop floor friction cancelling the pull (like being knocked back)
+		if ( pull > 300 ) {
+			c->ps.pm_flags |= PMF_TIME_KNOCKBACK;
+			if ( c->ps.pm_time < 100 ) {
+				c->ps.pm_time = 100;
+			}
+		}
+	}
+}
+
 void G_RunMissile( gentity_t *ent ) {
 	vec3_t		origin;
 	trace_t		tr;
@@ -459,6 +506,10 @@ void G_RunMissile( gentity_t *ent ) {
 
 	// get current position
 	BG_EvaluateTrajectory( &ent->s.pos, level.time, origin );
+
+	if ( mm_blackhole.integer && ent->s.weapon == WP_BFG ) {
+		G_BlackHolePull( ent, origin );	// minimods
+	}
 
 	// if this missile bounced off an invulnerability sphere
 	if ( ent->target_ent ) {
@@ -634,7 +685,8 @@ gentity_t *fire_bfg (gentity_t *self, vec3_t start, vec3_t dir) {
 	bolt->s.pos.trType = TR_LINEAR;
 	bolt->s.pos.trTime = level.time - MISSILE_PRESTEP_TIME;		// move a bit on the very first frame
 	VectorCopy( start, bolt->s.pos.trBase );
-	VectorScale( dir, 2000, bolt->s.pos.trDelta );
+	// minimods: half speed when it's a black hole
+	VectorScale( dir, mm_blackhole.integer ? BLACKHOLE_SPEED : 2000, bolt->s.pos.trDelta );
 	SnapVector( bolt->s.pos.trDelta );			// save net bandwidth
 	VectorCopy (start, bolt->r.currentOrigin);
 

@@ -722,6 +722,7 @@ extern	vmCvar_t	mm_antigrav;
 extern	vmCvar_t	mm_swap;
 extern	vmCvar_t	mm_mirv;
 extern	vmCvar_t	mm_dropall;
+extern	vmCvar_t	mm_blackhole;
 extern	vmCvar_t	g_knockback;
 extern	vmCvar_t	g_quadfactor;
 extern	vmCvar_t	g_forcerespawn;
