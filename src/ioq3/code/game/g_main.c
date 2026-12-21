@@ -50,7 +50,7 @@ vmCvar_t	g_maxclients;
 vmCvar_t	g_maxGameClients;
 vmCvar_t	g_dedicated;
 vmCvar_t	g_speed;
-vmCvar_t	mm_antigrav;
+vmCvar_t	mm_mines;
 vmCvar_t	mm_swap;
 vmCvar_t	mm_mirv;
 vmCvar_t	mm_dropall;
@@ -144,8 +144,8 @@ static cvarTable_t		gameCvarTable[] = {
 	{ &g_dedicated, "dedicated", "0", 0, 0, qfalse  },
 
 	{ &g_speed, "g_speed", "320", 0, 0, qtrue  },
-	// minimods: 1 = everyone spawns with the antigravity gun
-	{ &mm_antigrav, "mm_antigrav", "1", CVAR_ARCHIVE, 0, qtrue },
+	// minimods: 1 = mine launcher on (everyone spawns with it unless the map has it)
+	{ &mm_mines, "mm_mines", "1", CVAR_ARCHIVE, 0, qtrue },
 	// minimods: 1 = everyone spawns with the swap gun (1 shot)
 	{ &mm_swap, "mm_swap", "1", CVAR_ARCHIVE, 0, qtrue },
 	// minimods: 1 = MIRV cluster rocket launcher enabled

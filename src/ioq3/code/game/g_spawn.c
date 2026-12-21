@@ -678,7 +678,7 @@ minimods: spawn extra entities listed in maps/<mapname>.add, written in the
 same format as a map's entities, e.g.
 
 {
-"classname" "weapon_antigrav"
+"classname" "weapon_mines"
 "origin" "214 -688 160"
 }
 ====================

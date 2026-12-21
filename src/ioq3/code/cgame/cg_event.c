@@ -982,7 +982,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_RAILTRAIL:
 		DEBUGNAME("EV_RAILTRAIL");
-		if ( cent->currentState.weapon != WP_ANTIGRAV && cent->currentState.weapon != WP_SWAP ) {	// minimods
+		if ( cent->currentState.weapon != WP_SWAP ) {	// minimods
 			cent->currentState.weapon = WP_RAILGUN;
 		}
 		
@@ -994,7 +994,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 				VectorMA(es->origin2, 4, cg.refdef.viewaxis[1], es->origin2);
 		}
 
-		if ( es->weapon == WP_ANTIGRAV || es->weapon == WP_SWAP ) {	// minimods: green/purple trail
+		if ( es->weapon == WP_SWAP ) {	// minimods: purple trail
 			const float *c = CG_RailColor( es->weapon, es->clientNum );
 			CG_RailTrailColor( c, c, es->origin2, es->pos.trBase );
 		} else {

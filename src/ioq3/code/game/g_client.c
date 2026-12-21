@@ -1175,11 +1175,10 @@ void ClientSpawn(gentity_t *ent) {
 	client->ps.ammo[WP_GAUNTLET] = -1;
 	client->ps.ammo[WP_GRAPPLING_HOOK] = -1;
 
-	// minimods: antigravity gun, unlimited ammo
-	// (only if the map doesn't have it as a pickup)
-	if ( mm_antigrav.integer && !level.antigravPlaced ) {
-		client->ps.stats[STAT_WEAPONS] |= ( 1 << WP_ANTIGRAV );
-		client->ps.ammo[WP_ANTIGRAV] = -1;
+	// minimods: mine launcher (only if the map doesn't have it as a pickup)
+	if ( mm_mines.integer && !level.minesPlaced ) {
+		client->ps.stats[STAT_WEAPONS] |= ( 1 << WP_MINES );
+		client->ps.ammo[WP_MINES] = MINE_AMMO;
 	}
 
 	// minimods: swap gun, one shot (only if the map doesn't have it as a pickup)

@@ -82,7 +82,7 @@ void TossClientItems( gentity_t *self ) {
 
 	// minimods: drop every weapon (even empty ones), spread out in a circle.
 	// Each keeps the ammo its owner had: count = ammo, or -1 for "no ammo"
-	// (see Pickup_Weapon). The antigravity gun is unlimited again when picked up.
+	// (see Pickup_Weapon).
 	if ( mm_dropall.integer ) {
 		int		count = 0, n = 0, ammo;
 
@@ -123,7 +123,7 @@ void TossClientItems( gentity_t *self ) {
 		}
 	}
 
-	if ( weapon > WP_MACHINEGUN && weapon != WP_GRAPPLING_HOOK && weapon != WP_ANTIGRAV &&
+	if ( weapon > WP_MACHINEGUN && weapon != WP_GRAPPLING_HOOK &&
 		self->client->ps.ammo[ weapon ] ) {
 		// find the item type for this weapon
 		item = BG_FindItemForWeapon( weapon );

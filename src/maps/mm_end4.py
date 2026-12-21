@@ -195,7 +195,7 @@ for name, (sx, sy) in CORNERS.items():
     ent("item_armor_shard", origin=vec(bx + inx * 300, by - iny * 300, 24))
     ent("item_armor_shard", origin=vec(bx - inx * 300, by + iny * 300, 24))
     # the minimods guns on the two side pillars (like A2/A3 on q3tourney6)
-    ent("weapon_antigrav", origin=vec(bx + inx * PILLAR_OFF, by - iny * PILLAR_OFF, PILLAR_TOP + 32))
+    ent("weapon_mines", origin=vec(bx + inx * PILLAR_OFF, by - iny * PILLAR_OFF, PILLAR_TOP + 32))
     ent("weapon_mirv", origin=vec(bx - inx * PILLAR_OFF, by + iny * PILLAR_OFF, PILLAR_TOP + 32))
     # spawn points facing the centre, teleporter arrival in the outer corner
     yaw_in = math.degrees(math.atan2(iny, inx))

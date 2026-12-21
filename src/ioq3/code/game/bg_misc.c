@@ -916,19 +916,19 @@ Only in One Flag CTF games
 	},
 #endif
 
-/*QUAKED weapon_antigrav (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
-minimods: antigravity gun (a green-tinted railgun)
+/*QUAKED weapon_mines (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+minimods: mine launcher (a grenade launcher whose grenades become land mines)
 */
 	{
-		"weapon_antigrav",
+		"weapon_mines",
 		"sound/misc/w_pkup.wav",
-        { "models/weapons2/railgun/railgun.md3",
+        { "models/weapons2/grenadel/grenadel.md3",
 		NULL, NULL, NULL},
-/* icon */		"icons/iconw_railgun",
-/* pickup */	"Antigravity Gun",
-		0,
+/* icon */		"icons/iconw_grenade",
+/* pickup */	"Mine Launcher",
+		MINE_AMMO,
 		IT_WEAPON,
-		WP_ANTIGRAV,
+		WP_MINES,
 /* precache */ "",
 /* sounds */ ""
 	},

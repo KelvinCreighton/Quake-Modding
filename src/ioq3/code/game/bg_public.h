@@ -266,9 +266,15 @@ typedef enum {
 #define EF_TEAMVOTED		0x00080000		// already cast a team vote
 
 // NOTE: may not have more than 16
-// minimods: antigravity gun settings
-#define ANTIGRAV_DURATION	5000	// ms of inverted gravity per hit
-#define ANTIGRAV_FIRE_TIME	1500	// ms between shots (same as the railgun)
+// minimods: mine launcher settings (mm_mines)
+#define MINE_AMMO			10		// shots per pickup
+#define MINE_FIRE_TIME		800		// ms between shots (same as the grenade launcher)
+#define MINE_ARM_TIME		1000	// ms after landing before it can go off
+#define MINE_TRIGGER_RADIUS	96		// a player this close (and in sight) sets it off
+#define MINE_DAMAGE			100		// splash damage (same as a grenade)
+#define MINE_RADIUS			150		// splash radius (same as a grenade)
+#define MINE_LIFETIME		120000	// ms before a mine disappears by itself
+#define MINE_MAX			10		// mines one player can have out; more removes the oldest
 
 // minimods: black hole BFG settings (mm_blackhole)
 #define BLACKHOLE_SPEED			1000		// BFG ball speed (normally 2000)
@@ -287,7 +293,7 @@ typedef enum {
 #define MIRV_AMMO			5		// shots per pickup
 #define MIRV_SPEED			900		// main rocket speed (same as rocket launcher)
 #define MIRV_GRAVITY		200		// main rocket gravity: low = shallow arc (players: 800)
-#define MIRV_SPLIT_TIME		3000	// ms until the main rocket splits by itself
+#define MIRV_SPLIT_TIME		1500	// ms until the main rocket splits by itself
 #define BUTTON_MIRVSPLIT	4096	// usercmd button 12: the zoom key while MIRVs are in the air
 #define MIRV_DAMAGE			60		// main rocket: direct hit damage (rocket: 100)
 #define MIRV_SPLASH			40		// main rocket: blast damage when it splits
@@ -320,7 +326,6 @@ typedef enum {
 	PW_AMMOREGEN,
 	PW_INVULNERABILITY,
 
-	PW_ANTIGRAV,		// minimods: gravity inverted until this time
 
 	PW_NUM_POWERUPS
 
@@ -358,7 +363,7 @@ typedef enum {
 	WP_CHAINGUN,
 #endif
 
-	WP_ANTIGRAV,		// minimods: antigravity gun
+	WP_MINES,			// minimods: mine launcher (was the antigravity gun)
 	WP_MIRV,			// minimods: MIRV cluster rocket launcher
 	WP_SWAP,			// minimods: swap gun
 

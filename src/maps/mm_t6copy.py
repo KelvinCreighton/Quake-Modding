@@ -90,7 +90,7 @@ SUFFIX = "_m"                      # added to target names/teams of the twins
 GUNS = {
     ("weapon_railgun", "original", "north"): "weapon_railgun",
     ("weapon_railgun", "original", "south"): "weapon_swapgun",
-    ("weapon_railgun", "mirrored", "north"): "weapon_antigrav",
+    ("weapon_railgun", "mirrored", "north"): "weapon_mines",
     ("weapon_railgun", "mirrored", "south"): "weapon_railgun",
     ("weapon_rocketlauncher", "original", "north"): "weapon_rocketlauncher",
     ("weapon_rocketlauncher", "original", "south"): "weapon_rocketlauncher",

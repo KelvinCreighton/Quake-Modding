@@ -299,7 +299,7 @@ static void CG_Item( centity_t *cent ) {
 		clientInfo_t *ci = &cgs.clientinfo[cg.snap->ps.clientNum];
 		Byte4Copy( ci->c1RGBA, ent.shaderRGBA );
 	}
-	if( item->giType == IT_WEAPON && ( item->giTag == WP_ANTIGRAV || item->giTag == WP_SWAP ) ) {	// minimods
+	if( item->giType == IT_WEAPON && item->giTag == WP_SWAP ) {	// minimods
 		const float *c = CG_RailColor( item->giTag, 0 );
 		ent.shaderRGBA[0] = 255 * c[0];
 		ent.shaderRGBA[1] = 255 * c[1];
@@ -438,6 +438,11 @@ static void CG_Missile( centity_t *cent ) {
 
 	// calculate the axis
 	VectorCopy( s1->angles, cent->lerpAngles);
+
+	// minimods: an armed mine blinks red
+	if ( s1->weapon == WP_MINES && s1->generic1 && ( ( cg.time / 300 ) & 1 ) ) {
+		trap_R_AddLightToScene( cent->lerpOrigin, 80, 1.0f, 0.1f, 0.1f );
+	}
 
 	// add trails
 	if ( weapon->missileTrailFunc ) 

@@ -274,7 +274,7 @@ int Pickup_Weapon (gentity_t *ent, gentity_t *other) {
 
 	Add_Ammo( other, ent->item->giTag, quantity );
 
-	if (ent->item->giTag == WP_GRAPPLING_HOOK || ent->item->giTag == WP_ANTIGRAV)
+	if (ent->item->giTag == WP_GRAPPLING_HOOK)
 		other->client->ps.ammo[ent->item->giTag] = -1; // unlimited ammo
 
 	// minimods: the swap gun never holds more than SWAP_AMMO shots
@@ -828,8 +828,8 @@ void ClearRegisteredItems( void ) {
 	// players always start with the base weapon
 	RegisterItem( BG_FindItemForWeapon( WP_MACHINEGUN ) );
 	RegisterItem( BG_FindItemForWeapon( WP_GAUNTLET ) );
-	if ( mm_antigrav.integer ) {
-		RegisterItem( BG_FindItemForWeapon( WP_ANTIGRAV ) );
+	if ( mm_mines.integer ) {
+		RegisterItem( BG_FindItemForWeapon( WP_MINES ) );
 	}
 	if ( mm_mirv.integer ) {
 		RegisterItem( BG_FindItemForWeapon( WP_MIRV ) );
@@ -897,8 +897,8 @@ int G_ItemDisabled( gitem_t *item ) {
 
 	char name[128];
 
-	// minimods: mm_antigrav 0 removes placed antigravity guns too
-	if ( item->giType == IT_WEAPON && item->giTag == WP_ANTIGRAV && !mm_antigrav.integer ) {
+	// minimods: a switched-off mini mod removes its placed pickups too
+	if ( item->giType == IT_WEAPON && item->giTag == WP_MINES && !mm_mines.integer ) {
 		return 1;
 	}
 	if ( item->giType == IT_WEAPON && item->giTag == WP_MIRV && !mm_mirv.integer ) {
@@ -930,8 +930,8 @@ void G_SpawnItem (gentity_t *ent, gitem_t *item) {
 	if ( G_ItemDisabled(item) )
 		return;
 
-	if ( item->giType == IT_WEAPON && item->giTag == WP_ANTIGRAV ) {
-		level.antigravPlaced = qtrue;	// minimods: pickup-only on this map
+	if ( item->giType == IT_WEAPON && item->giTag == WP_MINES ) {
+		level.minesPlaced = qtrue;		// minimods: pickup-only on this map
 	}
 	if ( item->giType == IT_WEAPON && item->giTag == WP_MIRV ) {
 		level.mirvPlaced = qtrue;		// minimods: pickup-only on this map

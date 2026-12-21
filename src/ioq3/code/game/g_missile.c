@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define	MISSILE_PRESTEP_TIME	50
 
 static void G_MirvRelease( gentity_t *ent, vec3_t origin, vec3_t normal );	// minimods
+static void G_MineLand( gentity_t *ent );	// minimods
 
 /*
 ================
@@ -49,6 +50,9 @@ void G_BounceMissile( gentity_t *ent, trace_t *trace ) {
 		if ( trace->plane.normal[2] > 0.2 && VectorLength( ent->s.pos.trDelta ) < 40 ) {
 			G_SetOrigin( ent, trace->endpos );
 			ent->s.time = level.time / 4;
+			if ( ent->s.weapon == WP_MINES && !ent->takedamage ) {
+				G_MineLand( ent );	// minimods: it has come to rest: now it's a mine
+			}
 			return;
 		}
 	}
@@ -280,7 +284,8 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 	other = &g_entities[trace->entityNum];
 
 	// check for bounce
-	if ( !other->takedamage &&
+	// minimods: mines in flight bounce off players too instead of going off
+	if ( ( !other->takedamage || ent->s.weapon == WP_MINES ) &&
 		( ent->s.eFlags & ( EF_BOUNCE | EF_BOUNCE_HALF ) ) ) {
 		G_BounceMissile( ent, trace );
 		G_AddEvent( ent, EV_GRENADE_BOUNCE, 0 );
@@ -695,6 +700,102 @@ gentity_t *fire_bfg (gentity_t *self, vec3_t start, vec3_t dir) {
 
 //=============================================================================
 
+
+/*
+=================
+Mines (minimods)
+
+The mine launcher fires grenades that don't go off in flight or on a timer.
+When one comes to rest (G_BounceMissile) it becomes a land mine: after
+MINE_ARM_TIME it goes off when any player is within MINE_TRIGGER_RADIUS and
+in sight. Explosions set off other mines nearby. s.generic1 = 1 once armed
+(the client blinks a red light).
+=================
+*/
+static void G_MineExplode( gentity_t *ent ) {
+	ent->takedamage = qfalse;
+	ent->die = NULL;
+	G_ExplodeMissile( ent );
+}
+
+static void G_MineDie( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod ) {
+	// set off by another explosion: go off a moment later (not inside G_Damage)
+	self->takedamage = qfalse;
+	self->die = NULL;
+	self->think = G_MineExplode;
+	self->nextthink = level.time + 100;
+}
+
+static void G_MineThink( gentity_t *ent ) {
+	int		i;
+	trace_t	tr;
+
+	if ( level.time >= ent->wait ) {
+		G_FreeEntity( ent );		// too old: just disappears
+		return;
+	}
+	ent->s.generic1 = 1;			// armed
+	for ( i = 0 ; i < level.maxclients ; i++ ) {
+		gentity_t	*p = &g_entities[i];
+
+		if ( !p->inuse || !p->client || p->health <= 0 || p->client->ps.pm_type != PM_NORMAL ) {
+			continue;
+		}
+		if ( Distance( p->r.currentOrigin, ent->r.currentOrigin ) > MINE_TRIGGER_RADIUS ) {
+			continue;
+		}
+		trap_Trace( &tr, ent->r.currentOrigin, NULL, NULL, p->r.currentOrigin, ent->s.number, MASK_SOLID );
+		if ( tr.fraction == 1.0f ) {
+			G_MineExplode( ent );
+			return;
+		}
+	}
+	ent->nextthink = level.time + 100;
+}
+
+static void G_MineLand( gentity_t *ent ) {
+	ent->takedamage = qtrue;		// other explosions set it off
+	ent->health = 1;
+	ent->die = G_MineDie;
+	ent->think = G_MineThink;
+	ent->nextthink = level.time + MINE_ARM_TIME;
+}
+
+/*
+=================
+fire_mine
+=================
+*/
+gentity_t *fire_mine (gentity_t *self, vec3_t start, vec3_t dir) {
+	gentity_t	*bolt, *oldest = NULL;
+	int			i, count = 0;
+
+	// too many out: the oldest one goes
+	for ( i = MAX_CLIENTS ; i < level.num_entities ; i++ ) {
+		gentity_t *m = &g_entities[i];
+
+		if ( m->inuse && m->s.eType == ET_MISSILE && m->s.weapon == WP_MINES && !m->freeAfterEvent
+			&& m->r.ownerNum == self->s.number ) {
+			count++;
+			if ( !oldest || m->wait < oldest->wait ) {
+				oldest = m;
+			}
+		}
+	}
+	if ( count >= MINE_MAX && oldest ) {
+		G_FreeEntity( oldest );
+	}
+
+	bolt = fire_grenade( self, start, dir );
+	bolt->classname = "mine";
+	bolt->s.weapon = WP_MINES;
+	bolt->splashDamage = MINE_DAMAGE;
+	bolt->splashRadius = MINE_RADIUS;
+	bolt->wait = level.time + MINE_LIFETIME;
+	bolt->think = G_FreeEntity;			// never landed: gone after MINE_LIFETIME
+	bolt->nextthink = bolt->wait;
+	return bolt;
+}
 
 /*
 =================

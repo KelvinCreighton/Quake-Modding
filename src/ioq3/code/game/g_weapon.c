@@ -436,24 +436,6 @@ weapon_railgun_fire
 #define	MAX_RAIL_HITS	4
 /*
 =================
-G_AntigravHit
-
-minimods: flip a player's gravity for ANTIGRAV_DURATION
-=================
-*/
-static void G_AntigravHit( gentity_t *targ ) {
-	if ( !targ->client || targ->client->ps.stats[STAT_HEALTH] <= 0 ) {
-		return;
-	}
-	targ->client->ps.powerups[PW_ANTIGRAV] = level.time + ANTIGRAV_DURATION;
-	targ->client->ps.groundEntityNum = ENTITYNUM_NONE;
-	if ( targ->client->ps.velocity[2] < 100 ) {
-		targ->client->ps.velocity[2] = 100;	// small lift off the floor
-	}
-}
-
-/*
-=================
 G_SwapPlaces
 
 minimods: swap gun hit. The shooter and the target trade places, like a
@@ -505,9 +487,8 @@ static void G_SwapPlaces( gentity_t *a, gentity_t *b ) {
 =================
 Rail_Fire
 
-Railgun shot. minimods: the antigravity gun (WP_ANTIGRAV) and the swap gun
-(WP_SWAP) fire the same shot: the first flips gravity instead of doing
-damage, the second swaps places with the first player it hits.
+Railgun shot. minimods: the swap gun (WP_SWAP) fires the same shot, but
+instead of doing damage swaps places with the first player it hits.
 =================
 */
 static void Rail_Fire (gentity_t *ent, int weapon) {
@@ -566,9 +547,7 @@ static void Rail_Fire (gentity_t *ent, int weapon) {
 				if( LogAccuracyHit( traceEnt, ent ) ) {
 					hits++;
 				}
-				if ( weapon == WP_ANTIGRAV ) {
-					G_AntigravHit( traceEnt );
-				} else if ( weapon == WP_SWAP ) {
+				if ( weapon == WP_SWAP ) {
 					if ( !swapWith && traceEnt->client && traceEnt->client->ps.stats[STAT_HEALTH] > 0 ) {
 						swapWith = traceEnt;	// first player hit; swapped below
 					}
@@ -580,9 +559,7 @@ static void Rail_Fire (gentity_t *ent, int weapon) {
 				if( LogAccuracyHit( traceEnt, ent ) ) {
 					hits++;
 				}
-				if ( weapon == WP_ANTIGRAV ) {
-					G_AntigravHit( traceEnt );
-				} else if ( weapon == WP_SWAP ) {
+				if ( weapon == WP_SWAP ) {
 					if ( !swapWith && traceEnt->client && traceEnt->client->ps.stats[STAT_HEALTH] > 0 ) {
 						swapWith = traceEnt;	// first player hit; swapped below
 					}
@@ -620,7 +597,7 @@ static void Rail_Fire (gentity_t *ent, int weapon) {
 
 	// set player number for custom colors on the railtrail
 	tent->s.clientNum = ent->s.clientNum;
-	tent->s.weapon = weapon;	// minimods: green/purple trail for the rail-style guns
+	tent->s.weapon = weapon;	// minimods: purple trail for the swap gun
 
 	VectorCopy( muzzle, tent->s.origin2 );
 	// move origin a bit to come closer to the drawn gun muzzle
@@ -659,8 +636,23 @@ void weapon_railgun_fire (gentity_t *ent) {
 	Rail_Fire( ent, WP_RAILGUN );
 }
 
-void Weapon_Antigrav_Fire (gentity_t *ent) {
-	Rail_Fire( ent, WP_ANTIGRAV );
+/*
+======================================================================
+
+MINE LAUNCHER (minimods)
+
+======================================================================
+*/
+
+void Weapon_Mines_Fire (gentity_t *ent) {
+	gentity_t	*m;
+
+	// extra vertical velocity, like the grenade launcher
+	forward[2] += 0.2f;
+	VectorNormalize( forward );
+
+	m = fire_mine( ent, muzzle, forward );
+	m->splashDamage *= s_quadFactor;
 }
 
 void Weapon_Swap_Fire (gentity_t *ent) {
@@ -992,8 +984,8 @@ void FireWeapon( gentity_t *ent ) {
 	case WP_GRAPPLING_HOOK:
 		Weapon_GrapplingHook_Fire( ent );
 		break;
-	case WP_ANTIGRAV:
-		Weapon_Antigrav_Fire( ent );
+	case WP_MINES:
+		Weapon_Mines_Fire( ent );
 		break;
 	case WP_SWAP:
 		Weapon_Swap_Fire( ent );
