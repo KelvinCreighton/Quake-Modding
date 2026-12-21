@@ -37,3 +37,15 @@ textures/minimods/nofalldamage
 		rgbGen wave sin 0.25 0.15 0 0.5
 	}
 }
+
+// Freeze gun: icy blue shell on frozen players, the gun and its pickup
+minimods/ice
+{
+	{
+		map textures/effects/envmapblue.tga
+		blendfunc GL_ONE GL_ONE
+		rgbGen const ( 0.6 0.9 1.0 )
+		tcGen environment
+		tcMod scroll 0.05 0.02
+	}
+}

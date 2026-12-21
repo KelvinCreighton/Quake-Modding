@@ -753,6 +753,12 @@ void CG_RegisterWeapon( int weaponNum ) {
 		weaponInfo->ejectBrassFunc = CG_ShotgunEjectBrass;
 		break;
 
+	case WP_FREEZE:		// minimods: shotgun with an icy flash, no shells
+		MAKERGB( weaponInfo->flashDlightColor, 0.4f, 0.8f, 1 );
+		weaponInfo->flashSound[0] = trap_S_RegisterSound( "sound/weapons/shotgun/sshotf1b.wav", qfalse );
+		cgs.media.plasmaExplosionShader = trap_R_RegisterShader( "plasmaExplosion" );
+		break;
+
 	case WP_ROCKET_LAUNCHER:
 		weaponInfo->missileModel = trap_R_RegisterModel( "models/ammo/rocket/rocket.md3" );
 		weaponInfo->missileSound = trap_S_RegisterSound( "sound/weapons/rocket/rockfly.wav", qfalse );
@@ -1314,6 +1320,10 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 	CG_AddWeaponWithPowerups( &gun, cent->currentState.powerups );
 	if ( weaponNum == WP_MIRV ) {	// minimods: orange glow
 		gun.customShader = cgs.media.mirvShader;
+		trap_R_AddRefEntityToScene( &gun );
+	}
+	if ( weaponNum == WP_FREEZE ) {	// minimods: icy glow
+		gun.customShader = cgs.media.iceShader;
 		trap_R_AddRefEntityToScene( &gun );
 	}
 
@@ -1915,6 +1925,13 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 		sfx = 0;
 		radius = 4;
 		break;
+	case WP_FREEZE:	// minimods: small icy puffs and frost spots
+		mod = cgs.media.ringFlashModel;
+		shader = cgs.media.plasmaExplosionShader;
+		mark = cgs.media.energyMarkShader;
+		sfx = 0;
+		radius = 4;
+		break;
 
 #ifdef MISSIONPACK
 	case WP_CHAINGUN:
@@ -2033,7 +2050,7 @@ SHOTGUN TRACING
 CG_ShotgunPellet
 ================
 */
-static void CG_ShotgunPellet( vec3_t start, vec3_t end, int skipNum ) {
+static void CG_ShotgunPellet( vec3_t start, vec3_t end, int skipNum, int weapon ) {
 	trace_t		tr;
 	int sourceContentType, destContentType;
 
@@ -2064,16 +2081,18 @@ static void CG_ShotgunPellet( vec3_t start, vec3_t end, int skipNum ) {
 	}
 
 	if ( cg_entities[tr.entityNum].currentState.eType == ET_PLAYER ) {
-		CG_MissileHitPlayer( WP_SHOTGUN, tr.endpos, tr.plane.normal, tr.entityNum );
+		if ( weapon != WP_FREEZE ) {	// minimods: freeze pellets don't draw blood
+			CG_MissileHitPlayer( WP_SHOTGUN, tr.endpos, tr.plane.normal, tr.entityNum );
+		}
 	} else {
 		if ( tr.surfaceFlags & SURF_NOIMPACT ) {
 			// SURF_NOIMPACT will not make a flame puff or a mark
 			return;
 		}
 		if ( tr.surfaceFlags & SURF_METALSTEPS ) {
-			CG_MissileHitWall( WP_SHOTGUN, 0, tr.endpos, tr.plane.normal, IMPACTSOUND_METAL );
+			CG_MissileHitWall( weapon, 0, tr.endpos, tr.plane.normal, IMPACTSOUND_METAL );
 		} else {
-			CG_MissileHitWall( WP_SHOTGUN, 0, tr.endpos, tr.plane.normal, IMPACTSOUND_DEFAULT );
+			CG_MissileHitWall( weapon, 0, tr.endpos, tr.plane.normal, IMPACTSOUND_DEFAULT );
 		}
 	}
 }
@@ -2086,7 +2105,7 @@ Perform the same traces the server did to locate the
 hit splashes
 ================
 */
-static void CG_ShotgunPattern( vec3_t origin, vec3_t origin2, int seed, int otherEntNum ) {
+static void CG_ShotgunPattern( vec3_t origin, vec3_t origin2, int seed, int otherEntNum, int weapon ) {
 	int			i;
 	float		r, u;
 	vec3_t		end;
@@ -2106,7 +2125,7 @@ static void CG_ShotgunPattern( vec3_t origin, vec3_t origin2, int seed, int othe
 		VectorMA (end, r, right, end);
 		VectorMA (end, u, up, end);
 
-		CG_ShotgunPellet( origin, end, otherEntNum );
+		CG_ShotgunPellet( origin, end, otherEntNum, weapon );
 	}
 }
 
@@ -2133,7 +2152,9 @@ void CG_ShotgunFire( entityState_t *es ) {
 			CG_SmokePuff( v, up, 32, 1, 1, 1, 0.33f, 900, cg.time, 0, LEF_PUFF_DONT_SCALE, cgs.media.shotgunSmokePuffShader );
 		}
 	}
-	CG_ShotgunPattern( es->pos.trBase, es->origin2, es->eventParm, es->otherEntityNum );
+	// minimods: the freeze gun sends the same event with weapon set
+	CG_ShotgunPattern( es->pos.trBase, es->origin2, es->eventParm, es->otherEntityNum,
+		es->weapon == WP_FREEZE ? WP_FREEZE : WP_SHOTGUN );
 }
 
 /*

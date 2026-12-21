@@ -361,6 +361,11 @@ static void CG_Item( centity_t *cent ) {
 		trap_R_AddRefEntityToScene( &ent );
 		ent.customShader = 0;
 	}
+	if ( item->giType == IT_WEAPON && item->giTag == WP_FREEZE ) {	// minimods: icy glow
+		ent.customShader = cgs.media.iceShader;
+		trap_R_AddRefEntityToScene( &ent );
+		ent.customShader = 0;
+	}
 
 	if ( item->giType == IT_WEAPON && wi && wi->barrelModel ) {
 		refEntity_t	barrel;

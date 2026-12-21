@@ -763,6 +763,7 @@ typedef struct {
 	qhandle_t	invisShader;
 	qhandle_t	regenShader;
 	qhandle_t	mirvShader;				// minimods: glow on the MIRV launcher and rocket
+	qhandle_t	iceShader;				// minimods: frozen players and the freeze gun
 	qhandle_t	battleSuitShader;
 	qhandle_t	battleWeaponShader;
 	qhandle_t	hastePuffShader;

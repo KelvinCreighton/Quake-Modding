@@ -288,6 +288,11 @@ typedef enum {
 #define SWAP_FIRE_TIME		200		// ms between shots (same as the BFG)
 #define SWAP_AMMO			50		// shots it holds (never more)
 
+// minimods: freeze gun settings (mm_freeze)
+#define FREEZE_TIME			1000	// ms a hit player stays frozen
+#define FREEZE_FIRE_TIME	1000	// ms between shots (same as the shotgun)
+#define FREEZE_AMMO			10		// shots per pickup
+
 // minimods: MIRV cluster rocket settings
 #define MIRV_FIRE_TIME		1200	// ms between shots (rocket launcher: 800)
 #define MIRV_AMMO			5		// shots per pickup
@@ -326,6 +331,7 @@ typedef enum {
 	PW_AMMOREGEN,
 	PW_INVULNERABILITY,
 
+	PW_FROZEN,			// minimods: frozen in ice until this time (freeze gun)
 
 	PW_NUM_POWERUPS
 
@@ -366,6 +372,7 @@ typedef enum {
 	WP_MINES,			// minimods: mine launcher (was the antigravity gun)
 	WP_MIRV,			// minimods: MIRV cluster rocket launcher
 	WP_SWAP,			// minimods: swap gun
+	WP_FREEZE,			// minimods: freeze gun
 
 	WP_NUM_WEAPONS
 } weapon_t;

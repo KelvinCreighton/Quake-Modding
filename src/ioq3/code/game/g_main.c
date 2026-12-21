@@ -51,6 +51,7 @@ vmCvar_t	g_maxGameClients;
 vmCvar_t	g_dedicated;
 vmCvar_t	g_speed;
 vmCvar_t	mm_mines;
+vmCvar_t	mm_freeze;
 vmCvar_t	mm_swap;
 vmCvar_t	mm_mirv;
 vmCvar_t	mm_dropall;
@@ -146,6 +147,8 @@ static cvarTable_t		gameCvarTable[] = {
 	{ &g_speed, "g_speed", "320", 0, 0, qtrue  },
 	// minimods: 1 = mine launcher on (everyone spawns with it unless the map has it)
 	{ &mm_mines, "mm_mines", "1", CVAR_ARCHIVE, 0, qtrue },
+	// minimods: 1 = freeze gun on (everyone spawns with it unless the map has it)
+	{ &mm_freeze, "mm_freeze", "1", CVAR_ARCHIVE, 0, qtrue },
 	// minimods: 1 = everyone spawns with the swap gun (1 shot)
 	{ &mm_swap, "mm_swap", "1", CVAR_ARCHIVE, 0, qtrue },
 	// minimods: 1 = MIRV cluster rocket launcher enabled

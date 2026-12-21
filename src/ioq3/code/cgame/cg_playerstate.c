@@ -55,6 +55,7 @@ void CG_CheckAmmo( void ) {
 		case WP_GRENADE_LAUNCHER:
 		case WP_RAILGUN:
 		case WP_SHOTGUN:
+		case WP_FREEZE:	// minimods
 #ifdef MISSIONPACK
 		case WP_PROX_LAUNCHER:
 #endif

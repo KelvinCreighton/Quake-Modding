@@ -26,3 +26,15 @@
 "classname" "weapon_mirv"
 "origin" "438 1392 160"
 }
+
+// Freeze gun on pillar A1 (front row, far left), south base
+{
+"classname" "weapon_freezegun"
+"origin" "-10 -688 160"
+}
+
+// Freeze gun on pillar A1, north base
+{
+"classname" "weapon_freezegun"
+"origin" "-10 1392 160"
+}

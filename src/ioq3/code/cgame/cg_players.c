@@ -1256,6 +1256,17 @@ static void CG_PlayerAnimation( centity_t *cent, int *legsOld, int *legs, float 
 
 	ci = &cgs.clientinfo[ clientNum ];
 
+	// minimods: frozen players hold their pose
+	if ( cent->currentState.powerups & ( 1 << PW_FROZEN ) ) {
+		*legsOld = cent->pe.legs.oldFrame;
+		*legs = cent->pe.legs.frame;
+		*legsBackLerp = cent->pe.legs.backlerp;
+		*torsoOld = cent->pe.torso.oldFrame;
+		*torso = cent->pe.torso.frame;
+		*torsoBackLerp = cent->pe.torso.backlerp;
+		return;
+	}
+
 	// do the shuffle turn frames locally
 	if ( cent->pe.legs.yawing && ( cent->currentState.legsAnim & ~ANIM_TOGGLEBIT ) == LEGS_IDLE ) {
 		CG_RunLerpFrame( ci, &cent->pe.legs, LEGS_TURN, speedScale );
@@ -2181,6 +2192,10 @@ void CG_AddRefEntityWithPowerups( refEntity_t *ent, entityState_t *state, int te
 		}
 		if ( state->powerups & ( 1 << PW_BATTLESUIT ) ) {
 			ent->customShader = cgs.media.battleSuitShader;
+			trap_R_AddRefEntityToScene( ent );
+		}
+		if ( state->powerups & ( 1 << PW_FROZEN ) ) {	// minimods: encased in ice
+			ent->customShader = cgs.media.iceShader;
 			trap_R_AddRefEntityToScene( ent );
 		}
 	}

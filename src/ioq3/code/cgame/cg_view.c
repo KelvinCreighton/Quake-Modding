@@ -719,7 +719,7 @@ static void CG_PowerupTimerSounds( void ) {
 	// powerup timers going away
 	for ( i = 0 ; i < MAX_POWERUPS ; i++ ) {
 		t = cg.snap->ps.powerups[i];
-		if ( t <= cg.time ) {
+		if ( t <= cg.time || i == PW_FROZEN ) {	// minimods: no wear-off ticks for the freeze
 			continue;
 		}
 		if ( t - cg.time >= POWERUP_BLINKS * POWERUP_BLINK_TIME ) {

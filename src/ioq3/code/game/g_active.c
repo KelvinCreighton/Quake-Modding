@@ -767,6 +767,16 @@ void ClientThink_real( gentity_t *ent ) {
 	// mark the time, so the connection sprite can be removed
 	ucmd = &ent->client->pers.cmd;
 
+	// minimods: frozen players (freeze gun) can't do anything; bg_pmove.c holds
+	// their view and keeps their crouch, this stops the server-side buttons too
+	if ( client->ps.powerups[PW_FROZEN] > level.time ) {
+		ucmd->buttons = 0;
+		ucmd->forwardmove = 0;
+		ucmd->rightmove = 0;
+		ucmd->upmove = ( client->ps.pm_flags & PMF_DUCKED ) ? -127 : 0;
+		ucmd->weapon = client->ps.weapon;
+	}
+
 	// sanity check the command time to prevent speedup cheating
 	if ( ucmd->serverTime > level.time + 200 ) {
 		ucmd->serverTime = level.time + 200;

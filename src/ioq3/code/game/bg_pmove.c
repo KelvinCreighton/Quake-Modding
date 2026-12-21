@@ -174,6 +174,10 @@ static void PM_Friction( void ) {
 	float	speed, newspeed, control;
 	float	drop;
 	
+	if ( pm->ps->powerups[PW_FROZEN] > pm->ps->commandTime ) {
+		return;		// minimods: frozen players keep sliding
+	}
+
 	vel = pm->ps->velocity;
 	
 	VectorCopy( vel, vec );
@@ -1690,6 +1694,9 @@ static void PM_Weapon( void ) {
 	case WP_SWAP:
 		addTime = SWAP_FIRE_TIME;
 		break;
+	case WP_FREEZE:
+		addTime = FREEZE_FIRE_TIME;
+		break;
 #ifdef MISSIONPACK
 	case WP_NAILGUN:
 		addTime = 1000;
@@ -1901,6 +1908,21 @@ void PmoveSingle (pmove_t *pmove) {
 		pmove->cmd.forwardmove = 0;
 		pmove->cmd.rightmove = 0;
 		pmove->cmd.upmove = 0;
+	}
+
+	// minimods: frozen in ice (freeze gun): no input at all. Keep crouching if
+	// crouched, keep the weapon, and hold the view where it is.
+	if ( pm->ps->powerups[PW_FROZEN] > pmove->cmd.serverTime ) {
+		int		i;
+
+		pm->cmd.forwardmove = 0;
+		pm->cmd.rightmove = 0;
+		pm->cmd.upmove = ( pm->ps->pm_flags & PMF_DUCKED ) ? -127 : 0;
+		pm->cmd.buttons = 0;
+		pm->cmd.weapon = pm->ps->weapon;
+		for ( i = 0 ; i < 3 ; i++ ) {
+			pm->ps->delta_angles[i] = ANGLE2SHORT( pm->ps->viewangles[i] ) - pm->cmd.angles[i];
+		}
 	}
 
 	// clear all pmove local vars

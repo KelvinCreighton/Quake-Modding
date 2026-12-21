@@ -363,6 +363,69 @@ void weapon_supershotgun_fire (gentity_t *ent) {
 /*
 ======================================================================
 
+FREEZE GUN (minimods)
+
+A shotgun blast that does no damage: every player a pellet hits is frozen
+in ice for FREEZE_TIME (see PW_FROZEN in bg_pmove.c and G_Damage).
+
+======================================================================
+*/
+
+static void G_Freeze( gentity_t *targ, gentity_t *attacker ) {
+	if ( !targ->client || targ == attacker || targ->health <= 0 ) {
+		return;
+	}
+	if ( targ->client->ps.powerups[PW_FROZEN] > level.time ) {
+		return;		// already frozen: can't be hit, so can't be kept frozen either
+	}
+	if ( OnSameTeam( targ, attacker ) && !g_friendlyFire.integer ) {
+		return;
+	}
+	targ->client->ps.powerups[PW_FROZEN] = level.time + FREEZE_TIME;
+	G_Sound( targ, CHAN_AUTO, G_SoundIndex( "sound/items/protect3.wav" ) );
+}
+
+// same spread as ShotgunPattern (the client draws the pellets with it)
+static void FreezePattern( vec3_t origin, vec3_t origin2, int seed, gentity_t *ent ) {
+	int			i;
+	float		r, u;
+	vec3_t		end;
+	vec3_t		forward, right, up;
+	trace_t		tr;
+
+	VectorNormalize2( origin2, forward );
+	PerpendicularVector( right, forward );
+	CrossProduct( forward, right, up );
+
+	for ( i = 0 ; i < DEFAULT_SHOTGUN_COUNT ; i++ ) {
+		r = Q_crandom( &seed ) * DEFAULT_SHOTGUN_SPREAD * 16;
+		u = Q_crandom( &seed ) * DEFAULT_SHOTGUN_SPREAD * 16;
+		VectorMA( origin, 8192 * 16, forward, end );
+		VectorMA( end, r, right, end );
+		VectorMA( end, u, up, end );
+		trap_Trace( &tr, origin, NULL, NULL, end, ent->s.number, MASK_SHOT );
+		if ( tr.entityNum < MAX_CLIENTS ) {
+			G_Freeze( &g_entities[tr.entityNum], ent );
+		}
+	}
+}
+
+void Weapon_Freeze_Fire( gentity_t *ent ) {
+	gentity_t	*tent;
+
+	tent = G_TempEntity( muzzle, EV_SHOTGUN );
+	VectorScale( forward, 4096, tent->s.origin2 );
+	SnapVector( tent->s.origin2 );
+	tent->s.eventParm = rand() & 255;		// seed for spread pattern
+	tent->s.otherEntityNum = ent->s.number;
+	tent->s.weapon = WP_FREEZE;				// the client draws icy pellets
+
+	FreezePattern( tent->s.pos.trBase, tent->s.origin2, tent->s.eventParm, ent );
+}
+
+/*
+======================================================================
+
 GRENADE LAUNCHER
 
 ======================================================================
@@ -548,7 +611,8 @@ static void Rail_Fire (gentity_t *ent, int weapon) {
 					hits++;
 				}
 				if ( weapon == WP_SWAP ) {
-					if ( !swapWith && traceEnt->client && traceEnt->client->ps.stats[STAT_HEALTH] > 0 ) {
+					if ( !swapWith && traceEnt->client && traceEnt->client->ps.stats[STAT_HEALTH] > 0
+						&& traceEnt->client->ps.powerups[PW_FROZEN] <= level.time ) {	// frozen: can't be swapped
 						swapWith = traceEnt;	// first player hit; swapped below
 					}
 				} else {
@@ -560,7 +624,8 @@ static void Rail_Fire (gentity_t *ent, int weapon) {
 					hits++;
 				}
 				if ( weapon == WP_SWAP ) {
-					if ( !swapWith && traceEnt->client && traceEnt->client->ps.stats[STAT_HEALTH] > 0 ) {
+					if ( !swapWith && traceEnt->client && traceEnt->client->ps.stats[STAT_HEALTH] > 0
+						&& traceEnt->client->ps.powerups[PW_FROZEN] <= level.time ) {	// frozen: can't be swapped
 						swapWith = traceEnt;	// first player hit; swapped below
 					}
 				} else {
@@ -986,6 +1051,9 @@ void FireWeapon( gentity_t *ent ) {
 		break;
 	case WP_MINES:
 		Weapon_Mines_Fire( ent );
+		break;
+	case WP_FREEZE:
+		Weapon_Freeze_Fire( ent );
 		break;
 	case WP_SWAP:
 		Weapon_Swap_Fire( ent );

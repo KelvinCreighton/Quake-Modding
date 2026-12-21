@@ -95,7 +95,7 @@ GUNS = {
     ("weapon_rocketlauncher", "original", "north"): "weapon_rocketlauncher",
     ("weapon_rocketlauncher", "original", "south"): "weapon_rocketlauncher",
     ("weapon_rocketlauncher", "mirrored", "north"): "weapon_mirv",
-    ("weapon_rocketlauncher", "mirrored", "south"): "weapon_mirv",
+    ("weapon_rocketlauncher", "mirrored", "south"): "weapon_freezegun",
 }
 MID_Y = 352                        # north/south split (between the two bases)
 

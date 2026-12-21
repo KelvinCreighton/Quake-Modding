@@ -844,6 +844,14 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 		return;
 	}
 
+	// minimods: frozen players (freeze gun) can't be hurt or pushed, except by
+	// the map itself (void, lava, crushers, telefrags)
+	if ( targ->client && targ->client->ps.powerups[PW_FROZEN] > level.time
+		&& mod != MOD_TRIGGER_HURT && mod != MOD_LAVA && mod != MOD_SLIME && mod != MOD_WATER
+		&& mod != MOD_CRUSH && mod != MOD_TELEFRAG ) {
+		return;
+	}
+
 	// the intermission has already been qualified for, so don't
 	// allow any extra scoring
 	if ( level.intermissionQueued ) {

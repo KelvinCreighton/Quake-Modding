@@ -1181,7 +1181,13 @@ void ClientSpawn(gentity_t *ent) {
 		client->ps.ammo[WP_MINES] = MINE_AMMO;
 	}
 
-	// minimods: swap gun, one shot (only if the map doesn't have it as a pickup)
+	// minimods: freeze gun (only if the map doesn't have it as a pickup)
+	if ( mm_freeze.integer && !level.freezePlaced ) {
+		client->ps.stats[STAT_WEAPONS] |= ( 1 << WP_FREEZE );
+		client->ps.ammo[WP_FREEZE] = FREEZE_AMMO;
+	}
+
+	// minimods: swap gun (only if the map doesn't have it as a pickup)
 	if ( mm_swap.integer && !level.swapPlaced ) {
 		client->ps.stats[STAT_WEAPONS] |= ( 1 << WP_SWAP );
 		client->ps.ammo[WP_SWAP] = SWAP_AMMO;

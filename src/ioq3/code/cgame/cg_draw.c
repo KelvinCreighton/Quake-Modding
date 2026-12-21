@@ -2528,6 +2528,13 @@ minimods: on-screen hints
 */
 static void CG_DrawMinimods( void ) {
 	char	*s;
+	vec4_t	ice = { 0.5f, 0.85f, 1.0f, 1.0f };
+
+	// minimods: frozen by the freeze gun
+	if ( cg.snap->ps.powerups[PW_FROZEN] > cg.time && cg.snap->ps.stats[STAT_HEALTH] > 0 ) {
+		s = "FROZEN";
+		CG_DrawBigStringColor( 320 - CG_DrawStrlen( s ) * BIGCHAR_WIDTH / 2, 100, s, ice );
+	}
 
 	// minimods: MIRV hint
 	if ( cg.snap->ps.stats[STAT_MIRV_ACTIVE] > 0 ) {

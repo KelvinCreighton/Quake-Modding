@@ -967,6 +967,23 @@ minimods: swap gun (a purple railgun: trade places with who you hit)
 /* sounds */ ""
 	},
 
+/*QUAKED weapon_freezegun (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+minimods: freeze gun (an icy shotgun: freezes who it hits for a moment)
+*/
+	{
+		"weapon_freezegun",
+		"sound/misc/w_pkup.wav",
+        { "models/weapons2/shotgun/shotgun.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_shotgun",
+/* pickup */	"Freeze Gun",
+		FREEZE_AMMO,
+		IT_WEAPON,
+		WP_FREEZE,
+/* precache */ "",
+/* sounds */ ""
+	},
+
 	// end of list marker
 	{NULL}
 };

@@ -488,7 +488,8 @@ static void G_BlackHolePull( gentity_t *hole, vec3_t center ) {
 		vec3_t		dir;
 		float		dist, pull;
 
-		if ( !p->inuse || !c || c->ps.pm_type != PM_NORMAL || p->health <= 0 ) {
+		if ( !p->inuse || !c || c->ps.pm_type != PM_NORMAL || p->health <= 0
+			|| c->ps.powerups[PW_FROZEN] > level.time ) {	// frozen: keeps its momentum
 			continue;
 		}
 		if ( p->s.number == hole->r.ownerNum && level.time - hole->s.pos.trTime < BLACKHOLE_OWNER_DELAY ) {
@@ -763,7 +764,8 @@ static void G_MineThink( gentity_t *ent ) {
 	for ( i = 0 ; i < level.maxclients ; i++ ) {
 		gentity_t	*p = &g_entities[i];
 
-		if ( !p->inuse || !p->client || p->health <= 0 || p->client->ps.pm_type != PM_NORMAL ) {
+		if ( !p->inuse || !p->client || p->health <= 0 || p->client->ps.pm_type != PM_NORMAL
+			|| p->client->ps.powerups[PW_FROZEN] > level.time ) {	// frozen players can't set it off
 			continue;
 		}
 		if ( Distance( p->r.currentOrigin, ent->r.currentOrigin ) > MINE_TRIGGER_RADIUS ) {
