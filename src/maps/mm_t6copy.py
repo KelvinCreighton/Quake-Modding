@@ -1,8 +1,7 @@
 """mm_t6copy: q3tourney6 ("The Very End of You") rebuilt from your pak0, to mod.
 
-Changes so far: mirrored across the crusher, so there are 4 bases; in the
-mirrored half the railguns are antigravity guns and the rocket launchers MIRVs;
-in the original half the railguns are swap guns.
+Changes so far: mirrored across the crusher, so there are 4 bases; guns per
+base are set in GUNS below.
 
 The map itself is id Software's and is NOT in this repo. This script takes
 q3tourney6 out of your own game/baseq3/pak0.pk3, turns it back into an
@@ -85,10 +84,29 @@ def bake_models(bsp, text):
 # ---------------------------------------------------------------------------
 MIRROR_X = 832.0
 SUFFIX = "_m"                      # added to target names/teams of the twins
-# guns that become minimods guns in the mirrored (copied) half
-TWIN_SWAPS = {"weapon_railgun": "weapon_antigrav", "weapon_rocketlauncher": "weapon_mirv"}
-# guns that become minimods guns in the original half
-ORIGINAL_SWAPS = {"weapon_railgun": "weapon_swapgun"}
+# Which gun goes in each base. Every base has a railgun spot and a rocket
+# launcher spot (id's originals, copied). Key: (id's gun, half, north/south).
+# Every gun of the original map plus every minimods gun is on the map.
+GUNS = {
+    ("weapon_railgun", "original", "north"): "weapon_railgun",
+    ("weapon_railgun", "original", "south"): "weapon_swapgun",
+    ("weapon_railgun", "mirrored", "north"): "weapon_antigrav",
+    ("weapon_railgun", "mirrored", "south"): "weapon_railgun",
+    ("weapon_rocketlauncher", "original", "north"): "weapon_rocketlauncher",
+    ("weapon_rocketlauncher", "original", "south"): "weapon_rocketlauncher",
+    ("weapon_rocketlauncher", "mirrored", "north"): "weapon_mirv",
+    ("weapon_rocketlauncher", "mirrored", "south"): "weapon_mirv",
+}
+MID_Y = 352                        # north/south split (between the two bases)
+
+
+def place_gun(keys, half):
+    k = dict(keys)
+    if "origin" not in k:
+        return keys
+    side = "north" if float(k["origin"].split()[1]) > MID_Y else "south"
+    new = GUNS.get((k["classname"], half, side), k["classname"])
+    return [(a, new if a == "classname" else b) for a, b in keys]
 
 
 def mx(x):
@@ -330,9 +348,9 @@ def mirror_map(text):
     twins = [{"keys": mirror_keys(e["keys"], renamed), "brushes": [mirror_brush(b) for b in e["brushes"]]}
              for e in to_mirror]
     for t in twins:
-        t["keys"] = [(k, TWIN_SWAPS.get(v, v) if k == "classname" else v) for k, v in t["keys"]]
+        t["keys"] = place_gun(t["keys"], "mirrored")
     for e in rest:
-        e["keys"] = [(k, ORIGINAL_SWAPS.get(v, v) if k == "classname" else v) for k, v in e["keys"]]
+        e["keys"] = place_gun(e["keys"], "original")
     print("mirror: %d world brushes, %d entities (%d mirrored)" % (len(new_world), len(rest) + len(twins), len(twins)))
     return write([world] + rest + twins)
 

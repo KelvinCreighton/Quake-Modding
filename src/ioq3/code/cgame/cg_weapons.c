@@ -1754,7 +1754,7 @@ void CG_FireWeapon( centity_t *cent ) {
 		}
 	}
 
-	if( ent->weapon == WP_RAILGUN || ent->weapon == WP_ANTIGRAV || ent->weapon == WP_SWAP ) {
+	if( ent->weapon == WP_RAILGUN || ent->weapon == WP_ANTIGRAV ) {
 		cent->pe.railFireTime = cg.time;
 	}
 

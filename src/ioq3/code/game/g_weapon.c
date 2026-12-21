@@ -457,13 +457,15 @@ static void G_AntigravHit( gentity_t *targ ) {
 G_SwapPlaces
 
 minimods: swap gun hit. The shooter and the target trade places, like a
-teleport for both (no telefrag). Each keeps their own view direction and
-stops dead; crouching goes with the spot, so nobody ends up stuck.
+teleport for both (no telefrag). A complete swap: each takes the other's
+spot, view direction, speed and crouch (so nobody ends up stuck).
 =================
 */
 static void G_SwapPlaces( gentity_t *a, gentity_t *b ) {
 	gentity_t	*ents[2];
 	vec3_t		origins[2];
+	vec3_t		angles[2];
+	vec3_t		velocities[2];
 	int			ducked[2];
 	int			i;
 	gentity_t	*tent;
@@ -476,6 +478,8 @@ static void G_SwapPlaces( gentity_t *a, gentity_t *b ) {
 	ents[1] = b;
 	for ( i = 0 ; i < 2 ; i++ ) {
 		VectorCopy( ents[i]->client->ps.origin, origins[i] );
+		VectorCopy( ents[i]->client->ps.viewangles, angles[i] );
+		VectorCopy( ents[i]->client->ps.velocity, velocities[i] );
 		ducked[i] = ents[i]->client->ps.pm_flags & PMF_DUCKED;
 		tent = G_TempEntity( origins[i], EV_PLAYER_TELEPORT_OUT );
 		tent->s.clientNum = ents[i]->s.clientNum;
@@ -485,7 +489,8 @@ static void G_SwapPlaces( gentity_t *a, gentity_t *b ) {
 
 		VectorCopy( origins[1 - i], c->ps.origin );
 		c->ps.pm_flags = ( c->ps.pm_flags & ~PMF_DUCKED ) | ducked[1 - i];
-		VectorClear( c->ps.velocity );
+		VectorCopy( velocities[1 - i], c->ps.velocity );
+		SetClientViewAngle( ents[i], angles[1 - i] );
 		c->ps.groundEntityNum = ENTITYNUM_NONE;
 		c->ps.eFlags ^= EF_TELEPORT_BIT;	// tell clients not to slide between spots
 		BG_PlayerStateToEntityState( &c->ps, &ents[i]->s, qtrue );
