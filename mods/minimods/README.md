@@ -11,7 +11,7 @@ or start the game normally and pick **Minimods** in the **Mods** menu.
 
 | Mini mod        | Switch          | Default | What it does |
 |-----------------|-----------------|---------|--------------|
-| Mine launcher   | `mm_mines`      | 1 (on)  | A grenade launcher (weapon 11, key `g`) whose grenades become land mines. They fly and bounce like grenades but never go off by themselves or when they hit someone. Once one comes to rest it arms after 1 second (a blinking red light) and then explodes like a grenade when anyone, you included, comes within 96 units in sight of it. Explosions set off nearby mines. You can have 10 out: firing an 11th removes your oldest. Mines disappear after 2 minutes. 10 shots per pickup. On maps where it's placed as a pickup (see `src/minimods/maps/`), that's the only way to get it. On other maps everyone spawns with it. |
+| Mine launcher   | `mm_mines`      | 1 (on)  | A grenade launcher (weapon 11, key `g`) whose grenades become land mines. A mine sticks wherever it first hits: floor, wall or ceiling, no bouncing (it does bounce off players). 1 second later it arms (a blinking red light) and then explodes like a grenade when anyone, you included, comes within 96 units in sight of it. Shooting a mine with anything, or an explosion near it, sets it off too, so mines chain. You can have 10 out: firing an 11th removes your oldest. Mines disappear after 2 minutes. 10 shots per pickup. On maps where it's placed as a pickup (see `src/minimods/maps/`), that's the only way to get it. On other maps everyone spawns with it. |
 | MIRV launcher   | `mm_mirv`       | 1 (on)  | A glowing orange rocket launcher (weapon 12, key `h`). Its rocket flies in a shallow arc and splits into 36 small rockets that pop up and rain down in steep arcs. You can have as many in the air as you like: each press of the **zoom key** splits your oldest one ("ZOOM TO SPLIT (3)" shows how many are waiting; zoom only zooms when none are in the air). They also split by themselves after 1.5 seconds or when they hit something. 5 shots per pickup. Same pickup/spawn rules as the mine launcher. |
 | Swap gun        | `mm_swap`       | 1 (on)  | A purple railgun (weapon 13, key `j`): railgun beam, but it fires as fast as the BFG (5 shots a second while you hold fire). Instead of doing damage you completely swap with the first player you hit: position, view direction, speed and crouch. Holds 50 shots, and picking up another never gives more than 50. Same pickup/spawn rules as the mine launcher. |
 | Stacking teleporters | (always on) | | You can pick up more personal teleporters while holding one; each use spends one ("x3" next to the icon shows how many). |
@@ -89,7 +89,7 @@ uses, so it works for any item or entity:
 | File (in `src/ioq3/code/`) | Part |
 |-----------------------------|------|
 | `game/bg_public.h`          | `WP_MINES` and the tuning numbers (`MINE_ARM_TIME`, `MINE_TRIGGER_RADIUS`, `MINE_MAX`, ...) |
-| `game/g_missile.c`          | `fire_mine()`; `G_MineLand()` turns a resting grenade into a mine; `G_MineThink()` watches for players |
+| `game/g_missile.c`          | `fire_mine()`; `G_MineLand()` makes it a mine where it hits (called from `G_MissileImpact()`); `G_MineThink()` watches for players |
 | `game/g_weapon.c`           | `Weapon_Mines_Fire()` |
 | `game/g_client.c`, `game/g_items.c` | spawning with it, or pickup-only when the map has it placed |
 | `game/g_spawn.c`            | `G_SpawnExtraEntities()` loads `maps/<map>.add` |

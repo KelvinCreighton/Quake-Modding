@@ -50,9 +50,6 @@ void G_BounceMissile( gentity_t *ent, trace_t *trace ) {
 		if ( trace->plane.normal[2] > 0.2 && VectorLength( ent->s.pos.trDelta ) < 40 ) {
 			G_SetOrigin( ent, trace->endpos );
 			ent->s.time = level.time / 4;
-			if ( ent->s.weapon == WP_MINES && !ent->takedamage ) {
-				G_MineLand( ent );	// minimods: it has come to rest: now it's a mine
-			}
 			return;
 		}
 	}
@@ -92,7 +89,9 @@ void G_ExplodeMissile( gentity_t *ent ) {
 	if ( ent->splashDamage ) {
 		if( G_RadiusDamage( ent->r.currentOrigin, ent->parent, ent->splashDamage, ent->splashRadius, ent
 			, ent->splashMethodOfDeath ) ) {
-			g_entities[ent->r.ownerNum].client->accuracy_hits++;
+			if ( ent->r.ownerNum < MAX_CLIENTS && g_entities[ent->r.ownerNum].client ) {	// minimods: guard
+				g_entities[ent->r.ownerNum].client->accuracy_hits++;
+			}
 		}
 	}
 
@@ -283,8 +282,22 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 #endif
 	other = &g_entities[trace->entityNum];
 
+	// minimods: a mine sticks where it first hits the world (floor, wall or
+	// ceiling) and becomes a land mine there
+	if ( ent->s.weapon == WP_MINES && !ent->takedamage && !other->takedamage ) {
+		vec3_t	spot;
+
+		VectorMA( trace->endpos, 5, trace->plane.normal, spot );	// just off the surface (clear of its hitbox)
+		G_SetOrigin( ent, spot );
+		ent->s.eFlags &= ~( EF_BOUNCE | EF_BOUNCE_HALF );
+		G_AddEvent( ent, EV_GRENADE_BOUNCE, 0 );
+		G_MineLand( ent );
+		trap_LinkEntity( ent );
+		return;
+	}
+
 	// check for bounce
-	// minimods: mines in flight bounce off players too instead of going off
+	// minimods: mines in flight bounce off players instead of going off
 	if ( ( !other->takedamage || ent->s.weapon == WP_MINES ) &&
 		( ent->s.eFlags & ( EF_BOUNCE | EF_BOUNCE_HALF ) ) ) {
 		G_BounceMissile( ent, trace );
@@ -509,6 +522,12 @@ void G_RunMissile( gentity_t *ent ) {
 	trace_t		tr;
 	int			passent;
 
+	// minimods: a mine that has landed doesn't move; it only thinks
+	if ( ent->s.weapon == WP_MINES && ent->takedamage ) {
+		G_RunThink( ent );
+		return;
+	}
+
 	// get current position
 	BG_EvaluateTrajectory( &ent->s.pos, level.time, origin );
 
@@ -706,20 +725,26 @@ gentity_t *fire_bfg (gentity_t *self, vec3_t start, vec3_t dir) {
 Mines (minimods)
 
 The mine launcher fires grenades that don't go off in flight or on a timer.
-When one comes to rest (G_BounceMissile) it becomes a land mine: after
+It sticks where it first hits the world, floor, wall or ceiling
+(G_MissileImpact), and becomes a land mine there: after
 MINE_ARM_TIME it goes off when any player is within MINE_TRIGGER_RADIUS and
-in sight. Explosions set off other mines nearby. s.generic1 = 1 once armed
+in sight. Shooting it, or an explosion nearby, sets it off too. s.generic1 = 1 once armed
 (the client blinks a red light).
 =================
 */
 static void G_MineExplode( gentity_t *ent ) {
+	if ( ent->parent && ent->parent->client ) {
+		ent->r.ownerNum = ent->parent->s.number;	// owner back, for the hit counter
+	}
+	ent->r.contents = 0;
 	ent->takedamage = qfalse;
 	ent->die = NULL;
 	G_ExplodeMissile( ent );
 }
 
 static void G_MineDie( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod ) {
-	// set off by another explosion: go off a moment later (not inside G_Damage)
+	// shot, or set off by another explosion: go off a moment later (not inside G_Damage)
+	self->r.contents = 0;
 	self->takedamage = qfalse;
 	self->die = NULL;
 	self->think = G_MineExplode;
@@ -754,8 +779,12 @@ static void G_MineThink( gentity_t *ent ) {
 }
 
 static void G_MineLand( gentity_t *ent ) {
-	ent->takedamage = qtrue;		// other explosions set it off
+	ent->takedamage = qtrue;		// shooting it or other explosions set it off
 	ent->health = 1;
+	ent->r.contents = CONTENTS_CORPSE;	// bullets, rails and rockets hit it; players walk through
+	VectorSet( ent->r.mins, -3, -3, -3 );
+	VectorSet( ent->r.maxs, 3, 3, 3 );
+	ent->r.ownerNum = ENTITYNUM_NONE;	// so its owner can shoot it too (ent->parent still gets the kills)
 	ent->die = G_MineDie;
 	ent->think = G_MineThink;
 	ent->nextthink = level.time + MINE_ARM_TIME;
@@ -775,7 +804,7 @@ gentity_t *fire_mine (gentity_t *self, vec3_t start, vec3_t dir) {
 		gentity_t *m = &g_entities[i];
 
 		if ( m->inuse && m->s.eType == ET_MISSILE && m->s.weapon == WP_MINES && !m->freeAfterEvent
-			&& m->r.ownerNum == self->s.number ) {
+			&& m->parent == self ) {
 			count++;
 			if ( !oldest || m->wait < oldest->wait ) {
 				oldest = m;
