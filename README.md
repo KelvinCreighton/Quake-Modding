@@ -23,6 +23,10 @@ or `play.bat example`. See [mods/README.md](mods/README.md) for how to make one.
 
 You can also start the game normally and load a mod from the **Mods** menu.
 
+**Build your own maps in the game:** run `./play.sh minimods` (or
+`play.bat minimods`) and pick **MAP CREATOR** in the main menu. See
+[mods/minimods/README.md](mods/minimods/README.md#map-creator-build-your-own-maps-in-the-game).
+
 Extra arguments go straight to the game, e.g. `./play.sh +map q3dm17` or
 `play.bat +set r_mode -1 +set r_customwidth 2560 +set r_customheight 1440`.
 

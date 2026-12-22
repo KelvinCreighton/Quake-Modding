@@ -289,6 +289,8 @@ static void CG_ConfigStringModified( void ) {
 	// look up the individual string that was modified
 	str = CG_ConfigString( num );
 
+	CG_MC_ConfigStringModified( num );	// minimods: Map Creator
+
 	// do something with it if necessary
 	if ( num == CS_MUSIC ) {
 		CG_StartMusic();
@@ -1000,6 +1002,11 @@ static void CG_ServerCommand( void ) {
 
 	if ( !strcmp( cmd, "cs" ) ) {
 		CG_ConfigStringModified();
+		return;
+	}
+
+	if ( !strcmp( cmd, "mcmsg" ) ) {	// minimods: Map Creator message
+		CG_MC_Message( CG_Argv( 1 ) );
 		return;
 	}
 

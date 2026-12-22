@@ -40,6 +40,12 @@ void CG_CheckAmmo( void ) {
 	int		previous;
 	int		weapons;
 
+	// minimods: building in the Map Creator: no weapons, no warning
+	if ( cg.snap->ps.stats[STAT_MC] & MC_CREATIVE ) {
+		cg.lowAmmoWarning = 0;
+		return;
+	}
+
 	// see about how many seconds of ammo we have remaining
 	weapons = cg.snap->ps.stats[ STAT_WEAPONS ];
 	total = 0;

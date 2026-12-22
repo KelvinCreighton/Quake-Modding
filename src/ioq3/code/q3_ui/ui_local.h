@@ -106,7 +106,7 @@ extern vmCvar_t	ui_ioq3;
 #define	MAX_EDIT_LINE			256
 
 #define MAX_MENUDEPTH			8
-#define MAX_MENUITEMS			64
+#define MAX_MENUITEMS			128		// minimods: was 64, the Map Creator inventory needs more
 
 #define MTYPE_NULL				0
 #define MTYPE_SLIDER			1	
@@ -318,6 +318,12 @@ extern void MainMenu_Cache( void );
 extern void UI_MainMenu(void);
 extern void UI_RegisterCvars( void );
 extern void UI_UpdateCvars( void );
+
+//
+// ui_mapcreator.c (minimods)
+//
+extern void UI_MapCreatorMenu( void );
+extern void UI_MCInventoryMenu( void );
 
 //
 // ui_credits.c

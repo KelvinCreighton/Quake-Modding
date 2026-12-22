@@ -1251,6 +1251,9 @@ void ClientSpawn(gentity_t *ent) {
 		// move players to intermission
 		MoveClientToIntermission(ent);
 	}
+	// minimods: building a Map Creator map: creative mode
+	G_MC_ClientSpawn( ent );
+
 	// run a client frame to drop exactly to the floor,
 	// initialize animations and other things
 	client->ps.commandTime = level.time - 100;

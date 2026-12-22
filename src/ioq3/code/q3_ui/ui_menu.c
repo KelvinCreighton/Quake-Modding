@@ -40,6 +40,7 @@ MAIN MENU
 #define ID_TEAMARENA		15
 #define ID_MODS					16
 #define ID_EXIT					17
+#define ID_MAPCREATOR			18		// minimods
 
 #define MAIN_BANNER_MODEL				"models/mapobjects/banner/banner5.md3"
 #define MAIN_MENU_VERTICAL_SPACING		34
@@ -56,6 +57,7 @@ typedef struct {
 	menutext_s		teamArena;
 	menutext_s		mods;
 	menutext_s		exit;
+	menutext_s		mapcreator;
 
 	qhandle_t		bannerModel;
 } mainmenu_t;
@@ -102,6 +104,10 @@ void Main_MenuEvent (void* ptr, int event) {
 
 	case ID_MULTIPLAYER:
 		UI_ArenaServersMenu();
+		break;
+
+	case ID_MAPCREATOR:
+		UI_MapCreatorMenu();
 		break;
 
 	case ID_SETUP:
@@ -333,6 +339,17 @@ void UI_MainMenu( void ) {
 	s_main.multiplayer.style				= style;
 
 	y += MAIN_MENU_VERTICAL_SPACING;
+	s_main.mapcreator.generic.type			= MTYPE_PTEXT;
+	s_main.mapcreator.generic.flags			= QMF_CENTER_JUSTIFY|QMF_PULSEIFFOCUS;
+	s_main.mapcreator.generic.x				= 320;
+	s_main.mapcreator.generic.y				= y;
+	s_main.mapcreator.generic.id			= ID_MAPCREATOR;
+	s_main.mapcreator.generic.callback		= Main_MenuEvent; 
+	s_main.mapcreator.string				= "MAP CREATOR";
+	s_main.mapcreator.color					= color_red;
+	s_main.mapcreator.style					= style;
+
+	y += MAIN_MENU_VERTICAL_SPACING;
 	s_main.setup.generic.type				= MTYPE_PTEXT;
 	s_main.setup.generic.flags				= QMF_CENTER_JUSTIFY|QMF_PULSEIFFOCUS;
 	s_main.setup.generic.x					= 320;
@@ -405,6 +422,7 @@ void UI_MainMenu( void ) {
 
 	Menu_AddItem( &s_main.menu,	&s_main.singleplayer );
 	Menu_AddItem( &s_main.menu,	&s_main.multiplayer );
+	Menu_AddItem( &s_main.menu,	&s_main.mapcreator );
 	Menu_AddItem( &s_main.menu,	&s_main.setup );
 	Menu_AddItem( &s_main.menu,	&s_main.demos );
 	Menu_AddItem( &s_main.menu,	&s_main.cinematics );

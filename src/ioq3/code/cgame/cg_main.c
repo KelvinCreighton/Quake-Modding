@@ -1919,6 +1919,8 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum ) {
 
 	CG_RegisterClients();		// if low on memory, some clients will be deferred
 
+	CG_MC_Init();		// minimods: Map Creator
+
 #ifdef MISSIONPACK
 	CG_AssetCache();
 	CG_LoadHudMenu();      // load new hud stuff

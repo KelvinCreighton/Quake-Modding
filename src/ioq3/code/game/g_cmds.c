@@ -1726,6 +1726,11 @@ void ClientCommand( int clientNum ) {
 
 	trap_Argv( 0, cmd, sizeof( cmd ) );
 
+	// minimods: Map Creator commands (mc_place, mc_del, ...)
+	if ( G_MC_Command( ent, cmd ) ) {
+		return;
+	}
+
 	if (Q_stricmp (cmd, "say") == 0) {
 		Cmd_Say_f (ent, SAY_ALL, qfalse);
 		return;

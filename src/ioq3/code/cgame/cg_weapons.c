@@ -1606,6 +1606,9 @@ void CG_NextWeapon_f( void ) {
 	if ( !cg.snap ) {
 		return;
 	}
+	if ( CG_MC_Scroll( 1 ) ) {
+		return;		// minimods: Map Creator hotbar
+	}
 	if ( cg.snap->ps.pm_flags & PMF_FOLLOW ) {
 		return;
 	}
@@ -1641,6 +1644,9 @@ void CG_PrevWeapon_f( void ) {
 
 	if ( !cg.snap ) {
 		return;
+	}
+	if ( CG_MC_Scroll( -1 ) ) {
+		return;		// minimods: Map Creator hotbar
 	}
 	if ( cg.snap->ps.pm_flags & PMF_FOLLOW ) {
 		return;
@@ -1682,6 +1688,10 @@ void CG_Weapon_f( void ) {
 	}
 
 	num = atoi( CG_Argv( 1 ) );
+
+	if ( CG_MC_SelectSlot( num ) ) {
+		return;		// minimods: Map Creator hotbar
+	}
 
 	if ( num < 1 || num > MAX_WEAPONS-1 ) {
 		return;

@@ -216,7 +216,7 @@ static void PM_Friction( void ) {
 		drop += speed*pm_flightfriction*pml.frametime;
 	}
 
-	if ( pm->ps->pm_type == PM_SPECTATOR) {
+	if ( pm->ps->pm_type == PM_SPECTATOR || ( pm->ps->stats[STAT_MC] & MC_FLYING ) ) {
 		drop += speed*pm_spectatorfriction*pml.frametime;
 	}
 
@@ -571,6 +571,9 @@ static void PM_FlyMove( void ) {
 	PM_Friction ();
 
 	scale = PM_CmdScale( &pm->cmd );
+	if ( pm->ps->stats[STAT_MC] & MC_FLYING ) {
+		scale *= 1.6f;		// minimods: Map Creator flying
+	}
 	//
 	// user intentions
 	//
@@ -589,7 +592,7 @@ static void PM_FlyMove( void ) {
 	VectorCopy (wishvel, wishdir);
 	wishspeed = VectorNormalize(wishdir);
 
-	PM_Accelerate (wishdir, wishspeed, pm_flyaccelerate);
+	PM_Accelerate (wishdir, wishspeed, ( pm->ps->stats[STAT_MC] & MC_FLYING ) ? 10.0f : pm_flyaccelerate);
 
 	PM_StepSlideMove( qfalse );
 }
@@ -1165,6 +1168,25 @@ static void PM_GroundTrace( void ) {
 		return;
 	}
 
+	// minimods: Map Creator jump pad blocks launch you straight up
+	if ( ( trace.surfaceFlags & MC_SURF_PADS ) && !( pm->ps->stats[STAT_MC] & MC_FLYING )
+		&& pm->ps->pm_type == PM_NORMAL ) {
+		if ( trace.surfaceFlags & MC_SURF_PAD_HIGH ) {
+			pm->ps->velocity[2] = mcKinds[MC_KIND_PAD_HIGH].padSpeed;
+		} else if ( trace.surfaceFlags & MC_SURF_PAD_MED ) {
+			pm->ps->velocity[2] = mcKinds[MC_KIND_PAD_MED].padSpeed;
+		} else {
+			pm->ps->velocity[2] = mcKinds[MC_KIND_PAD_LOW].padSpeed;
+		}
+		PM_AddEvent( EV_JUMP_PAD );
+		PM_ForceLegsAnim( LEGS_JUMP );
+		pm->ps->pm_flags &= ~PMF_BACKWARDS_JUMP;
+		pm->ps->groundEntityNum = ENTITYNUM_NONE;
+		pml.groundPlane = qfalse;
+		pml.walking = qfalse;
+		return;
+	}
+
 	pml.groundPlane = qtrue;
 	pml.walking = qtrue;
 
@@ -1180,8 +1202,10 @@ static void PM_GroundTrace( void ) {
 		if ( pm->debugLevel ) {
 			Com_Printf("%i:Land\n", c_pmove);
 		}
-		
-		PM_CrashLand();
+
+		if ( !( pm->ps->stats[STAT_MC] & MC_FLYING ) ) {
+			PM_CrashLand();
+		}
 
 		// don't do landing time if we were just going down a slope
 		if ( pml.previous_velocity[2] < -200 ) {
@@ -1548,6 +1572,11 @@ static void PM_Weapon( void ) {
 
 	// ignore if spectator
 	if ( pm->ps->persistant[PERS_TEAM] == TEAM_SPECTATOR ) {
+		return;
+	}
+
+	// minimods: building in the Map Creator: no weapons
+	if ( pm->ps->stats[STAT_MC] & MC_CREATIVE ) {
 		return;
 	}
 
@@ -1925,6 +1954,15 @@ void PmoveSingle (pmove_t *pmove) {
 		}
 	}
 
+	// minimods: building in the Map Creator: the mouse buttons place and
+	// remove blocks (cgame), they don't fire
+	if ( pm->ps->stats[STAT_MC] & MC_CREATIVE ) {
+		pm->cmd.buttons &= ~( BUTTON_ATTACK | BUTTON_USE_HOLDABLE );
+		pm->ps->eFlags &= ~EF_FIRING;
+	} else {
+		pm->ps->stats[STAT_MC] &= ~MC_FLYING;
+	}
+
 	// clear all pmove local vars
 	memset (&pml, 0, sizeof(pml));
 
@@ -2010,7 +2048,13 @@ void PmoveSingle (pmove_t *pmove) {
 		PM_InvulnerabilityMove();
 	} else
 #endif
-	if ( pm->ps->powerups[PW_FLIGHT] ) {
+	if ( ( pm->ps->stats[STAT_MC] & MC_FLYING ) && pml.walking && pm->cmd.upmove < 0 ) {
+		pm->ps->stats[STAT_MC] &= ~MC_FLYING;	// minimods: flying down onto the ground lands
+	}
+
+	if ( ( pm->ps->stats[STAT_MC] & MC_FLYING ) && pm->ps->pm_type == PM_NORMAL ) {
+		PM_FlyMove();		// minimods: Map Creator flying
+	} else if ( pm->ps->powerups[PW_FLIGHT] ) {
 		// flight powerup doesn't allow jump and has different friction
 		PM_FlyMove();
 	} else if (pm->ps->pm_flags & PMF_GRAPPLE_PULL) {

@@ -445,6 +445,9 @@ static void CG_OffsetFirstPersonView( void ) {
 static qboolean mirvSplitHeld;
 
 void CG_ZoomDown_f( void ) { 
+	if ( CG_MC_IsCreative() ) {
+		return;		// minimods: middle mouse copies a block in the Map Creator
+	}
 	if ( cg.snap && cg.snap->ps.stats[STAT_MIRV_ACTIVE] > 0 && cg.snap->ps.stats[STAT_HEALTH] > 0 ) {
 		trap_SendConsoleCommand( "+button12\n" );
 		mirvSplitHeld = qtrue;
@@ -831,6 +834,7 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 		CG_AddMarks();
 		CG_AddParticles ();
 		CG_AddLocalEntities();
+		CG_MC_AddToScene();		// minimods: Map Creator blocks and editing
 	}
 	CG_AddViewWeapon( &cg.predictedPlayerState );
 
