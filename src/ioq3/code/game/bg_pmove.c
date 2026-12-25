@@ -784,7 +784,11 @@ static void PM_WalkMove( void ) {
 	//Com_Printf("velocity1 = %1.1f\n", VectorLength(pm->ps->velocity));
 
 	if ( ( pml.groundTrace.surfaceFlags & SURF_SLICK ) || pm->ps->pm_flags & PMF_TIME_KNOCKBACK ) {
-		pm->ps->velocity[2] -= pm->ps->gravity * pml.frametime;
+		// minimods: not while bracing: the scaling below turns some of this into
+		// sideways speed, which would undo most of BRACE_PULL
+		if ( pm->cmd.upmove >= 0 || pm->noBrace || ( pml.groundTrace.surfaceFlags & SURF_SLICK ) ) {
+			pm->ps->velocity[2] -= pm->ps->gravity * pml.frametime;
+		}
 	} else {
 		// don't reset the z velocity for slopes
 //		pm->ps->velocity[2] = 0;
@@ -2072,6 +2076,12 @@ void Pmove (pmove_t *pmove) {
 
 	if ( finalTime > pmove->ps->commandTime + 1000 ) {
 		pmove->ps->commandTime = finalTime - 1000;
+	}
+
+	// minimods: bracing against a black hole: no shooting while holding crouch
+	if ( pmove->cmd.upmove < 0 && !pmove->noBrace
+		&& pmove->ps->pm_type == PM_NORMAL && pmove->ps->stats[STAT_HEALTH] > 0 ) {
+		pmove->cmd.buttons &= ~BUTTON_ATTACK;
 	}
 
 	pmove->ps->pmove_framecount = (pmove->ps->pmove_framecount+1) & ((1<<PS_PMOVEFRAMECOUNTBITS)-1);

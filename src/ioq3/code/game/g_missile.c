@@ -582,7 +582,7 @@ static void G_BlackHolePull( gentity_t *hole, vec3_t center ) {
 		if ( pull > BLACKHOLE_MAX_PULL ) {
 			pull = BLACKHOLE_MAX_PULL;
 		}
-		VectorMA( c->ps.velocity, pull * dt, dir, c->ps.velocity );
+		VectorMA( c->ps.velocity, pull * ( G_Bracing( p ) ? BRACE_PULL : 1 ) * dt, dir, c->ps.velocity );
 		// stop floor friction cancelling the pull (like being knocked back)
 		if ( pull > 150 ) {
 			c->ps.pm_flags |= PMF_TIME_KNOCKBACK;

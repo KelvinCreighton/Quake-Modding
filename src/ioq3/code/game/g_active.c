@@ -742,6 +742,17 @@ void SendPendingPredictableEvents( playerState_t *ps ) {
 
 /*
 ==============
+G_Bracing
+
+minimods: holding crouch: less pull from black holes, but slow and no shooting (see Pmove)
+==============
+*/
+qboolean G_Bracing( const gentity_t *ent ) {
+	return ent->client && !( ent->r.svFlags & SVF_BOT ) && ent->client->pers.cmd.upmove < 0;
+}
+
+/*
+==============
 ClientThink
 
 This will be called once for each client frame, which will
@@ -864,7 +875,7 @@ void ClientThink_real( gentity_t *ent ) {
 
 	// Let go of the hook if we aren't firing
 	if ( client->ps.weapon == WP_GRAPPLING_HOOK &&
-		client->hook && !( ucmd->buttons & BUTTON_ATTACK ) ) {
+		client->hook && ( !( ucmd->buttons & BUTTON_ATTACK ) || G_Bracing( ent ) ) ) {
 		Weapon_HookFree(client->hook);
 	}
 
@@ -872,11 +883,12 @@ void ClientThink_real( gentity_t *ent ) {
 	oldEventSequence = client->ps.eventSequence;
 
 	memset (&pm, 0, sizeof(pm));
+	pm.noBrace = ( ent->r.svFlags & SVF_BOT ) != 0;	// minimods
 
 	// check for the hit-scan gauntlet, don't let the action
 	// go through as an attack unless it actually hits something
 	if ( client->ps.weapon == WP_GAUNTLET && !( ucmd->buttons & BUTTON_TALK ) &&
-		( ucmd->buttons & BUTTON_ATTACK ) && client->ps.weaponTime <= 0 ) {
+		( ucmd->buttons & BUTTON_ATTACK ) && client->ps.weaponTime <= 0 && !G_Bracing( ent ) ) {
 		pm.gauntletHit = CheckGauntletAttack( ent );
 	}
 

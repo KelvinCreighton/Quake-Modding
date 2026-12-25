@@ -167,6 +167,7 @@ typedef struct {
 	int			debugLevel;			// if set, diagnostic output will be printed
 	qboolean	noFootsteps;		// if the game is setup for no footsteps by the server
 	qboolean	gauntletHit;		// true if a gauntlet attack would actually hit something
+	qboolean	noBrace;			// minimods: bots crouch without bracing
 
 	int			framecount;
 
@@ -288,6 +289,9 @@ typedef enum {
 #define BLACKHOLE_MAX_PULL		3000		// strongest pull (units/s^2)
 #define BLACKHOLE_RANGE			1200		// no pull further away than this
 #define BLACKHOLE_OWNER_DELAY	600			// ms before it pulls the shooter too
+
+// minimods: bracing (holding crouch): safer from black holes, but slow and can't shoot
+#define BRACE_PULL				0.5f		// how much of the pull is left
 
 // minimods: swap gun settings
 #define SWAP_FIRE_TIME		200		// ms between shots (same as the BFG)

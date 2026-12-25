@@ -728,6 +728,8 @@ extern	vmCvar_t	mm_swap;
 extern	vmCvar_t	mm_mirv;
 extern	vmCvar_t	mm_dropall;
 extern	vmCvar_t	mm_blackhole;
+
+qboolean G_Bracing( const gentity_t *ent );		// g_active.c
 extern	vmCvar_t	mm_guided;
 extern	vmCvar_t	g_knockback;
 extern	vmCvar_t	g_quadfactor;
