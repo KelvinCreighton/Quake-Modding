@@ -170,9 +170,16 @@ guns go where, edit `THEMES` in the script (`MEGA` for the walled rooms).
 On `mm_t6copy` the lightning gun breaks the map where it hits: pillars, floors, walls,
 railings, lamps. What isn't connected to the rest any more falls down (cut through a
 pillar and its top tips over), hurts whoever is under it and shatters. Moving platforms,
-the crusher, buttons and doors can't break. A part that nobody has hit for 2 minutes
-(`mm_breakheal`, in seconds, 0 = never) is whole again once nobody stands in it.
-`mm_break 0` turns it all off. At most 56 of the 185 sections can be broken at the same
+the crusher, buttons, doors and the two skull lights can't break. A jump pad that has
+lost a third of its surface doesn't work until it's repaired. The gun reaches across the
+whole map (`LIGHTNING_RANGE`). `mm_break 0` turns it all off.
+
+The skull lights next to the crusher repair the map with green lasers from their eyes,
+piece by piece, starting 10 seconds after a section was last hit (`mm_repairwait`, in
+seconds, 0 = they never repair). They don't build right next to a player, so nobody gets
+locked in. Speed: `SKULL_FIX` in `game/g_skull.c`.
+
+At most 56 of the 185 sections can be broken at the same
 time; after that the one left alone for longest is repaired.
 
 How it works: Quake can't change a map, but it can hide a "brush entity".
@@ -188,6 +195,8 @@ How it works: Quake can't change a map, but it can hide a "brush entity".
   there too: to the rest of the game, all of this is still just "the world".
 - `cgame/cg_break.c`: drawing it, flying shards, falling parts, and bullet holes and blood
   on it (the engine only does those on the part of a map that can't break).
+- `game/g_skull.c` and `cgame/cg_skull.c`: the skulls. `mm_t6copy.py` takes id's lamp out of
+  the map (`skull.dat`) and says where they are (`SKULLS`).
 - Sounds: `src/tools/make_break_sounds.py`.
 
 A section has a config string with its state (`CS_BREAK`), so players who join later, or a

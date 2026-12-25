@@ -1731,6 +1731,8 @@ void		CG_BreakInit( void );
 void		CG_BreakLimits( void );
 void		CG_BreakConfig( int chunk, const char *text, qboolean effects );
 void		CG_AddBreakable( void );
+void		CG_SkullRegister( const char *map );
+void		CG_Skull( centity_t *cent );
 void		CG_BreakTrace( trace_t *tr, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int mask );
 int			CG_BreakContents( const vec3_t point );
 int			CG_MarkFragments( int numPoints, const vec3_t *points, const vec3_t projection, int maxPoints,

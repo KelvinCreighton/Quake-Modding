@@ -32,13 +32,34 @@ from breakable import breakable  # noqa: E402
 PAK0 = os.path.join(HERE, "..", "..", "game", "baseq3", "pak0.pk3")
 
 
-# The skull lamp hangs on the east side of the crusher in id's map, so mirroring
-# west to east misses it. Everything inside this box gets a twin on the west.
+# The skull lamp hangs on the east side of the crusher in id's map. Here it's not a part
+# of the map: there are two, and they turn and repair the map (misc_repairskull, see
+# g_skull.c). The light it gives stays, with a twin on the west.
 LAMP_BOX = ((1000, 200, 460), (1110, 470, 720))
 
 
 def in_lamp_box(points):
     return all(LAMP_BOX[0][k] <= p[k] <= LAMP_BOX[1][k] for p in points for k in range(3))
+
+
+SKULL_MIDDLE = (1070, 343, 640)         # what it turns around, in id's map
+SKULLS = ((1100, 343, 640, 180), (564, 343, 640, 0))    # where they are now (a bit further from the crusher), and yaw
+
+
+def write_skull(path, surfaces):
+    """For cg_skull.c: number of surfaces, then for each its shader (64 bytes), number of
+    corners and of indexes; the corners (place, texture, color), looking along x; the indexes."""
+    assert len(surfaces) == 5, "where is the skull lamp?"
+    with open(path, "wb") as f:
+        f.write(struct.pack("<i", len(surfaces)))
+        for sh, vs, idx in surfaces:
+            f.write(struct.pack("<64s2i", sh.split("/")[-1].encode(), len(vs), len(idx)))
+            for v in vs:
+                c = v[10:13]                    # as bright as the engine makes it: 4 times, but keep the color
+                scale = min(4, 255 / max(1, *c))
+                f.write(struct.pack("<5f4B", SKULL_MIDDLE[0] - v[0], SKULL_MIDDLE[1] - v[1], v[2] - SKULL_MIDDLE[2],
+                                    v[3], v[4], *(int(x * scale) for x in c), 255))
+            f.write(struct.pack("<%di" % len(idx), *idx))
 
 
 def bake_models(bsp, text):
@@ -56,7 +77,7 @@ def bake_models(bsp, text):
     first_surf, num_surf = struct.unpack_from("<2i", d, mo + 24)       # world model only
     so, _ = lump(13)
     lines, nv = ["# id's q3tourney6 decorations, rebuilt from your pak0 (never commit)"], 0
-    surfaces = []
+    surfaces, skull = [], []
     for i in range(first_surf, first_surf + num_surf):
         f = struct.unpack_from("<12i", d, so + i * 104)
         shader, typ, fv, nverts, fi, nidx = f[0], f[2], f[3], f[4], f[5], f[6]
@@ -64,13 +85,16 @@ def bake_models(bsp, text):
             continue
         verts = [struct.unpack_from("<10f", d, vo + (fv + k) * 44) for k in range(nverts)]
         idx = struct.unpack_from("<%di" % nidx, d, io_ + fi * 4)
-        surfaces.append((shaders[shader], verts, idx))
+        if in_lamp_box(verts):
+            skull.append((shaders[shader], [struct.unpack_from("<10f4B", d, vo + (fv + k) * 44) for k in range(nverts)], idx))
+        else:
+            surfaces.append((shaders[shader], verts, idx))
     # mirrored twins of the decorations, unless the twin is already there
     centre = lambda vs: tuple(round(sum(v[a] for v in vs) / len(vs)) for a in range(3))
     have = {(sh, len(vs), centre(vs)) for sh, vs, ix in surfaces}
     for sh, vs, ix in list(surfaces):
         mv = [(mx(v[0]),) + tuple(v[1:7]) + (-v[7],) + tuple(v[8:10]) for v in vs]
-        if (max(v[0] for v in vs) <= MIRROR_X or in_lamp_box(vs)) and (sh, len(mv), centre(mv)) not in have:
+        if max(v[0] for v in vs) <= MIRROR_X and (sh, len(mv), centre(mv)) not in have:
             surfaces.append((sh, mv, tuple(ix[k + j] for k in range(0, len(ix), 3) for j in (0, 2, 1))))
     for sh, verts, idx in surfaces:
         lines.append("usemtl " + sh)
@@ -86,6 +110,7 @@ def bake_models(bsp, text):
         nv += len(verts)
     folder = os.path.join(os.environ["Q3FS"], "minimods", "models", NAME)
     os.makedirs(folder, exist_ok=True)
+    write_skull(os.path.join(folder, "skull.dat"), skull)
     open(os.path.join(folder, "decorations.obj"), "w").write("\n".join(lines) + "\n")
     # drop the misc_models whose files don't exist, add one for the .obj
     text = re.sub(r'// entity \d+\n\{[^{}]*"classname" "misc_model"[^{}]*\}\n', "", text)
@@ -647,6 +672,8 @@ def edits(text):
         x, y = spot_xy(spot)
         for dx in (-32, 32):
             text += '{\n"classname" "item_health"\n"origin" "%d %d 24"\n}\n' % (x + dx, y)
+    for s in SKULLS:
+        text += '{\n"classname" "misc_repairskull"\n"origin" "%d %d %d"\n"angle" "%d"\n}\n' % s
     return second_platforms(lower_levels(text))
 
 

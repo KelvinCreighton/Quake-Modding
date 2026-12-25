@@ -2600,6 +2600,7 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_gore.o \
   $(B)/$(BASEGAME)/cgame/cg_spider.o \
   $(B)/$(BASEGAME)/cgame/cg_break.o \
+  $(B)/$(BASEGAME)/cgame/cg_skull.o \
   $(B)/$(BASEGAME)/cgame/bg_break.o \
   $(B)/$(BASEGAME)/cgame/bg_pmove.o \
   $(B)/$(BASEGAME)/cgame/bg_slidemove.o \
@@ -2713,6 +2714,7 @@ Q3GOBJ_ = \
   $(B)/$(BASEGAME)/game/g_live.o \
   $(B)/$(BASEGAME)/game/g_spider.o \
   $(B)/$(BASEGAME)/game/g_break.o \
+  $(B)/$(BASEGAME)/game/g_skull.o \
   $(B)/$(BASEGAME)/game/bg_break.o \
   $(B)/$(BASEGAME)/game/g_missile.o \
   $(B)/$(BASEGAME)/game/g_mover.o \

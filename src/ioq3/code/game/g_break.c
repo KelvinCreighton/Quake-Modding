@@ -1,8 +1,8 @@
 // minimods: the breakable map, server side (see bg_break.h).
 //
 // The lightning gun knocks pieces out of the map where it hits. What isn't
-// connected to the rest any more falls down. A section that nobody hits for
-// mm_breakheal seconds is whole again, once nobody is in the way.
+// connected to the rest any more falls down. The skulls (g_skull.c) put it back,
+// piece by piece, starting mm_repairwait seconds after the last hit.
 
 #include "g_local.h"
 #include "bg_break.h"
@@ -16,7 +16,12 @@
 #define BREAK_TOPPLE		1000		// ms for a pillar to fall over
 #define BREAK_VOID			3000		// ms that something falls when there's no floor below
 #define BREAK_FALL_DAMAGE	40			// and more for every piece
+#define BREAK_HEAL			120000		// ms, on a map without skulls: then a whole section is back at once
+#define BREAK_ROOM			56			// no repairs this close to a player: that would lock them in
 #define GRAVITY				DEFAULT_GRAVITY
+
+#define PAD_GRID			5			// points on a jump pad, in both directions
+#define MAX_PADS			48
 
 #define NODE_COMP			0x10000		// a node: a piece (BRK_CODE), or this + a loose part of a whole section
 
@@ -37,6 +42,14 @@ static char			fallText[BRK_CHUNKS][80];
 static int			fallTime[BRK_CHUNKS];
 static int			nextDirty, fallId;
 static breakFall_t	falls[BREAK_FALLS];
+static qboolean		padsKnown;
+static int			numPads;
+static struct {
+	gentity_t	*ent;
+	int			num;						// how many of the points are on it
+	float		z[PAD_GRID * PAD_GRID];		// how high it is there, when whole
+	qboolean	used[PAD_GRID * PAD_GRID];
+} pads[MAX_PADS];
 static int			shotChunk, shotPiece;		// what the last trap_Trace hit, -1 = something else
 
 static int			seenPiece[BRK_CHUNKS * BRK_PIECES], seenComp[BRK_COMPS], seenStamp;
@@ -73,7 +86,8 @@ void G_BreakInit( void ) {
 	memset( falls, 0, sizeof( falls ) );
 	memset( seenPiece, 0, sizeof( seenPiece ) );
 	memset( seenComp, 0, sizeof( seenComp ) );
-	seenStamp = nextDirty = fallId = 0;
+	seenStamp = nextDirty = fallId = numPads = 0;
+	padsKnown = qfalse;
 	shotChunk = -1;
 	trap_Cvar_VariableStringBuffer( "mapname", map, sizeof( map ) );
 	breakable = BG_BreakInit( map, links );
@@ -144,6 +158,7 @@ static qboolean G_BreakBusy( int c ) {
 }
 
 static void G_BreakPads( void );
+static void G_BreakLearnPads( void );
 
 static void G_BreakHeal( int c ) {
 	BG_BreakClose( c, BRK_WHOLE );
@@ -173,6 +188,7 @@ static qboolean G_BreakOpen( int c ) {
 	if ( brk.state[c] == BRK_GONE ) {
 		return qfalse;
 	}
+	G_BreakLearnPads();
 	for ( tries = 0 ; tries < 20 ; tries++ ) {
 		if ( BG_BreakOpen( c ) ) {
 			lastHit[c] = level.time;
@@ -219,36 +235,69 @@ static void G_BreakLoosen( vec3_t mins, vec3_t maxs ) {
 	}
 }
 
+// how high is the map at one of the points of a pad?
+static qboolean G_BreakPadPoint( gentity_t *ent, int i, float *z ) {
+	vec3_t		p, q;
+	trace_t		tr;
+
+	p[0] = ent->r.absmin[0] + ( ent->r.absmax[0] - ent->r.absmin[0] ) * ( i % PAD_GRID + 1 ) / ( PAD_GRID + 1 );
+	p[1] = ent->r.absmin[1] + ( ent->r.absmax[1] - ent->r.absmin[1] ) * ( i / PAD_GRID + 1 ) / ( PAD_GRID + 1 );
+	p[2] = ent->r.absmax[2] + 1;
+	VectorCopy( p, q );
+	q[2] = ent->r.absmin[2] - 64;
+	trap_Trace( &tr, p, NULL, NULL, q, -1, CONTENTS_SOLID );
+	*z = tr.endpos[2];
+	return tr.fraction < 1 && !tr.startsolid;
+}
+
+// what the jump pads look like, before the first thing breaks
+static void G_BreakLearnPads( void ) {
+	int			i, k;
+	gentity_t	*ent;
+
+	if ( padsKnown ) {
+		return;
+	}
+	padsKnown = qtrue;
+	for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities && numPads < MAX_PADS ; i++, ent++ ) {
+		if ( !ent->inuse || ent->s.eType != ET_PUSH_TRIGGER ) {
+			continue;
+		}
+		pads[numPads].ent = ent;
+		pads[numPads].num = 0;
+		for ( k = 0 ; k < PAD_GRID * PAD_GRID ; k++ ) {
+			pads[numPads].used[k] = G_BreakPadPoint( ent, k, &pads[numPads].z[k] );
+			pads[numPads].num += pads[numPads].used[k];
+		}
+		numPads++;
+	}
+}
+
 /*
 ============
 G_BreakPads
 
-Jump pads without a floor under them don't work
+A jump pad with a third of it gone doesn't work, until it's repaired
 ============
 */
 static void G_BreakPads( void ) {
-	int			i;
+	int			i, k, lost;
 	gentity_t	*ent;
-	vec3_t		p, q;
-	trace_t		tr;
+	float		z;
 
-	for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
-		if ( !ent->inuse || ent->s.eType != ET_PUSH_TRIGGER ) {
-			continue;
+	for ( i = 0 ; i < numPads ; i++ ) {
+		ent = pads[i].ent;
+		lost = 0;
+		for ( k = 0 ; k < PAD_GRID * PAD_GRID ; k++ ) {
+			if ( pads[i].used[k] && ( !G_BreakPadPoint( ent, k, &z ) || z < pads[i].z[k] - 4 ) ) {
+				lost++;
+			}
 		}
-		p[0] = ( ent->r.absmin[0] + ent->r.absmax[0] ) * 0.5f;
-		p[1] = ( ent->r.absmin[1] + ent->r.absmax[1] ) * 0.5f;
-		p[2] = ent->r.absmax[2] + 1;
-		VectorCopy( p, q );
-		q[2] = ent->r.absmin[2] - 40;
-		trap_Trace( &tr, p, NULL, NULL, q, -1, MASK_SOLID );
-		if ( tr.fraction == 1 && !tr.startsolid ) {
+		if ( lost && lost * 3 >= pads[i].num ) {
 			if ( ent->r.linked ) {
-				ent->s.generic1 = 1;
 				trap_UnlinkEntity( ent );
 			}
-		} else if ( ent->s.generic1 && !ent->r.linked ) {
-			ent->s.generic1 = 0;
+		} else if ( !ent->r.linked ) {
 			trap_LinkEntity( ent );
 		}
 	}
@@ -653,6 +702,197 @@ void G_BreakShot( const vec3_t point, vec3_t dir, gentity_t *attacker, int power
 	}
 }
 
+// ------------------------------------------------------------ repairs (g_skull.c)
+
+// is this piece, of any section, there?
+static qboolean G_BreakThere( int code ) {
+	int		c = code >> 8;
+
+	return brk.state[c] == BRK_WHOLE || ( brk.state[c] == BRK_BROKEN && brk.alive[c][code & 255] );
+}
+
+// nobody in the way?
+static qboolean G_BreakFree( int code ) {
+	int			i;
+	vec3_t		lo, hi;
+	gentity_t	*ent;
+
+	BG_BreakBounds( code >> 8, code & 255, lo, hi );
+	for ( i = 0, ent = g_entities ; i < level.maxclients ; i++, ent++ ) {
+		if ( ent->inuse && ent->r.linked && ent->health > 0 && ent->client->sess.sessionTeam != TEAM_SPECTATOR
+			&& ent->r.absmin[0] < hi[0] + BREAK_ROOM && ent->r.absmax[0] > lo[0] - BREAK_ROOM
+			&& ent->r.absmin[1] < hi[1] + BREAK_ROOM && ent->r.absmax[1] > lo[1] - BREAK_ROOM
+			&& ent->r.absmin[2] < hi[2] + BREAK_ROOM && ent->r.absmax[2] > lo[2] - BREAK_ROOM ) {
+			return qfalse;
+		}
+	}
+	return qtrue;
+}
+
+qboolean G_BreakCanFix( int code ) {
+	int		c = code >> 8;
+
+	return breakable && mm_repairwait.integer > 0 && brk.state[c] == BRK_BROKEN && !brk.alive[c][code & 255]
+		&& level.time - lastHit[c] > mm_repairwait.integer * 1000 && G_BreakFree( code );
+}
+
+void G_BreakCodeMiddle( int code, vec3_t mid ) {
+	vec3_t	lo, hi;
+
+	if ( brk.col[code >> 8] ) {
+		BG_BreakBounds( code >> 8, code & 255, lo, hi );
+		VectorAdd( lo, hi, mid );
+		VectorScale( mid, 0.5f, mid );
+	}
+}
+
+/*
+============
+G_BreakToFixIn
+
+The missing piece of section c that's closest to "near" and touches something that's
+still there: repairs grow, nothing hangs in the air. "loose": any missing piece will do.
+============
+*/
+static int G_BreakToFixIn( int c, const vec3_t near, int avoid, qboolean loose, qboolean *blocked ) {
+	static byte		touches[BRK_PIECES];
+	int				i, k, best;
+	brkLink_t		*l;
+	brkPiece_t		*piece;
+	unsigned short	*n;
+	vec3_t			mid;
+	float			d, bestDist;
+
+	memset( touches, loose, sizeof( touches ) );
+	l = links + brk.chunk[c].firstLink;
+	k = loose;
+	for ( i = 0 ; i < brk.chunk[c].numLinks ; i++, l++ ) {
+		if ( G_BreakThere( l->other ) ) {
+			touches[l->piece & 255] = 1;
+			k = 1;
+		}
+	}
+	if ( brk.state[c] == BRK_GONE ) {
+		// nothing of it is loaded; only do that when there's something to hold on to
+		if ( !k || !BG_BreakOpen( c ) ) {
+			return -1;
+		}
+		memset( brk.alive[c], 0, BRK_PIECES );
+		memset( hits[c], 0, BRK_PIECES );
+	}
+	best = -1;
+	bestDist = 0;
+	piece = BRK_PIECE( brk.col[c] );
+	for ( i = 0 ; i < brk.chunk[c].numPieces ; i++, piece++ ) {
+		if ( brk.alive[c][i] || BRK_CODE( c, i ) == avoid ) {
+			continue;
+		}
+		n = BRK_NEAR( brk.col[c] ) + piece->firstNear;
+		for ( k = 0 ; k < piece->numNear && !touches[i] ; k++ ) {
+			touches[i] = G_BreakThere( n[k] );
+		}
+		if ( !touches[i] ) {
+			continue;
+		}
+		G_BreakCodeMiddle( BRK_CODE( c, i ), mid );
+		d = DistanceSquared( mid, near );
+		if ( best >= 0 && d >= bestDist ) {
+			continue;
+		}
+		if ( !G_BreakFree( BRK_CODE( c, i ) ) ) {
+			*blocked = qtrue;
+			continue;
+		}
+		best = i;
+		bestDist = d;
+	}
+	return best < 0 ? -1 : BRK_CODE( c, best );
+}
+
+/*
+============
+G_BreakToFix
+
+Something to repair, in the section closest to "near". "avoid" is what the other eye does.
+============
+*/
+qboolean G_BreakToFix( const vec3_t near, int avoid, int *code ) {
+	static byte	done[BRK_CHUNKS];
+	int			c, i, best, loose;
+	float		d, a, bestDist;
+	qboolean	blocked = qfalse;
+
+	if ( !breakable || mm_repairwait.integer <= 0 ) {
+		return qfalse;
+	}
+	for ( loose = 0 ; loose < 2 && !blocked ; loose++ ) {
+		memset( done, 0, sizeof( done ) );
+		while ( 1 ) {
+			best = -1;
+			bestDist = 0;
+			for ( c = 0 ; c < brk.numChunks ; c++ ) {
+				if ( done[c] || brk.state[c] == BRK_WHOLE || level.time - lastHit[c] <= mm_repairwait.integer * 1000 ) {
+					continue;
+				}
+				d = 0;
+				for ( i = 0 ; i < 3 ; i++ ) {
+					a = near[i] < brk.chunk[c].mins[i] ? brk.chunk[c].mins[i] - near[i]
+						: near[i] > brk.chunk[c].maxs[i] ? near[i] - brk.chunk[c].maxs[i] : 0;
+					d += a * a;
+				}
+				if ( best < 0 || d < bestDist ) {
+					best = c;
+					bestDist = d;
+				}
+			}
+			if ( best < 0 ) {
+				break;
+			}
+			done[best] = 1;
+			i = G_BreakToFixIn( best, near, avoid, loose, &blocked );
+			if ( i >= 0 ) {
+				*code = i;
+				return qtrue;
+			}
+		}
+	}
+	return qfalse;
+}
+
+// a piece is back
+void G_BreakFix( int code ) {
+	int		c = code >> 8;
+
+	brk.alive[c][code & 255] = 1;
+	hits[c][code & 255] = 0;
+	dirty[c] = 1;
+	G_BreakPads();
+}
+
+// Sections with all their pieces can be whole again, once what's next to them is there
+// too (until then you can see their sides)
+static void G_BreakTidy( void ) {
+	int			c, i;
+	brkLink_t	*l;
+
+	for ( c = 0 ; c < brk.numChunks ; c++ ) {
+		if ( brk.state[c] != BRK_BROKEN || level.time - lastHit[c] < 1000 ) {
+			continue;
+		}
+		for ( i = 0 ; i < brk.chunk[c].numPieces && brk.alive[c][i] ; i++ ) {
+		}
+		if ( i < brk.chunk[c].numPieces ) {
+			continue;
+		}
+		l = links + brk.chunk[c].firstLink;
+		for ( i = 0 ; i < brk.chunk[c].numLinks && G_BreakThere( l->other ) ; i++, l++ ) {
+		}
+		if ( i == brk.chunk[c].numLinks ) {
+			G_BreakHeal( c );
+		}
+	}
+}
+
 /*
 ============
 G_BreakFrame
@@ -671,12 +911,13 @@ void G_BreakFrame( void ) {
 			G_BreakLand( &falls[i] );
 		}
 	}
-	// what has been left alone long enough: the lowest first, so that nothing hangs in the air
-	if ( mm_breakheal.integer > 0 && ( level.time >= nextHeal || nextHeal > level.time + 1000 ) ) {
+	if ( level.time >= nextHeal || nextHeal > level.time + 1000 ) {
 		nextHeal = level.time + 250;
+		G_BreakTidy();
+		// without skulls: what has been left alone long enough, the lowest first
 		best = -1;
-		for ( c = 0 ; c < brk.numChunks ; c++ ) {
-			if ( brk.state[c] != BRK_WHOLE && level.time - lastHit[c] > mm_breakheal.integer * 1000
+		for ( c = 0 ; c < brk.numChunks && !G_SkullCount() ; c++ ) {
+			if ( brk.state[c] != BRK_WHOLE && level.time - lastHit[c] > BREAK_HEAL
 				&& ( best < 0 || brk.chunk[c].mins[2] < brk.chunk[best].mins[2] ) && !G_BreakBusy( c ) ) {
 				best = c;
 			}
@@ -723,7 +964,11 @@ void G_BreakSave( void (*put)( const char *text ) ) {
 void G_BreakLoad( int pieces, int c, const char *text ) {
 	static byte	alive[BRK_PIECES];
 
-	if ( !breakable || pieces != brk.numPieces || c < 0 || c >= brk.numChunks || !BG_BreakOpen( c ) ) {
+	if ( !breakable || pieces != brk.numPieces || c < 0 || c >= brk.numChunks ) {
+		return;
+	}
+	G_BreakLearnPads();
+	if ( !BG_BreakOpen( c ) ) {
 		return;
 	}
 	lastHit[c] = level.time;

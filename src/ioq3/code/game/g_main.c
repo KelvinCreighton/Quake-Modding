@@ -53,7 +53,7 @@ vmCvar_t	g_speed;
 vmCvar_t	mm_mines;
 vmCvar_t	mm_spiders;
 vmCvar_t	mm_break;
-vmCvar_t	mm_breakheal;
+vmCvar_t	mm_repairwait;
 vmCvar_t	mm_freeze;
 vmCvar_t	mm_smoke;
 vmCvar_t	mm_swap;
@@ -154,7 +154,7 @@ static cvarTable_t		gameCvarTable[] = {
 	{ &mm_mines, "mm_mines", "1", CVAR_ARCHIVE, 0, qtrue },
 	{ &mm_spiders, "mm_spiders", "1", CVAR_ARCHIVE, 0, qtrue },
 	{ &mm_break, "mm_break", "1", CVAR_ARCHIVE, 0, qtrue },
-	{ &mm_breakheal, "mm_breakheal", "120", CVAR_ARCHIVE, 0, qtrue },
+	{ &mm_repairwait, "mm_repairwait", "10", CVAR_ARCHIVE, 0, qtrue },
 	// minimods: 1 = freeze gun on (everyone spawns with it unless the map has it)
 	{ &mm_freeze, "mm_freeze", "1", CVAR_ARCHIVE, 0, qtrue },
 	// minimods: 1 = smoke launcher on (everyone spawns with it unless the map has it)
@@ -512,6 +512,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	ClearRegisteredItems();
 
 	G_BreakInit();		// minimods
+	G_SkullInit();
 
 	// parse the key/value pairs and spawn gentities
 	G_SpawnEntitiesFromString();
@@ -1928,6 +1929,7 @@ void G_RunFrame( int levelTime ) {
 	G_SwapSight();		// minimods
 	G_LiveWorld();		// minimods
 	G_BreakFrame();
+	G_SkullFrame();
 	G_PureCheck( qfalse );
 
 	// perform final fixups on the players

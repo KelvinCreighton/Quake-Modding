@@ -20,6 +20,7 @@
 #define MAX_SHARDS		80
 #define SHARD_POLYS		18
 #define SHARD_VERTS		80
+#define GLOW_TIME		500			// ms: the light on a piece that was just repaired
 #define LAND_SHARDS		30			// from something big that lands
 
 typedef struct {
@@ -61,6 +62,7 @@ typedef struct {
 
 typedef struct {
 	int				start, end, lastMove;
+	qboolean		glow;					// not loose: the green light on a piece that's back
 	vec3_t			origin, velocity, axis;
 	float			angle, spin;
 	int				numPolys;
@@ -89,11 +91,12 @@ static int			lastFall[BRK_CHUNKS];
 
 static fall_t		falls[MAX_FALLS];
 static shard_t		shards[MAX_SHARDS];
-static int			nextShard, lastCrack;
+static int			nextShard, lastCrack, lastMend;
 
 #define MAX_NAMES	96
 static qhandle_t	materials[MAX_NAMES];
-static sfxHandle_t	crackSound[3], fallSound, crashSound;
+static sfxHandle_t	crackSound[3], fallSound, crashSound, mendSound;
+static qhandle_t	glowShader;
 
 #define MAX_MARK_TRIS	24000
 static markTri_t	markTris[MAX_MARK_TRIS];
@@ -350,8 +353,46 @@ static void CG_BreakShard( int code, const vec3_t origin, vec3_t m[3], const vec
 	VectorNormalize( s->axis );
 	s->angle = 0;
 	s->spin = crandom() * 500;
+	s->glow = qfalse;
 	s->start = s->lastMove = cg.time;
 	s->end = cg.time + 2600 + rand() % 2200;
+}
+
+// piece "code" is back
+static void CG_BreakGlow( int code ) {
+	shard_t	*s = &shards[nextShard];
+	vec3_t	mid;
+
+	if ( !vis[code >> 8] || !brk.col[code >> 8] ) {
+		return;
+	}
+	CG_BreakMiddle( code, mid );
+	CG_BreakShard( code, mid, NULL, vec3_origin );
+	s->glow = qtrue;
+	s->spin = 0;
+	s->end = cg.time + GLOW_TIME;
+	if ( cg.time - lastMend > 140 || cg.time < lastMend ) {
+		lastMend = cg.time;
+		trap_S_StartSound( mid, ENTITYNUM_WORLD, CHAN_AUTO, mendSound );
+	}
+}
+
+static void CG_BreakRunGlow( shard_t *s ) {
+	static polyVert_t	out[SHARD_VERTS];
+	float	left = ( s->end - cg.time ) / (float)GLOW_TIME;
+	int		i, k, n;
+
+	for ( i = n = 0 ; i < s->numPolys ; i++ ) {
+		for ( k = 0 ; k < s->count[i] ; k++, n++ ) {
+			VectorMA( s->origin, 1.11f + 0.12f * left, s->verts[n].xyz, out[n].xyz );
+			out[n].st[0] = out[n].st[1] = 0;
+			out[n].modulate[0] = 50 * left;
+			out[n].modulate[1] = 230 * left;
+			out[n].modulate[2] = 80 * left;
+			out[n].modulate[3] = 255;
+		}
+		trap_R_AddPolyToScene( glowShader, s->count[i], &out[n - s->count[i]] );
+	}
 }
 
 static void CG_BreakRunShard( shard_t *s ) {
@@ -562,6 +603,7 @@ The server says how section c is now
 */
 void CG_BreakConfig( int c, const char *text, qboolean effects ) {
 	int			i, state, id, lost;
+	qboolean	back = qfalse;
 	vec3_t		lo, hi, mins, maxs, mid, v;
 	const char	*tail;
 
@@ -582,7 +624,8 @@ void CG_BreakConfig( int c, const char *text, qboolean effects ) {
 		brk.state[c] = BRK_BROKEN;
 	} else {
 		if ( brk.state[c] == BRK_GONE ) {
-			brk.state[c] = BRK_WHOLE;		// part of it is back: shouldn't happen
+			back = qtrue;
+			brk.state[c] = BRK_WHOLE;
 		}
 		if ( state == BRK_GONE && !effects ) {
 			BG_BreakClose( c, BRK_GONE );
@@ -597,6 +640,9 @@ void CG_BreakConfig( int c, const char *text, qboolean effects ) {
 			CG_BreakClose( c );
 			CG_BreakRebuild( c );
 			return;
+		}
+		if ( back ) {
+			memset( brk.alive[c], 0, BRK_PIECES );		// it was gone, and a part of it is repaired
 		}
 	}
 
@@ -641,6 +687,11 @@ void CG_BreakConfig( int c, const char *text, qboolean effects ) {
 			}
 		}
 	}
+	for ( i = 0 ; effects && i < brk.chunk[c].numPieces ; i++ ) {
+		if ( newAlive[i] && !brk.alive[c][i] ) {
+			CG_BreakGlow( BRK_CODE( c, i ) );
+		}
+	}
 	memcpy( brk.alive[c], newAlive, BRK_PIECES );
 	if ( state == BRK_GONE ) {
 		// (a falling part still needs the shapes of its pieces when it lands)
@@ -678,6 +729,9 @@ void CG_BreakInit( void ) {
 	for ( i = 0 ; i < 3 ; i++ ) {
 		crackSound[i] = trap_S_RegisterSound( va( "sound/break/crack%i.wav", i + 1 ), qfalse );
 	}
+	mendSound = trap_S_RegisterSound( "sound/break/mend.wav", qfalse );
+	glowShader = trap_R_RegisterShader( "minimods/mendGlow" );
+	CG_SkullRegister( map );
 	fallSound = trap_S_RegisterSound( "sound/break/fall.wav", qfalse );
 	crashSound = trap_S_RegisterSound( "sound/break/crash.wav", qfalse );
 	for ( i = 0 ; i < brk.numChunks ; i++ ) {
@@ -749,7 +803,11 @@ void CG_AddBreakable( void ) {
 	}
 	for ( i = 0 ; i < MAX_SHARDS ; i++ ) {
 		if ( shards[i].end > cg.time && shards[i].start <= cg.time ) {
-			CG_BreakRunShard( &shards[i] );
+			if ( shards[i].glow ) {
+				CG_BreakRunGlow( &shards[i] );
+			} else {
+				CG_BreakRunShard( &shards[i] );
+			}
 		}
 	}
 	// sections that are gone: forget them once nothing of them is falling

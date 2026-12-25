@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Makes the sounds of the breakable map (cg_break.c): stone that cracks, starts to
-fall, and crashes. All computed here. Results in src/minimods/sound/break/ are committed.
+fall, and crashes; the hum of the lasers that repair it, and a piece that's back. All computed here. Results in src/minimods/sound/break/ are committed.
 
     python3 src/tools/make_break_sounds.py          (needs numpy)"""
 import os
@@ -61,3 +61,18 @@ n = int(2.2 * RATE)
 t = np.arange(n) / RATE
 boom = noise(n, 28, 130) * np.exp(-t * 4) * 1.4 + noise(n, 120, 2400) * np.exp(-t * 9)
 save("crash", boom + grains(2.2, 120, 0.03, 0.45, 300, 2200, 0.05) * 0.55, 0.95)
+
+# the hum goes round and round: whole numbers of waves, and no fade
+n = RATE
+t = np.arange(n) / RATE
+hum = sum(np.sin(2 * np.pi * hz * t + k) * a for k, (hz, a) in enumerate(((110, 1), (220, .6), (331, .35), (662, .3), (1318, .12))))
+hum *= 1 + 0.35 * np.sin(2 * np.pi * 9 * t)
+hum = hum / np.abs(hum).max() * 0.35
+with wave.open(os.path.join(OUT, "laser.wav"), "wb") as w:
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(RATE)
+    w.writeframes((hum * 32767).astype("<i2").tobytes())
+n = int(0.28 * RATE)
+t = np.arange(n) / RATE
+save("mend", np.sin(2 * np.pi * (420 * t + 1500 * t * t)) * np.exp(-t * 14) + noise(n, 1500, 5000) * np.exp(-t * 40) * 0.5, 0.3)

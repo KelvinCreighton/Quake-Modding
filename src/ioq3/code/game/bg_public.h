@@ -40,7 +40,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #define	ITEM_RADIUS			15		// item sizes are needed for client side pickup detection
 
-#define	LIGHTNING_RANGE		768
+#define	LIGHTNING_RANGE		4096		// minimods: across the whole map (was 768)
 
 #define	SCORE_NOT_PRESENT	-9999	// for the CS_SCORES[12] when only one player is present
 
@@ -816,6 +816,7 @@ typedef enum {
 	ET_GRAPPLE,				// grapple hooked on wall
 	ET_TEAM,
 	ET_SMOKE,				// minimods: smoke cloud, s.time = when it started
+	ET_SKULL,				// minimods: repairs the map (g_skull.c), s.generic1 = its lasers are on, to s.origin2 and s.angles2
 	ET_SPIDER,				// minimods: g_spider.c, s.generic1 = SPIDER_*, s.time = when it hatched
 
 	ET_EVENTS				// any of the EV_* events can be added freestanding

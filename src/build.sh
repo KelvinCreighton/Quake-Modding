@@ -99,12 +99,15 @@ for py in "$PWD"/maps/*.py; do
             mkdir -p "$MAPS/break/$name"
             g++ -O2 -std=c++17 -o "$MAPS/shatter" "$PWD/tools/shatter.cpp" &&
             "$MAPS/shatter" "$MAPS/$name.bsp" "$MAPS/break/$name" &&
+            cp "$MAPS/fs/minimods/models/$name/skull.dat" "$MAPS/break/$name/" &&
             python3 -I "$PWD/tools/make_break_shaders.py" "$name" "$MAPS/break/$name/names.txt" \
                 "$PWD/../game/baseq3/pak0.pk3" "$PWD/minimods/scripts/minimods.shader" "$MAPS/break/$name.shader"
         }
         # If only items/spawn points etc. changed (not brushes or lights), just
         # swap the entity list into the old .bsp instead of a full compile.
         geo=$(python3 -I "$PWD/tools/geometry_hash.py" "$MAPS/$name.map")
+        # (the lamps and so on are in .obj files that the map script writes)
+        [ ! -d "$MAPS/fs/minimods/models/$name" ] || geo="$geo $(cat "$MAPS/fs/minimods/models/$name"/*.obj | sha256sum | cut -c1-16)"
         if [ -f "$MAPS/$name.bsp" ] && [ "$(cat "$MAPS/$name.geo" 2>/dev/null)" = "$geo" ]; then
             echo "Updating items in map $name (log: src/ioq3/build/maps/$name.log)"
             # (bot navigation is tied to the exact .bsp, so it's rebuilt too)
