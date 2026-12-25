@@ -948,10 +948,58 @@ void Weapon_HookFree (gentity_t *ent)
 	G_FreeEntity( ent );
 }
 
+/*
+===============
+G_HookPullPlayer
+
+minimods: the hook holds a player. PM_SwingMove pulls the one who threw it, this
+does the same to the one who got caught. Returns qfalse if the rope has to go.
+===============
+*/
+static qboolean G_HookPullPlayer( gentity_t *hook ) {
+	gentity_t	*caught = hook->enemy;
+	gclient_t	*client = caught->client;
+	vec3_t		point, dir;
+	float		over, in, want;
+
+	if ( !caught->inuse || !caught->r.linked || caught->health <= 0 || client->ps.pm_type != PM_NORMAL ) {
+		return qfalse;
+	}
+	VectorAdd( client->ps.origin, hook->movedir, point );
+	if ( Distance( point, hook->r.currentOrigin ) > SWING_TELEPORTED ) {
+		return qfalse;		// teleported or swapped away
+	}
+	G_SetOrigin( hook, point );
+
+	VectorSubtract( hook->parent->client->ps.origin, point, dir );
+	over = VectorNormalize( dir ) - hook->parent->client->ps.stats[STAT_ROPE];
+	if ( over > 0 ) {
+		in = DotProduct( client->ps.velocity, dir );
+		want = over * 10;
+		if ( want > SWING_TUG ) {
+			want = SWING_TUG;
+		}
+		if ( in < want ) {
+			VectorMA( client->ps.velocity, want - in, dir, client->ps.velocity );
+			if ( !client->ps.pm_time ) {		// slide: no floor friction for a moment
+				client->ps.pm_time = 100;
+				client->ps.pm_flags |= PMF_TIME_KNOCKBACK;
+			}
+		}
+	}
+	return qtrue;
+}
+
 // minimods: every frame while it holds on
 void Weapon_HookThink (gentity_t *ent)
 {
-	if ( ent->enemy ) {		// on something that moves
+	if ( ent->enemy && ent->enemy->client ) {
+		if ( !G_HookPullPlayer( ent ) ) {
+			Weapon_HookFree( ent );
+			return;
+		}
+		trap_LinkEntity( ent );
+	} else if ( ent->enemy ) {		// on something that moves
 		vec3_t	v;
 
 		if ( !ent->enemy->inuse || !ent->enemy->r.linked ) {

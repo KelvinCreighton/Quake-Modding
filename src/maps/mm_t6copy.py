@@ -439,32 +439,32 @@ def roof(x1, y1, x2, y2, z, hips="nsew"):
 
 
 def tunnel():
-    """-> (world brushes, light entities)"""
+    """Open-topped walls along the moving platform. -> (world brushes, light entities)"""
     west, east = -304, -160                   # inner faces: 8 units from the platform
     south, north = -1008, 1648                # inner ends: 8 units past the platform's stops
     r_south, r_north, r_west = 192, 448, -604      # the room around the deck
-    low, floor, eave, r_eave = -64, 0, 128, 304
-    door, door_top = 248, 112
-    b = []
-    # lane, west wall and ends
-    b += [block(west - 8, south - 8, low, west, r_south - 16, eave), block(west - 8, r_north + 16, low, west, north + 8, eave)]
-    b += [block(west, south - 8, low, east + 8, south, eave), block(west, north, low, east + 8, north + 8, eave)]
-    # lane, east wall: stands on the edge of the bases (id's floor is there already), hangs down between them
-    for y1, y2, z in ((south + door, -448, floor), (-448, r_south - 16, low), (r_north + 16, 1152, low), (1152, north - door, floor)):
-        b.append(block(east, y1, z, east + 8, y2, eave))
-    for y1, y2 in ((south, south + door), (north - door, north)):
-        b.append(block(east, y1, door_top, east + 8, y2, eave, T_TRIM))      # above the doors
-    # room: walls, floor behind the deck, openings where the lane goes through
-    for y1, y2 in ((r_south - 16, r_south), (r_north, r_north + 16)):
-        b.append(block(r_west - 12, y1, low, west, y2, r_eave))
-        b.append(block(west, y1, eave, east, y2, r_eave))
-    b.append(block(r_west - 12, r_south, low, r_west, r_north, r_eave))
-    b.append(block(r_west, r_south, low, -308, r_north, -13, T_TRIM))
-    b.append(block(east, r_south - 16, low, east + 8, r_north + 16, r_eave))
-    # roofs
-    b += [roof(west - 8, south - 8, east + 8, r_south - 16, eave, "sew"),
-          roof(west - 8, r_north + 16, east + 8, north + 8, eave, "new"),
-          roof(r_west - 12, r_south - 16, east + 8, r_north + 16, r_eave)]
+    low, floor, top, r_top = -64, 0, 128, 304
+    door = 248
+    ew, ns = "ns", "we"                       # which sides of a ridge slope: walls running east-west, north-south
+    b = [
+        # lane: west wall, ends
+        block(west - 8, south - 8, low, west, r_south - 16, top), block(west - 8, r_north + 16, low, west, north + 8, top),
+        block(west, south - 8, low, east + 8, south, top), block(west, north, low, east + 8, north + 8, top),
+        # lane, east wall: stands on the edge of the bases (id's floor is there already), hangs down between them
+        block(east, south + door, floor, east + 8, -448, top), block(east, -448, low, east + 8, r_south - 16, top),
+        block(east, r_north + 16, low, east + 8, 1152, top), block(east, 1152, floor, east + 8, north - door, top),
+        # room: walls, and floor behind the deck
+        block(r_west - 12, r_south - 16, low, west, r_south, r_top), block(r_west - 12, r_north, low, west, r_north + 16, r_top),
+        block(r_west - 12, r_south, low, r_west, r_north, r_top), block(east, r_south - 16, low, east + 8, r_north + 16, r_top),
+        block(r_west, r_south, low, -308, r_north, -13, T_TRIM),
+        # A sharp steep ridge on every wall, so nobody can stand there. One piece
+        # per straight wall: you would get stuck in a dip between two.
+        roof(west - 8, south - 8, west, r_south - 16, top, ns), roof(west - 8, r_north + 16, west, north + 8, top, ns),
+        roof(west - 8, south - 8, east + 8, south, top, ew), roof(west - 8, north, east + 8, north + 8, top, ew),
+        roof(east, south + door, east + 8, r_south - 16, top, ns), roof(east, r_north + 16, east + 8, north - door, top, ns),
+        roof(r_west - 12, r_south - 16, west, r_south, r_top, ew), roof(r_west - 12, r_north, west, r_north + 16, r_top, ew),
+        roof(r_west - 12, r_south - 16, r_west, r_north + 16, r_top, ns), roof(east, r_south - 16, east + 8, r_north + 16, r_top, ns),
+    ]
     lights = [(-232, y, 104, 130) for y in range(-900, 100, 200)] + [(-232, y, 104, 130) for y in range(540, 1600, 200)]
     lights += [(-232, 320, 270, 220), (-420, 320, 270, 220)]
     return b, ['{\n"classname" "light"\n"origin" "%d %d %d"\n"light" "%d"\n"_color" "1 0.85 0.65"\n}' % l for l in lights]

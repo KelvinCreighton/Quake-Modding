@@ -1140,6 +1140,68 @@ static void PM_GroundTraceMissed( void ) {
 
 /*
 =============
+PM_SlideTip
+
+minimods: are we balancing on the tip of a roof or wall made to slide off (slick
+and too steep to walk on)? Then push us off, and make the plane the slope we
+slide down. The tip can be thinner than we are, so also look near our edges.
+=============
+*/
+static qboolean PM_SlideTip( cplane_t *plane ) {
+	static const int	dirs[8][2] = { {1,0}, {-1,0}, {0,1}, {0,-1}, {1,1}, {1,-1}, {-1,1}, {-1,-1} };
+	trace_t	below;
+	vec3_t	start, end, side;
+	float	speed, out;
+	float	x, y;
+	int		i;
+
+	for ( i = 0 ; i <= 56 ; i++ ) {
+		// under our middle first, then 2 ... 15.4 units away (we are 15 wide) in 8 directions
+		x = y = 0;
+		if ( i ) {
+			x = dirs[( i - 1 ) & 7][0] * ( ( ( i - 1 ) >> 3 ) + 1 ) * 2.2f;
+			y = dirs[( i - 1 ) & 7][1] * ( ( ( i - 1 ) >> 3 ) + 1 ) * 2.2f;
+		}
+		VectorCopy( pm->ps->origin, start );
+		start[0] += x;
+		start[1] += y;
+		VectorCopy( start, end );
+		end[2] += pm->mins[2] - ( i ? 14 : 56 );
+		pm->trace( &below, start, vec3_origin, vec3_origin, end, pm->ps->clientNum, pm->tracemask );
+		if ( below.fraction == 1.0f || below.startsolid ) {
+			continue;
+		}
+		if ( !( below.surfaceFlags & SURF_SLICK ) || below.plane.normal[2] <= 0
+			|| below.plane.normal[2] >= MIN_WALK_NORMAL ) {
+			if ( !i && below.endpos[2] > pm->ps->origin[2] + pm->mins[2] - 2 ) {
+				return qfalse;		// the usual case: ordinary floor right under us
+			}
+			continue;
+		}
+		VectorSet( side, below.plane.normal[0], below.plane.normal[1], 0 );
+		VectorNormalize( side );
+		out = side[0] * x + side[1] * y;
+		if ( out > 0 ) {
+			// the far slope: we hang over on the other side of the tip
+			VectorNegate( side, side );
+		}
+		*plane = below.plane;
+		speed = sqrt( 1 - plane->normal[2] * plane->normal[2] );
+		plane->normal[0] = side[0] * speed;
+		plane->normal[1] = side[1] * speed;
+		// the tip itself holds us up, so gravity alone doesn't get us off it
+		speed = DotProduct( pm->ps->velocity, side );
+		if ( speed < SLIDEROOF_SPEED ) {
+			VectorMA( pm->ps->velocity, SLIDEROOF_SPEED - speed, side, pm->ps->velocity );
+		}
+		return qtrue;
+	}
+	return qfalse;
+}
+
+
+/*
+=============
 PM_GroundTrace
 =============
 */
@@ -1188,28 +1250,9 @@ static void PM_GroundTrace( void ) {
 		return;
 	}
 	
-	// minimods: balancing on the tip of a roof made to slide off (slick and too
-	// steep to walk on): act as if we're on the slope right below us
-	if ( trace.plane.normal[2] >= MIN_WALK_NORMAL ) {
-		trace_t		below;
-
-		point[2] = pm->ps->origin[2] - 80;
-		pm->trace( &below, pm->ps->origin, vec3_origin, vec3_origin, point, pm->ps->clientNum, pm->tracemask );
-		if ( below.fraction < 1.0f && !below.startsolid && ( below.surfaceFlags & SURF_SLICK )
-			&& below.plane.normal[2] > 0 && below.plane.normal[2] < MIN_WALK_NORMAL ) {
-			vec3_t	side;
-			float	speed;
-
-			trace.plane = below.plane;
-			pml.groundTrace = trace;
-			// the tip itself holds us up, so gravity alone doesn't get us off it
-			VectorSet( side, below.plane.normal[0], below.plane.normal[1], 0 );
-			VectorNormalize( side );
-			speed = DotProduct( pm->ps->velocity, side );
-			if ( speed < SLIDEROOF_SPEED ) {
-				VectorMA( pm->ps->velocity, SLIDEROOF_SPEED - speed, side, pm->ps->velocity );
-			}
-		}
+	// minimods: balancing on the tip of something made to slide off
+	if ( trace.plane.normal[2] >= MIN_WALK_NORMAL && PM_SlideTip( &trace.plane ) ) {
+		pml.groundTrace = trace;
 	}
 
 	// slopes that are too steep will not be considered onground

@@ -710,6 +710,17 @@ void CG_GrappleTrail( centity_t *ent, const weaponInfo_t *wi ) {
 	BG_EvaluateTrajectory( &ent->currentState.pos, cg.time, end );
 	ent->trailTime = cg.time;
 
+	num = ent->currentState.generic1 - 1;		// the player it holds
+	if ( ent->currentState.eType == ET_GRAPPLE && num >= 0 && num < MAX_CLIENTS ) {
+		if ( num == cg.snap->ps.clientNum ) {
+			VectorCopy( cg.predictedPlayerEntity.lerpOrigin, end );
+			end[2] += SWING_PLAYER_HEIGHT;
+		} else if ( cg_entities[num].currentValid ) {
+			VectorCopy( cg_entities[num].lerpOrigin, end );
+			end[2] += SWING_PLAYER_HEIGHT;
+		}
+	}
+
 	num = ent->currentState.otherEntityNum;
 	if ( num == cg.snap->ps.clientNum && !cg.renderingThirdPerson ) {
 		VectorCopy( cg.refdef.vieworg, start );

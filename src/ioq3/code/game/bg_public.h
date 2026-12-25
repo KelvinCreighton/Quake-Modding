@@ -298,12 +298,12 @@ typedef enum {
 
 #define ROCKET_FIRE_TIME	1067	// minimods: ms between rockets: 3/4 of Quake 3's fire rate (800)
 
-#define SPAWN_TELEPORTS		1		// minimods: personal teleporters everyone spawns with (0 = none)
+#define SPAWN_TELEPORTS		0		// minimods: personal teleporters everyone spawns with (0 = none)
 
 // minimods: every BFG shot pushes the shooter backwards
-#define BFG_RECOIL			200		// speed per shot (5 shots a second; running: 320)
-#define BFG_RECOIL_UP		0.5f	// how much of that lifts you when you aim down
-#define BFG_RECOIL_VIEW		2		// degrees the view jerks up (your aim stays where it was)
+#define BFG_RECOIL			500		// speed per shot (5 shots a second; running: 320)
+#define BFG_RECOIL_UP		0.25f	// how much of that lifts you when you aim down (0.32 or more: you can fly)
+#define BFG_RECOIL_VIEW		6		// degrees the view jerks up (your aim stays where it was)
 
 // minimods: gun spots that take turns between guns ("guns" key in the map)
 #define MAX_SPOT_GUNS		8		// most guns one spot can have
@@ -319,10 +319,12 @@ typedef enum {
 #define SWING_CLEAR			30		// how far off the floor you swing
 #define SWING_TUG			400		// top speed of that first tug
 #define SWING_SPEED			900		// your movement keys can swing you up to this speed (running: 320)
+#define SWING_PLAYER_HEIGHT	8		// where the rope holds a player (above the middle)
+#define SWING_TELEPORTED	300		// a caught player who moves this far at once has teleported: let go
 #define SWING_ACCEL			700		// how hard they push (gravity: 800)
 
 // minimods: swap gun settings
-#define SWAP_FIRE_TIME		1500	// ms between shots (same as the railgun)
+#define SWAP_FIRE_TIME		750		// ms between shots: twice as fast as the railgun (1500)
 #define SWAP_AMMO			50		// shots it holds (never more)
 #define SWAP_RESPAWN		2		// seconds until its pickup is back (other guns: g_weaponrespawn, 5)
 #define SWAP_HIT_MARGIN		10		// a shot this close to a player still hits (units, 0 = exact)
@@ -339,7 +341,7 @@ typedef enum {
 #define SMOKE_FADE_TIME		800		// ms it takes to fade away at the end (part of SMOKE_TIME)
 #define SMOKE_RADIUS		200		// size of the cloud (the explosion itself reaches 150)
 #define SMOKE_AMMO			20		// shots per pickup
-#define SMOKE_FIRE_TIME		3200	// ms between shots: 1/4 of the grenade launcher's rate (800)
+#define SMOKE_FIRE_TIME		250		// ms between shots: 4 a second (grenade launcher: 800)
 #define SMOKE_DAMAGE		0		// 0 = harmless, and doesn't push either (grenades: 100)
 #define SMOKE_FLY_TIME		10000	// ms before it goes off without touching anything
 

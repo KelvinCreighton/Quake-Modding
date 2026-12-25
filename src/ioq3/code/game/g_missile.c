@@ -495,13 +495,25 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 		if ( other->s.eType == ET_MOVER ) {
 			ent->enemy = other;
 			VectorSubtract( v, other->r.currentOrigin, ent->movedir );
+		} else if ( other->client ) {
+			// on a player: the rope ties the two of you together
+			ent->enemy = other;
+			VectorSet( ent->movedir, 0, 0, SWING_PLAYER_HEIGHT );
+			VectorAdd( other->client->ps.origin, ent->movedir, v );
+			G_SetOrigin( ent, v );
+			VectorClear( ent->s.angles2 );				// no web
+			ent->s.generic1 = other->s.number + 1;		// so clients draw the rope right up to them
 		}
 		ent->think = Weapon_HookThink;
 		ent->nextthink = level.time + 1;
 
 		client->ps.pm_flags |= PMF_GRAPPLE_PULL;
 		VectorCopy( v, client->ps.grapplePoint );
-		client->ps.stats[STAT_ROPE] = G_RopeLength( ent->parent, v );
+		if ( ent->s.generic1 ) {
+			client->ps.stats[STAT_ROPE] = Distance( v, client->ps.origin ) * SWING_SHORTEN;
+		} else {
+			client->ps.stats[STAT_ROPE] = G_RopeLength( ent->parent, v );
+		}
 
 		trap_LinkEntity( ent );
 		return;
@@ -1126,7 +1138,7 @@ gentity_t *fire_grapple (gentity_t *self, vec3_t start, vec3_t dir) {
 	hook->s.weapon = WP_GRAPPLING_HOOK;
 	hook->r.ownerNum = self->s.number;
 	hook->methodOfDeath = MOD_GRAPPLE;
-	hook->clipmask = MASK_SOLID;		// minimods: flies past players
+	hook->clipmask = MASK_SOLID | CONTENTS_BODY;	// minimods: sticks to players too
 	hook->parent = self;
 	hook->target_ent = NULL;
 

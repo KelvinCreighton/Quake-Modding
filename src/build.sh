@@ -88,10 +88,17 @@ for py in "$PWD"/maps/*.py; do
                 >> "$MAPS/$name.log" 2>&1 || { echo "MAP BUILD FAILED, see the log"; exit 1; }
         else
         echo "Compiling map $name (log: src/ioq3/build/maps/$name.log)"
+        # keep the last finished compile: maybe its slow vis step can be reused
+        rm -f "$MAPS/$name.old.bsp" "$MAPS/$name.old.prt"
+        if [ -f "$MAPS/$name.geo" ] && [ -f "$MAPS/$name.bsp" ] && [ -f "$MAPS/$name.prt" ]; then
+            cp "$MAPS/$name.bsp" "$MAPS/$name.old.bsp"
+            cp "$MAPS/$name.prt" "$MAPS/$name.old.prt"
+        fi
         rm -f "$MAPS/$name.geo"
         {
             "${Q[@]}" -meta -flares "$MAPS/$name.map" &&
-            "${Q[@]}" -vis -saveprt "$MAPS/$name.map" &&
+            { python3 -I "$PWD/tools/reuse_vis.py" "$MAPS/$name.old.bsp" "$MAPS/$name.old.prt" "$MAPS/$name.bsp" "$MAPS/$name.prt" ||
+              "${Q[@]}" -vis -saveprt "$MAPS/$name.map"; } &&
             "${Q[@]}" -light -fast -patchshadows -samples 2 -bounce 2 "$MAPS/$name.map" &&
             (cd "$MAPS" && "$BIN/mbspc.x86_64" -forcesidesvisible -bsp2aas "$name.bsp")
         } >> "$MAPS/$name.log" 2>&1 || { echo "MAP BUILD FAILED, see the log"; exit 1; }
