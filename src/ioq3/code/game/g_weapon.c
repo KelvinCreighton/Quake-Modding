@@ -532,6 +532,10 @@ static void G_SwapPlaces( gentity_t *a, gentity_t *b ) {
 	for ( i = 0 ; i < 2 ; i++ ) {
 		gclient_t *c = ents[i]->client;
 
+		if ( c->hook ) {
+			Weapon_HookFree( c->hook );
+		}
+
 		VectorCopy( origins[1 - i], c->ps.origin );
 		c->ps.pm_flags = ( c->ps.pm_flags & ~PMF_DUCKED ) | ducked[1 - i];
 		VectorCopy( velocities[1 - i], c->ps.velocity );
@@ -872,7 +876,7 @@ void Weapon_Mines_Fire (gentity_t *ent) {
 	m->splashDamage *= s_quadFactor;
 }
 
-// minimods: smoke launcher: a weaker grenade that goes off on the first thing it
+// minimods: smoke launcher: a harmless grenade that goes off on the first thing it
 // touches and leaves smoke (G_SpawnSmoke in g_missile.c)
 void Weapon_Smoke_Fire (gentity_t *ent) {
 	gentity_t	*m;
@@ -930,24 +934,26 @@ void Weapon_HookFree (gentity_t *ent)
 {
 	ent->parent->client->hook = NULL;
 	ent->parent->client->ps.pm_flags &= ~PMF_GRAPPLE_PULL;
+	ent->parent->client->ps.stats[STAT_ROPE] = 0;
 	G_FreeEntity( ent );
 }
 
+// minimods: every frame while it holds on
 void Weapon_HookThink (gentity_t *ent)
 {
-	if (ent->enemy) {
-		vec3_t v, oldorigin;
+	if ( ent->enemy ) {		// on something that moves
+		vec3_t	v;
 
-		VectorCopy(ent->r.currentOrigin, oldorigin);
-		v[0] = ent->enemy->r.currentOrigin[0] + (ent->enemy->r.mins[0] + ent->enemy->r.maxs[0]) * 0.5;
-		v[1] = ent->enemy->r.currentOrigin[1] + (ent->enemy->r.mins[1] + ent->enemy->r.maxs[1]) * 0.5;
-		v[2] = ent->enemy->r.currentOrigin[2] + (ent->enemy->r.mins[2] + ent->enemy->r.maxs[2]) * 0.5;
-		SnapVectorTowards( v, oldorigin );	// save net bandwidth
-
+		if ( !ent->enemy->inuse || !ent->enemy->r.linked ) {
+			Weapon_HookFree( ent );
+			return;
+		}
+		VectorAdd( ent->enemy->r.currentOrigin, ent->movedir, v );
 		G_SetOrigin( ent, v );
+		trap_LinkEntity( ent );
 	}
-
-	VectorCopy( ent->r.currentOrigin, ent->parent->client->ps.grapplePoint);
+	VectorCopy( ent->r.currentOrigin, ent->parent->client->ps.grapplePoint );
+	ent->nextthink = level.time + 1;
 }
 
 /*

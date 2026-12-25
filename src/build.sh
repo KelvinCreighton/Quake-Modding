@@ -62,8 +62,10 @@ for py in "$PWD"/maps/*.py; do
         [ -f "$PWD/../game/baseq3/pak0.pk3" ] || { echo "Skipping $name: needs game/baseq3/pak0.pk3"; continue; } ;;
     *) shot=tga; dest="$STAGE" ;;
     esac
+    # (Local maps don't use our shaders. Leave them alone when only those change:
+    # a rebuilt map is never exactly the same file, and then everybody needs it again.)
     if [ ! -f "$MAPS/$name.aas" ] || [ "$py" -nt "$MAPS/$name.aas" ] \
-            || [ "$PWD/minimods/scripts/minimods.shader" -nt "$MAPS/$name.aas" ]; then
+            || { [ "$dest" = "$STAGE" ] && [ "$PWD/minimods/scripts/minimods.shader" -nt "$MAPS/$name.aas" ]; }; then
         "$PWD/tools/get-map-tools.sh"
         BIN="$PWD/tools/netradiant/usr/bin"
         # q3map2 looks for textures in baseq3 and in the mod's source folder

@@ -229,6 +229,108 @@ const float *CG_RailColor( int weapon, int clientNum ) {
 	return cgs.clientinfo[clientNum].color1;
 }
 
+/*
+==========================
+CG_SwapBeam
+
+minimods: the swap gun's beam. The engine draws every railgun beam equally
+thin (r_railCoreWidth), so this one is drawn here: a wide purple glow with a
+white-hot middle, that gets thinner as it fades.
+==========================
+*/
+#define MAX_SWAP_BEAMS		16
+#define SWAP_BEAM_TIME		900		// ms
+#define SWAP_BEAM_WIDTH		44		// of the glow picture; you see about a quarter of it
+#define SWAP_BEAM_TAPER		220		// starts thinner at the gun, full width this far away
+
+typedef struct {
+	vec3_t		start, end;
+	int			startTime;			// 0 = unused
+} swapBeam_t;
+
+static swapBeam_t	swapBeams[MAX_SWAP_BEAMS];
+static int			nextSwapBeam;
+
+void CG_SwapBeam( const vec3_t start, const vec3_t end ) {
+	swapBeam_t	*b;
+
+	b = &swapBeams[nextSwapBeam];
+	nextSwapBeam = ( nextSwapBeam + 1 ) % MAX_SWAP_BEAMS;
+	VectorCopy( start, b->start );
+	b->start[2] -= 6;		// from the gun, not from between your eyes
+	VectorCopy( end, b->end );
+	b->startTime = cg.time;
+}
+
+static void CG_SwapBeamQuad( const vec3_t a, const vec3_t b, const vec3_t side, float wa, float wb,
+							float sa, float sb, const vec3_t color ) {
+	polyVert_t	v[4];
+	int			i, j, half;
+
+	// each half on its own, or the picture bends where the beam gets wider
+	for ( half = -1 ; half <= 1 ; half += 2 ) {
+		VectorCopy( a, v[0].xyz );
+		VectorMA( a, wa * half, side, v[1].xyz );
+		VectorMA( b, wb * half, side, v[2].xyz );
+		VectorCopy( b, v[3].xyz );
+		for ( i = 0 ; i < 4 ; i++ ) {
+			v[i].st[0] = i < 2 ? sa : sb;
+			v[i].st[1] = ( i == 1 || i == 2 ) ? 0.5f + 0.5f * half : 0.5f;
+			for ( j = 0 ; j < 3 ; j++ ) {
+				v[i].modulate[j] = 255 * color[j];
+			}
+			v[i].modulate[3] = 255;
+		}
+		trap_R_AddPolyToScene( cgs.media.swapBeamShader, 4, v );
+	}
+}
+
+// every frame
+void CG_AddSwapBeams( void ) {
+	int			i, layer, age;
+	swapBeam_t	*b;
+	vec3_t		dir, v1, v2, side, mid, color;
+	float		len, taper, fade, width, thin;
+
+	for ( i = 0, b = swapBeams ; i < MAX_SWAP_BEAMS ; i++, b++ ) {
+		age = cg.time - b->startTime;
+		if ( !b->startTime || age < 0 || age >= SWAP_BEAM_TIME ) {
+			b->startTime = 0;
+			continue;
+		}
+		VectorSubtract( b->end, b->start, dir );
+		len = VectorNormalize( dir );
+		// turn the flat side to the viewer
+		VectorSubtract( b->start, cg.refdef.vieworg, v1 );
+		VectorSubtract( b->end, cg.refdef.vieworg, v2 );
+		VectorNormalize( v1 );
+		VectorNormalize( v2 );
+		CrossProduct( v1, v2, side );
+		if ( len < 1 || VectorNormalize( side ) < 0.0001f ) {
+			continue;
+		}
+		taper = len < SWAP_BEAM_TAPER ? len : SWAP_BEAM_TAPER;
+		VectorMA( b->start, taper, dir, mid );
+		// your own beam starts right next to your eye: a point there, and then
+		// about equally thick on your screen
+		thin = Distance( b->start, cg.refdef.vieworg ) < 60 ? 0.02f : 0.3f;
+		fade = 1 - (float)age / SWAP_BEAM_TIME;
+		for ( layer = 0 ; layer < 2 ; layer++ ) {
+			width = SWAP_BEAM_WIDTH * ( 0.35f + 0.65f * fade );
+			if ( layer == 0 ) {
+				VectorScale( swapColor, fade, color );
+			} else {
+				width *= 0.4f;
+				VectorSet( color, fade * fade, fade * fade, fade * fade );
+			}
+			CG_SwapBeamQuad( b->start, mid, side, width * thin, width * ( thin + ( 1 - thin ) * taper / SWAP_BEAM_TAPER ), 0, taper / 256, color );
+			if ( len > taper ) {
+				CG_SwapBeamQuad( mid, b->end, side, width, width, taper / 256, len / 256, color );
+			}
+		}
+	}
+}
+
 void CG_RailTrail (clientInfo_t *ci, vec3_t start, vec3_t end) {
 	CG_RailTrailColor( ci->color1, ci->color2, start, end );
 }
@@ -574,37 +676,86 @@ static void CG_PlasmaTrail( centity_t *cent, const weaponInfo_t *wi ) {
 CG_GrappleTrail
 ==========================
 */
+static void CG_WebStrand( const vec3_t a, const vec3_t b, float startWidth, float width, int bright ) {
+	polyVert_t	v[4];
+	vec3_t		v1, v2, side;
+	int			i;
+
+	// turn the flat side to the viewer
+	VectorSubtract( a, cg.refdef.vieworg, v1 );
+	VectorSubtract( b, cg.refdef.vieworg, v2 );
+	CrossProduct( v1, v2, side );
+	if ( VectorNormalize( side ) < 0.0001f ) {
+		return;
+	}
+	VectorMA( a, -startWidth, side, v[0].xyz );
+	VectorMA( a, startWidth, side, v[1].xyz );
+	VectorMA( b, width, side, v[2].xyz );
+	VectorMA( b, -width, side, v[3].xyz );
+	for ( i = 0 ; i < 4 ; i++ ) {
+		v[i].st[0] = v[i].st[1] = 0;
+		v[i].modulate[0] = v[i].modulate[1] = bright;
+		v[i].modulate[2] = bright + 10;
+		v[i].modulate[3] = 255;
+	}
+	trap_R_AddPolyToScene( cgs.media.webShader, 4, v );
+}
+
+// minimods: the swing grapple's rope, a white web strand from the gun to the hook
 void CG_GrappleTrail( centity_t *ent, const weaponInfo_t *wi ) {
-	vec3_t	origin;
-	entityState_t	*es;
-	vec3_t			forward, up;
-	refEntity_t		beam;
+	vec3_t		start, end, forward, right, up;
+	centity_t	*owner;
+	int			num;
 
-	es = &ent->currentState;
-
-	BG_EvaluateTrajectory( &es->pos, cg.time, origin );
+	BG_EvaluateTrajectory( &ent->currentState.pos, cg.time, end );
 	ent->trailTime = cg.time;
 
-	memset( &beam, 0, sizeof( beam ) );
-	//FIXME adjust for muzzle position
-	VectorCopy ( cg_entities[ ent->currentState.otherEntityNum ].lerpOrigin, beam.origin );
-	beam.origin[2] += 26;
-	AngleVectors( cg_entities[ ent->currentState.otherEntityNum ].lerpAngles, forward, NULL, up );
-	VectorMA( beam.origin, -6, up, beam.origin );
-	VectorCopy( origin, beam.oldorigin );
+	num = ent->currentState.otherEntityNum;
+	if ( num == cg.snap->ps.clientNum && !cg.renderingThirdPerson ) {
+		VectorCopy( cg.refdef.vieworg, start );
+		VectorMA( start, 20, cg.refdef.viewaxis[0], start );
+		VectorMA( start, cg_drawGun.integer == 3 ? 5 : -5, cg.refdef.viewaxis[1], start );
+		VectorMA( start, -6, cg.refdef.viewaxis[2], start );
+		CG_WebStrand( start, end, 0.08f, 0.7f, 235 );
+		return;
+	}
+	owner = ( num == cg.snap->ps.clientNum ) ? &cg.predictedPlayerEntity : &cg_entities[num];
+	AngleVectors( owner->lerpAngles, forward, right, up );
+	VectorCopy( owner->lerpOrigin, start );
+	start[2] += 18;
+	VectorMA( start, 18, forward, start );
+	VectorMA( start, 5, right, start );
+	CG_WebStrand( start, end, 0.6f, 0.6f, 235 );
+}
 
-	if (Distance( beam.origin, beam.oldorigin ) < 64 )
-		return; // Don't draw if close
+// the little web that holds it to the wall
+void CG_GrappleWeb( const vec3_t origin, const vec3_t normal ) {
+	vec3_t	middle, right, up, dir, rim[2], last[2];
+	int		i, j;
 
-	beam.reType = RT_LIGHTNING;
-	beam.customShader = cgs.media.lightningShader;
-
-	AxisClear( beam.axis );
-	beam.shaderRGBA[0] = 0xff;
-	beam.shaderRGBA[1] = 0xff;
-	beam.shaderRGBA[2] = 0xff;
-	beam.shaderRGBA[3] = 0xff;
-	trap_R_AddRefEntityToScene( &beam );
+	if ( VectorLength( normal ) < 0.5f ) {
+		return;
+	}
+	VectorMA( origin, 1, normal, middle );
+	PerpendicularVector( right, normal );
+	CrossProduct( normal, right, up );
+	for ( i = 0 ; i <= 8 ; i++ ) {
+		VectorScale( right, cos( i * M_PI / 4 ), dir );
+		VectorMA( dir, sin( i * M_PI / 4 ), up, dir );
+		VectorMA( middle, 7, dir, rim[0] );
+		VectorMA( middle, 13, dir, rim[1] );
+		if ( i ) {
+			CG_WebStrand( last[0], rim[0], 0.3f, 0.3f, 220 );
+			CG_WebStrand( last[1], rim[1], 0.3f, 0.3f, 220 );
+		}
+		if ( i < 8 ) {
+			VectorMA( middle, 17, dir, dir );
+			CG_WebStrand( middle, dir, 0.4f, 0.4f, 235 );
+		}
+		for ( j = 0 ; j < 2 ; j++ ) {
+			VectorCopy( rim[j], last[j] );
+		}
+	}
 }
 
 /*
@@ -714,14 +865,11 @@ void CG_RegisterWeapon( int weaponNum ) {
 		break;
 
 	case WP_GRAPPLING_HOOK:
-		MAKERGB( weaponInfo->flashDlightColor, 0.6f, 0.6f, 1.0f );
-		weaponInfo->missileModel = trap_R_RegisterModel( "models/ammo/rocket/rocket.md3" );
+		// minimods: swing grapple. No model for the hook, just the web strand
 		weaponInfo->missileTrailFunc = CG_GrappleTrail;
-		weaponInfo->missileDlight = 200;
-		MAKERGB( weaponInfo->missileDlightColor, 1, 0.75f, 0 );
-		weaponInfo->readySound = trap_S_RegisterSound( "sound/weapons/melee/fsthum.wav", qfalse );
-		weaponInfo->firingSound = trap_S_RegisterSound( "sound/weapons/melee/fstrun.wav", qfalse );
-		cgs.media.lightningShader = trap_R_RegisterShader( "lightningBoltNew");
+		weaponInfo->flashModel = 0;
+		weaponInfo->flashSound[0] = trap_S_RegisterSound( "sound/minimods/thwip.wav", qfalse );
+		cgs.media.webShader = trap_R_RegisterShader( "minimods/web" );
 		break;
 
 #ifdef MISSIONPACK
@@ -1361,7 +1509,7 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 	}
 
 	// add the flash
-	if ( ( weaponNum == WP_LIGHTNING || weaponNum == WP_GAUNTLET || weaponNum == WP_GRAPPLING_HOOK )
+	if ( ( weaponNum == WP_LIGHTNING || weaponNum == WP_GAUNTLET )
 		&& ( nonPredictedCent->currentState.eFlags & EF_FIRING ) ) 
 	{
 		// continuous flash
@@ -1714,7 +1862,8 @@ void CG_OutOfAmmoChange( void ) {
 	cg.weaponSelectTime = cg.time;
 
 	for ( i = MAX_WEAPONS-1 ; i > 0 ; i-- ) {
-		if ( CG_WeaponSelectable( i ) ) {
+		// (minimods: the grapple is no use in a fight)
+		if ( i != WP_GRAPPLING_HOOK && CG_WeaponSelectable( i ) ) {
 			cg.weaponSelect = i;
 			break;
 		}
@@ -2018,7 +2167,9 @@ CG_MissileHitPlayer
 =================
 */
 void CG_MissileHitPlayer( int weapon, vec3_t origin, vec3_t dir, int entityNum ) {
-	CG_Bleed( origin, entityNum );
+	if ( weapon != WP_SMOKE || SMOKE_DAMAGE > 0 ) {	// minimods
+		CG_Bleed( origin, entityNum );
+	}
 
 	// some weapons will make an explosion with the blood, while
 	// others will just make the blood

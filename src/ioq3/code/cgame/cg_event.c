@@ -996,6 +996,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 		if ( es->weapon == WP_SWAP ) {	// minimods: purple trail
 			const float *c = CG_RailColor( es->weapon, es->clientNum );
+			CG_SwapBeam( es->origin2, es->pos.trBase );
 			CG_RailTrailColor( c, c, es->origin2, es->pos.trBase );
 		} else {
 			CG_RailTrail(ci, es->origin2, es->pos.trBase);

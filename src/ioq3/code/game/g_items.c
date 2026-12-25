@@ -832,6 +832,9 @@ void ClearRegisteredItems( void ) {
 	// players always start with the base weapon
 	RegisterItem( BG_FindItemForWeapon( WP_MACHINEGUN ) );
 	RegisterItem( BG_FindItemForWeapon( WP_GAUNTLET ) );
+	if ( SPAWN_TELEPORTS > 0 ) {
+		RegisterItem( BG_FindItemForHoldable( HI_TELEPORTER ) );	// minimods
+	}
 	if ( mm_mines.integer ) {
 		RegisterItem( BG_FindItemForWeapon( WP_MINES ) );
 	}

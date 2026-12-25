@@ -886,6 +886,7 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.iceShader = trap_R_RegisterShader( "minimods/ice" );
 	cgs.media.frostShader = trap_R_RegisterShaderNoMip( "minimods/frost" );
 	cgs.media.swapSightShader = trap_R_RegisterShader( "minimods/swapSight" );
+	cgs.media.swapBeamShader = trap_R_RegisterShader( "minimods/swapBeam" );
 	cgs.media.smokeShader = trap_R_RegisterShader( "minimods/smoke" );
 	cgs.media.smokeGunShader = trap_R_RegisterShader( "minimods/smokeGun" );
 	cgs.media.bloodDecalShader = trap_R_RegisterShader( "minimods/bloodDecal" );

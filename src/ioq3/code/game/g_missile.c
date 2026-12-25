@@ -341,6 +341,32 @@ static void ProximityMine_Player( gentity_t *mine, gentity_t *player ) {
 
 /*
 ================
+G_RopeLength
+
+minimods: a bit shorter than the distance to the hook, and if that hangs
+overhead, short enough to swing under it without touching the floor
+================
+*/
+static int G_RopeLength( gentity_t *player, const vec3_t hook ) {
+	vec3_t	down;
+	trace_t	tr;
+	float	dist, len, clear;
+
+	dist = Distance( hook, player->client->ps.origin );
+	len = dist * SWING_SHORTEN;
+
+	VectorCopy( player->client->ps.origin, down );
+	down[2] -= 1000;
+	trap_Trace( &tr, player->client->ps.origin, player->r.mins, player->r.maxs, down, player->s.number, MASK_PLAYERSOLID );
+	clear = hook[2] - tr.endpos[2] - SWING_CLEAR;
+	if ( tr.fraction < 1.0f && clear < len && clear > dist * 0.5f ) {
+		len = clear;
+	}
+	return len;
+}
+
+/*
+================
 G_MissileImpact
 ================
 */
@@ -453,48 +479,31 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 	}
 #endif
 
+	// minimods: the swing grapple holds on here
 	if (!strcmp(ent->classname, "hook")) {
-		gentity_t *nent;
-		vec3_t v;
+		gclient_t	*client = ent->parent->client;
+		vec3_t		v;
 
-		nent = G_Spawn();
-		if ( other->takedamage && other->client ) {
-
-			G_AddEvent( nent, EV_MISSILE_HIT, DirToByte( trace->plane.normal ) );
-			nent->s.otherEntityNum = other->s.number;
-
-			ent->enemy = other;
-
-			v[0] = other->r.currentOrigin[0] + (other->r.mins[0] + other->r.maxs[0]) * 0.5;
-			v[1] = other->r.currentOrigin[1] + (other->r.mins[1] + other->r.maxs[1]) * 0.5;
-			v[2] = other->r.currentOrigin[2] + (other->r.mins[2] + other->r.maxs[2]) * 0.5;
-
-			SnapVectorTowards( v, ent->s.pos.trBase );	// save net bandwidth
-		} else {
-			VectorCopy(trace->endpos, v);
-			G_AddEvent( nent, EV_MISSILE_MISS, DirToByte( trace->plane.normal ) );
-			ent->enemy = NULL;
-		}
-
+		VectorCopy( trace->endpos, v );
 		SnapVectorTowards( v, ent->s.pos.trBase );	// save net bandwidth
-
-		nent->freeAfterEvent = qtrue;
-		// change over to a normal entity right at the point of impact
-		nent->s.eType = ET_GENERAL;
 		ent->s.eType = ET_GRAPPLE;
-
+		VectorCopy( trace->plane.normal, ent->s.angles2 );	// for the web on the wall
 		G_SetOrigin( ent, v );
-		G_SetOrigin( nent, v );
 
+		// on something that moves: go along with it
+		ent->enemy = NULL;
+		if ( other->s.eType == ET_MOVER ) {
+			ent->enemy = other;
+			VectorSubtract( v, other->r.currentOrigin, ent->movedir );
+		}
 		ent->think = Weapon_HookThink;
-		ent->nextthink = level.time + FRAMETIME;
+		ent->nextthink = level.time + 1;
 
-		ent->parent->client->ps.pm_flags |= PMF_GRAPPLE_PULL;
-		VectorCopy( ent->r.currentOrigin, ent->parent->client->ps.grapplePoint);
+		client->ps.pm_flags |= PMF_GRAPPLE_PULL;
+		VectorCopy( v, client->ps.grapplePoint );
+		client->ps.stats[STAT_ROPE] = G_RopeLength( ent->parent, v );
 
 		trap_LinkEntity( ent );
-		trap_LinkEntity( nent );
-
 		return;
 	}
 
@@ -1110,14 +1119,14 @@ gentity_t *fire_grapple (gentity_t *self, vec3_t start, vec3_t dir) {
 
 	hook = G_Spawn();
 	hook->classname = "hook";
-	hook->nextthink = level.time + 10000;
+	hook->nextthink = level.time + SWING_RANGE * 1000 / SWING_HOOK_SPEED;	// minimods: missed
 	hook->think = Weapon_HookFree;
 	hook->s.eType = ET_MISSILE;
-	hook->r.svFlags = SVF_USE_CURRENT_ORIGIN;
+	hook->r.svFlags = SVF_USE_CURRENT_ORIGIN | SVF_BROADCAST;	// the rope shows even if the hook is out of sight
 	hook->s.weapon = WP_GRAPPLING_HOOK;
 	hook->r.ownerNum = self->s.number;
 	hook->methodOfDeath = MOD_GRAPPLE;
-	hook->clipmask = MASK_SHOT;
+	hook->clipmask = MASK_SOLID;		// minimods: flies past players
 	hook->parent = self;
 	hook->target_ent = NULL;
 
@@ -1125,7 +1134,7 @@ gentity_t *fire_grapple (gentity_t *self, vec3_t start, vec3_t dir) {
 	hook->s.pos.trTime = level.time - MISSILE_PRESTEP_TIME;		// move a bit on the very first frame
 	hook->s.otherEntityNum = self->s.number; // use to match beam in client
 	VectorCopy( start, hook->s.pos.trBase );
-	VectorScale( dir, 800, hook->s.pos.trDelta );
+	VectorScale( dir, SWING_HOOK_SPEED, hook->s.pos.trDelta );
 	SnapVector( hook->s.pos.trDelta );			// save net bandwidth
 	VectorCopy (start, hook->r.currentOrigin);
 

@@ -213,7 +213,8 @@ typedef enum {
 	STAT_CLIENTS_READY,				// bit mask of clients wishing to exit the intermission (FIXME: configstring?)
 	STAT_MAX_HEALTH,				// health / armor limit, changeable by handicap
 	STAT_MIRV_ACTIVE,				// minimods: number of this player's MIRV rockets in the air
-	STAT_TELEPORTS					// minimods: personal teleporters held (they stack)
+	STAT_TELEPORTS,					// minimods: personal teleporters held (they stack)
+	STAT_ROPE						// minimods: length of the grapple's rope while it holds on
 } statIndex_t;
 
 
@@ -295,8 +296,20 @@ typedef enum {
 
 #define ROCKET_FIRE_TIME	1067	// minimods: ms between rockets: 3/4 of Quake 3's fire rate (800)
 
+#define SPAWN_TELEPORTS		1		// minimods: personal teleporters everyone spawns with (0 = none)
+
+// minimods: swing grapple (the grappling hook)
+#define SWING_FIRE_TIME		250		// ms between throws
+#define SWING_HOOK_SPEED	4000	// how fast the hook flies
+#define SWING_RANGE			2000	// how far it reaches
+#define SWING_SHORTEN		0.85f	// the rope is this much of the distance: lifts you off your feet
+#define SWING_CLEAR			30		// how far off the floor you swing
+#define SWING_TUG			400		// top speed of that first tug
+#define SWING_SPEED			900		// your movement keys can swing you up to this speed (running: 320)
+#define SWING_ACCEL			700		// how hard they push (gravity: 800)
+
 // minimods: swap gun settings
-#define SWAP_FIRE_TIME		200		// ms between shots (same as the BFG)
+#define SWAP_FIRE_TIME		1500	// ms between shots (same as the railgun)
 #define SWAP_AMMO			50		// shots it holds (never more)
 #define SWAP_RESPAWN		2		// seconds until its pickup is back (other guns: g_weaponrespawn, 5)
 #define SWAP_HIT_MARGIN		10		// a shot this close to a player still hits (units, 0 = exact)
@@ -313,7 +326,7 @@ typedef enum {
 #define SMOKE_FADE_TIME		800		// ms it takes to fade away at the end (part of SMOKE_TIME)
 #define SMOKE_RADIUS		200		// size of the cloud (the explosion itself reaches 150)
 #define SMOKE_AMMO			10		// shots per pickup
-#define SMOKE_DAMAGE		50		// a direct hit, and right next to the explosion (grenades: 100)
+#define SMOKE_DAMAGE		0		// 0 = harmless, and doesn't push either (grenades: 100)
 #define SMOKE_FLY_TIME		10000	// ms before it goes off without touching anything
 
 // minimods: MIRV cluster rocket settings

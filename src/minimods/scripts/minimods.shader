@@ -260,3 +260,25 @@ minimods/swapSight
 		tcMod scroll 0.1 0.2
 	}
 }
+
+// Swap gun: its thick beam (CG_AddSwapBeams)
+minimods/swapBeam
+{
+	cull none
+	{
+		map gfx/misc/railcorethin_mono.tga
+		blendfunc GL_ONE GL_ONE
+		rgbGen vertex
+		tcMod scroll -1 0
+	}
+}
+
+// Swing grapple: rope and web (CG_WebStrand)
+minimods/web
+{
+	cull none
+	{
+		map $whiteimage
+		rgbGen vertex
+	}
+}

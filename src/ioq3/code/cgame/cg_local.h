@@ -777,6 +777,8 @@ typedef struct {
 	qhandle_t	bloodScreenShader;
 	qhandle_t	frostShader;			// minimods: on your screen while frozen
 	qhandle_t	swapSightShader;		// minimods: players seen through walls
+	qhandle_t	swapBeamShader;			// minimods: swap gun
+	qhandle_t	webShader;				// minimods: swing grapple
 	qhandle_t	charredShader;
 	qhandle_t	battleSuitShader;
 	qhandle_t	battleWeaponShader;
@@ -1387,6 +1389,7 @@ void CG_RailTrailColor( const vec3_t color1, const vec3_t color2, vec3_t start, 
 extern const vec3_t	swapColor;			// minimods: color of the swap gun
 const float *CG_RailColor( int weapon, int clientNum );
 void CG_GrappleTrail( centity_t *ent, const weaponInfo_t *wi );
+void CG_GrappleWeb( const vec3_t origin, const vec3_t normal );	// minimods
 void CG_AddViewWeapon (playerState_t *ps);
 void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent, int team );
 void CG_DrawWeaponSelect( void );
@@ -1705,6 +1708,10 @@ void	CG_ParticleMisc (qhandle_t pshader, vec3_t origin, int size, int duration, 
 void	CG_ParticleExplosion (char *animStr, vec3_t origin, vec3_t vel, int duration, int sizeStart, int sizeEnd);
 extern qboolean		initparticles;
 int CG_NewParticleArea ( int num );
+
+// cg_weapons.c (minimods swap gun)
+void		CG_SwapBeam( const vec3_t start, const vec3_t end );
+void		CG_AddSwapBeams( void );
 
 //
 // cg_gore.c (minimods gore)

@@ -662,32 +662,6 @@ static void PM_AirMove( void ) {
 
 /*
 ===================
-PM_GrappleMove
-
-===================
-*/
-static void PM_GrappleMove( void ) {
-	vec3_t vel, v;
-	float vlen;
-
-	VectorScale(pml.forward, -16, v);
-	VectorAdd(pm->ps->grapplePoint, v, v);
-	VectorSubtract(v, pm->ps->origin, vel);
-	vlen = VectorLength(vel);
-	VectorNormalize( vel );
-
-	if (vlen <= 100)
-		VectorScale(vel, 10 * vlen, vel);
-	else
-		VectorScale(vel, 800, vel);
-
-	VectorCopy(vel, pm->ps->velocity);
-
-	pml.groundPlane = qfalse;
-}
-
-/*
-===================
 PM_WalkMove
 
 ===================
@@ -815,6 +789,64 @@ static void PM_WalkMove( void ) {
 
 }
 
+
+/*
+===================
+PM_SwingMove
+
+minimods: hanging on the grapple's rope. The rope can't get longer than
+STAT_ROPE, so gravity and your own speed swing you around the hook. The
+movement keys push you along the swing.
+===================
+*/
+static void PM_SwingMove( void ) {
+	vec3_t	dir, wishdir;
+	float	dist, over, in, want;
+	int		i;
+
+	VectorSubtract( pm->ps->grapplePoint, pm->ps->origin, dir );
+	dist = VectorNormalize( dir );
+	over = dist - pm->ps->stats[STAT_ROPE];
+
+	// rope hanging loose while you stand or swim: move as usual
+	if ( over <= 0 && pm->waterlevel > 1 ) {
+		PM_WaterMove();
+		return;
+	}
+	if ( over <= 0 && pml.walking ) {
+		PM_WalkMove();
+		return;
+	}
+
+	// push along the swing (never along the rope)
+	for ( i = 0 ; i < 3 ; i++ ) {
+		wishdir[i] = pml.forward[i] * pm->cmd.forwardmove + pml.right[i] * pm->cmd.rightmove;
+	}
+	wishdir[2] = 0;
+	VectorNormalize( wishdir );
+	VectorMA( wishdir, -DotProduct( wishdir, dir ), dir, wishdir );
+	want = VectorNormalize( wishdir );
+	if ( want > 0.1f ) {
+		PM_Accelerate( wishdir, SWING_SPEED, want * SWING_ACCEL / SWING_SPEED );
+	}
+
+	// tight rope: no moving away from the hook, and back in if it's too long
+	if ( over > 0 ) {
+		in = DotProduct( pm->ps->velocity, dir );
+		want = over * 10;
+		if ( want > SWING_TUG ) {
+			want = SWING_TUG;
+		}
+		if ( in <= SWING_TUG ) {
+			VectorMA( pm->ps->velocity, want - in, dir, pm->ps->velocity );
+		}
+	}
+
+	// no floor friction
+	pml.walking = qfalse;
+	pml.groundPlane = qfalse;
+	PM_AirMove();
+}
 
 /*
 ==============
@@ -1688,7 +1720,7 @@ static void PM_Weapon( void ) {
 		addTime = 200;
 		break;
 	case WP_GRAPPLING_HOOK:
-		addTime = 400;
+		addTime = SWING_FIRE_TIME;	// minimods
 		break;
 	case WP_MINES:
 		addTime = MINE_FIRE_TIME;
@@ -2019,9 +2051,7 @@ void PmoveSingle (pmove_t *pmove) {
 		// flight powerup doesn't allow jump and has different friction
 		PM_FlyMove();
 	} else if (pm->ps->pm_flags & PMF_GRAPPLE_PULL) {
-		PM_GrappleMove();
-		// We can wiggle a bit
-		PM_AirMove();
+		PM_SwingMove();		// minimods
 	} else if (pm->ps->pm_flags & PMF_TIME_WATERJUMP) {
 		PM_WaterJumpMove();
 	} else if ( pm->waterlevel > 1 ) {

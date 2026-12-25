@@ -459,6 +459,9 @@ static void CG_Missile( centity_t *cent ) {
 	{
 		weapon->missileTrailFunc( cent, weapon );
 	}
+	if ( s1->weapon == WP_GRAPPLING_HOOK ) {
+		return;		// minimods: only a rope, no model
+	}
 /*
 	if ( cent->currentState.modelindex == TEAM_RED ) {
 		col = 1;
@@ -570,7 +573,6 @@ This is called when the grapple is sitting up against the wall
 ===============
 */
 static void CG_Grapple( centity_t *cent ) {
-	refEntity_t			ent;
 	entityState_t		*s1;
 	const weaponInfo_t		*weapon;
 
@@ -583,32 +585,9 @@ static void CG_Grapple( centity_t *cent ) {
 	// calculate the axis
 	VectorCopy( s1->angles, cent->lerpAngles);
 
-#if 0 // FIXME add grapple pull sound here..?
-	// add missile sound
-	if ( weapon->missileSound ) {
-		trap_S_AddLoopingSound( cent->currentState.number, cent->lerpOrigin, vec3_origin, weapon->missileSound );
-	}
-#endif
-
-	// Will draw cable if needed
-	CG_GrappleTrail ( cent, weapon );
-
-	// create the render entity
-	memset (&ent, 0, sizeof(ent));
-	VectorCopy( cent->lerpOrigin, ent.origin);
-	VectorCopy( cent->lerpOrigin, ent.oldorigin);
-
-	// flicker between two skins
-	ent.skinNum = cg.clientFrame & 1;
-	ent.hModel = weapon->missileModel;
-	ent.renderfx = weapon->missileRenderfx | RF_NOSHADOW;
-
-	// convert direction of travel into axis
-	if ( VectorNormalize2( s1->pos.trDelta, ent.axis[0] ) == 0 ) {
-		ent.axis[0][2] = 1;
-	}
-
-	trap_R_AddRefEntityToScene( &ent );
+	// minimods: the rope and the web that holds it
+	CG_GrappleTrail( cent, weapon );
+	CG_GrappleWeb( cent->lerpOrigin, s1->angles2 );
 }
 
 /*

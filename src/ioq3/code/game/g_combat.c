@@ -87,12 +87,12 @@ void TossClientItems( gentity_t *self ) {
 		int		count = 0, n = 0, ammo;
 
 		for ( i = WP_SHOTGUN ; i < WP_NUM_WEAPONS ; i++ ) {
-			if ( i != WP_GRAPPLING_HOOK && ( self->client->ps.stats[STAT_WEAPONS] & ( 1 << i ) ) ) {
+			if ( self->client->ps.stats[STAT_WEAPONS] & ( 1 << i ) ) {
 				count++;
 			}
 		}
 		for ( i = WP_SHOTGUN ; i < WP_NUM_WEAPONS ; i++ ) {
-			if ( i != WP_GRAPPLING_HOOK && ( self->client->ps.stats[STAT_WEAPONS] & ( 1 << i ) ) ) {
+			if ( self->client->ps.stats[STAT_WEAPONS] & ( 1 << i ) ) {
 				drop = Drop_Item( self, BG_FindItemForWeapon( i ), n * 360.0f / count );
 				ammo = self->client->ps.ammo[i];
 				drop->count = ammo > 0 ? ammo : -1;

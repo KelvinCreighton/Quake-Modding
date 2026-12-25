@@ -4720,7 +4720,7 @@ BotCheckEvents
 void BotCheckForGrenades(bot_state_t *bs, entityState_t *state) {
 	// if this is not a grenade
 	if (state->eType != ET_MISSILE ||
-		(state->weapon != WP_GRENADE_LAUNCHER && state->weapon != WP_SMOKE))	// minimods: smoke grenades too
+		state->weapon != WP_GRENADE_LAUNCHER)
 		return;
 	// try to avoid the grenade
 	trap_BotAddAvoidSpot(bs->ms, state->pos.trBase, 160, AVOID_ALWAYS);

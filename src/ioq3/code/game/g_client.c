@@ -1205,6 +1205,12 @@ void ClientSpawn(gentity_t *ent) {
 		client->ps.ammo[WP_MIRV] = MIRV_AMMO;
 	}
 
+	// minimods: everyone starts with a personal teleporter
+	if ( SPAWN_TELEPORTS > 0 ) {
+		client->ps.stats[STAT_HOLDABLE_ITEM] = BG_FindItemForHoldable( HI_TELEPORTER ) - bg_itemlist;
+		client->ps.stats[STAT_TELEPORTS] = SPAWN_TELEPORTS;
+	}
+
 	// health will count down towards max_health
 	ent->health = client->ps.stats[STAT_HEALTH] = client->ps.stats[STAT_MAX_HEALTH] + 25;
 
@@ -1297,6 +1303,10 @@ void ClientDisconnect( int clientNum ) {
 	ent = g_entities + clientNum;
 	if (!ent->client || ent->client->pers.connected == CON_DISCONNECTED) {
 		return;
+	}
+
+	if ( ent->client->hook ) {	// minimods
+		Weapon_HookFree( ent->client->hook );
 	}
 
 	// stop any following clients

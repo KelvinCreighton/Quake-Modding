@@ -874,8 +874,9 @@ void ClientThink_real( gentity_t *ent ) {
 	}
 
 	// Let go of the hook if we aren't firing
-	if ( client->ps.weapon == WP_GRAPPLING_HOOK &&
-		client->hook && ( !( ucmd->buttons & BUTTON_ATTACK ) || G_Bracing( ent ) ) ) {
+	// (minimods: or if we changed weapon or crouch)
+	if ( client->hook && ( client->ps.weapon != WP_GRAPPLING_HOOK ||
+		!( ucmd->buttons & BUTTON_ATTACK ) || G_Bracing( ent ) ) ) {
 		Weapon_HookFree(client->hook);
 	}
 
