@@ -1,7 +1,7 @@
 """mm_t6copy: q3tourney6 ("The Very End of You") rebuilt from your pak0, to mod.
 
 Changes so far: mirrored across the crusher, so there are 4 bases; guns and
-health are set in SPOTS and HEALTH below; the moving platforms run in a tunnel
+health are set in THEMES and HEALTH below; the moving platforms run in a tunnel
 (tunnel()).
 
 The map itself is id Software's and is NOT in this repo. This script takes
@@ -106,21 +106,71 @@ ROW_Y = {"A": 1856, "B": 1620, "C": 1392, "D": -688, "E": -908, "F": -1152}
 SPOT_Y = {"C1": 1296, "C7": 1296, "D1": -592, "D7": -592,
           "C3": 1464, "C5": 1464, "D3": -760, "D5": -760}
 
-# Several guns in one spot take turns: the game makes a shuffled list with each
-# gun in it 3 times (GUN_SLOTS), goes through it one by one, then shuffles a new
-# list. Add a third gun to a line and it just works.
-SPOTS = {}
-for spots, guns in (
-        ("C1 C7 D1 D7", "weapon_rocketlauncher weapon_mirv"),
-        ("C3 C5 D3 D5", "weapon_swapgun weapon_railgun"),
-        ("B4 E4",       "weapon_smokelauncher weapon_mines"),
-        ("B2 B6 E2 E6", "weapon_grapplinghook weapon_freezegun")):
-    for spot in spots.split():
-        SPOTS[spot] = guns
+# The lower level under each base has two rows of 5: G under the south one (G6-G10
+# nearer to the jump pads), H the same under the north one.
+LOWER_X = [352, 592, 832, 1072, 1312]
+LOWER_Z = -176
+LOWER_Y = {"G": (-890, -640), "H": (1594, 1344)}
+
+# ---------------------------------------------------------------------------
+# Every kind of gun has its own part of the map, and every gun its own spot there
+# that never changes. A NEW GUN: just add it to the end of a theme, the rest goes
+# by itself (the build stops if a gun is in no theme):
+#  - it gets the next free spot on the list of that theme, on both bases
+#  - no free spot left: the last guns take turns in the spots there are
+#  - the first `always` spots are never empty: too few guns, and they repeat
+# The north list goes the other way round, so that the bases are equally good.
+# ---------------------------------------------------------------------------
+THEMES = [
+    {"name": "explosives, at the ends of each base",
+     "guns": "weapon_rocketlauncher weapon_mirv",
+     "south": "D1 D7 E2 E6", "north": "C7 C1 B6 B2", "always": 2},
+    {"name": "aiming, in the middle of each base",
+     "guns": "weapon_railgun",
+     "south": "D3 D5 E4", "north": "C5 C3 B4", "always": 2},
+    {"name": "gadgets, on the lower levels",
+     "guns": "weapon_grapplinghook weapon_freezegun weapon_swapgun weapon_smokelauncher weapon_mines",
+     "south": "G1 G2 G3 G4 G5 G6 G7 G8 G9 G10", "north": "H5 H4 H3 H2 H1 H10 H9 H8 H7 H6", "always": 0},
+]
+# not in a theme: the BFG is on the crusher, the others aren't on this map
+NO_THEME = """weapon_bfg weapon_gauntlet weapon_machinegun weapon_shotgun weapon_grenadelauncher
+    weapon_lightning weapon_plasmagun weapon_nailgun weapon_prox_launcher weapon_chaingun""".split()
+
+
+def deal_guns():
+    """-> {spot: "gun" or "gun gun ..." (those take turns)}"""
+    out = {}
+    for theme in THEMES:
+        guns = theme["guns"].split()
+        for base in ("south", "north"):
+            spots = theme[base].split()
+            for i in range(max(len(guns), theme["always"])):
+                spot, gun = spots[i % len(spots)], guns[i % len(guns)]
+                out[spot] = out[spot] + " " + gun if spot in out else gun
+    themed = " ".join(t["guns"] for t in THEMES).split()
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../ioq3/code/game/bg_misc.c"), encoding="latin1") as f:
+        every = set(re.findall(r'^\s*"(weapon_\w+)"', f.read(), re.M))
+    lost = sorted(every - set(themed) - set(NO_THEME))
+    wrong = sorted(set(themed) - every)
+    if lost or wrong or len(themed) != len(set(themed)):
+        sys.exit("mm_t6copy.py, THEMES: " + (
+            "put these new guns in a theme (or in NO_THEME): " + " ".join(lost) if lost else
+            "there is no gun called " + " ".join(wrong) if wrong else "a gun is in there twice"))
+    return out
+
+
+SPOTS = deal_guns()
 MEGA = "item_health_mega item_quad"     # the walled rooms halfway take turns between these
 HEALTH = "A1 A7 F1 F7"             # two small healths each, like id's in A3
 # id's items that are taken out (the guns are put back by SPOTS)
 REMOVE = {"weapon_railgun", "weapon_rocketlauncher", "ammo_bfg", "ammo_rockets", "ammo_bullets"}
+
+
+def spot_xyz(spot):
+    n = int(spot[1:]) - 1
+    if spot[0] in LOWER_Y:
+        return LOWER_X[n % 5], LOWER_Y[spot[0]][n // 5], LOWER_Z
+    return (*spot_xy(spot), 24)
 
 
 def spot_xy(spot):
@@ -530,6 +580,23 @@ BASE_BOTTOM = -64
 GAP_MIDDLE = 352                        # halfway between the bases
 LEVEL_FLOOR = "base_floor/diamond2c"
 LEVEL_PILLAR = "base_wall/metalfloor_wall_15"
+T_RAIL = "base_trim/pewter_shiney"
+
+
+RAIL_HEIGHT = 34                        # a jump reaches 45, a step 18
+
+
+def railing(x1, y1, x2, y2, z):
+    """Posts and two bars from one point to another, along x or y. -> boxes"""
+    out = []
+    for low, high, half in ((14, 18, 2), (RAIL_HEIGHT - 5, RAIL_HEIGHT, 4)):
+        dx, dy = (0, half) if y1 == y2 else (half, 0)
+        out.append((x1 - dx, y1 - dy, z + low, x2 + dx, y2 + dy, z + high, T_RAIL))
+    n = max(1, round((x2 - x1 + y2 - y1) / 112))
+    for i in range(n + 1):
+        x, y = x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n
+        out.append((x - 5, y - 5, z, x + 5, y + 5, z + RAIL_HEIGHT + 2, T_TRIM))
+    return out
 
 
 def lower_levels(text):
@@ -544,6 +611,10 @@ def lower_levels(text):
         for y in (-1056, -720):
             boxes.append((x - 24, y - 24, z, x + 24, y + 24, BASE_BOTTOM, LEVEL_PILLAR))
             boxes.append((x - 32, y - 32, z, x + 32, y + 32, z + 12, T_TRIM))
+    # all round, except where the platforms with the jump pads join on (x 444-708, 956-1220)
+    w, e, s, n = x1 + 8, x2 - 8, y1 + 8, y2 - 8
+    for a in ((w, s, w, n), (e, s, e, n), (w, s, e, s), (w, n, 439, n), (713, n, 951, n), (1225, n, e, n)):
+        boxes += railing(*a, z)
     lights = [(x, y) for x in (336, 584, 832, 1080, 1328) for y in (-1100, -880, -620)]
     new, more = [], ""
     for flip in (False, True):
@@ -562,8 +633,7 @@ def edits(text):
     mega = '"classname" "item_health_mega"'
     text = text.replace(mega, mega + '\n"items" "%s"' % MEGA)
     for spot, guns in SPOTS.items():
-        x, y = spot_xy(spot)
-        text += '{\n"classname" "%s"\n"origin" "%d %d 24"\n' % (guns.split()[0], x, y)
+        text += '{\n"classname" "%s"\n"origin" "%d %d %d"\n' % (guns.split()[0], *spot_xyz(spot))
         text += '"guns" "%s"\n}\n' % guns if " " in guns else "}\n"
     for spot in HEALTH.split():
         x, y = spot_xy(spot)

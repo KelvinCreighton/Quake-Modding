@@ -125,16 +125,23 @@ each side. Positions are named by row and gap between pillars (1 = west):
 A (back wall), B, C (front) on the north platform; D (front), E, F (back wall)
 on the south one.
 
-| Positions      | Guns                            |
-|----------------|---------------------------------|
-| C1, C7, D1, D7 | rocket launcher / MIRV launcher |
-| C3, C5, D3, D5 | swap gun / railgun              |
-| B4, E4         | smoke launcher / mine launcher  |
-| B2, B6, E2, E6 | swing grapple / freeze gun      |
+Every kind of gun has its own part of the map, and every gun its own fixed spot:
+
+| Theme      | Where                              | Guns                                                          |
+|------------|------------------------------------|---------------------------------------------------------------|
+| Explosives | ends of each base                  | rocket launcher (C7, D1), MIRV launcher (C1, D7)              |
+| Aiming     | middle of each base                | railgun (C3, C5, D3, D5)                                      |
+| Gadgets    | lower level under each base (G, H) | in a row, from one end to the other: swing grapple, freeze gun, swap gun, smoke launcher, mine launcher |
+| BFG        | on the crusher                     | BFG                                                           |
+
+**Adding a gun:** put its name at the end of a theme in `THEMES` in the script. It
+gets the next free spot of that theme on both bases. When a theme is full, its last guns
+take turns. If a gun is in no theme, `./src/build.sh` stops and names it.
 
 Under each base is a lower level, half as big, as high as id's platforms with the
 jump pads in the middle. You can walk from one to the other, and the pads bring
-you up again (`lower_levels()` in the script).
+you up again. A railing runs round the open edges: walking into it stops you, a jump
+gets you over it (`lower_levels()`, `RAIL_HEIGHT` in the script).
 
 On each side two moving platforms run next to each other, always at opposite
 ends, so there's one to step on every 6 seconds. Landings at both ends reach
@@ -149,14 +156,14 @@ Nobody can stand on the walls: you slide off (`textures/minimods/slideroof` and
 `tunnel()` in the script.
 
 There is also the BFG on the crusher. There is no ammo on the floor; A1, A7, F1 and F7 have
-health. Spots with several guns take turns: each spot has its own shuffled list with
+health. A spot can also hold several guns that take turns (not used now): each spot has its own shuffled list with
 every gun in it 3 times (`GUN_SLOTS` in `bg_public.h`), goes through it one respawn at
 a time, then shuffles a new list. Any map or `.add` file can do this: give a weapon
 the key `"guns" "weapon_a weapon_b ..."` (up to 8), or any other item the key
 `"items" "item_a item_b ..."`. Code: `G_NextSpotGun()` in
 `g_items.c`. `./src/build.sh` writes it to `mods/minimods/zz-t6copy.pk3`, which
 is not committed: copy that file to other computers yourself. To change which
-guns go where, edit `SPOTS` in the script (`MEGA` for the walled rooms).
+guns go where, edit `THEMES` in the script (`MEGA` for the walled rooms).
 
 ## Swap gun: where the code is
 
