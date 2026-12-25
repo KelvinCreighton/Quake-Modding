@@ -33,7 +33,7 @@ fi
 VM=$(ls -d "$SRC"/build/release-*/baseq3/vm)
 STAGE="$SRC/build/minimods-stage"
 rm -rf "$STAGE" && mkdir -p "$STAGE/vm"
-for f in qagame cgame ui; do
+for f in qagame cgame; do
     [ -f "$VM/$f.qvm" ] || { echo "BUILD FAILED: $f.qvm missing. Full log: src/ioq3/build/build.log"; exit 1; }
     cp "$VM/$f.qvm" "$STAGE/vm/"
 done
@@ -47,10 +47,6 @@ LOCAL_STAGE="$SRC/build/local-stage"
 LOCAL_MAPS="mm_t6copy"
 rm -rf "$LOCAL_STAGE"
 mkdir -p "$MAPS" "$STAGE/maps" "$STAGE/levelshots" "$LOCAL_STAGE/maps" "$LOCAL_STAGE/levelshots"
-make_aas() {
-    [ "$noaas" = 1 ] && return 0
-    (cd "$MAPS" && "$BIN/mbspc.x86_64" -forcesidesvisible -bsp2aas "$name.bsp")
-}
 for py in "$PWD"/maps/*.py; do
     [ -e "$py" ] || continue
     name=$(basename "$py" .py)
@@ -59,11 +55,8 @@ for py in "$PWD"/maps/*.py; do
         [ -f "$PWD/../game/baseq3/pak0.pk3" ] || { echo "Skipping $name: needs game/baseq3/pak0.pk3"; continue; } ;;
     *) shot=tga; dest="$STAGE" ;;
     esac
-    # A script with a line starting NO_AAS makes a map bots can't play (no .aas)
-    noaas=0; stamp="$MAPS/$name.aas"
-    if grep -q '^NO_AAS' "$py"; then noaas=1; stamp="$MAPS/$name.bsp"; fi
-    if [ ! -f "$stamp" ] || [ "$py" -nt "$stamp" ] \
-            || [ "$PWD/minimods/scripts/minimods.shader" -nt "$stamp" ]; then
+    if [ ! -f "$MAPS/$name.aas" ] || [ "$py" -nt "$MAPS/$name.aas" ] \
+            || [ "$PWD/minimods/scripts/minimods.shader" -nt "$MAPS/$name.aas" ]; then
         "$PWD/tools/get-map-tools.sh"
         BIN="$PWD/tools/netradiant/usr/bin"
         # q3map2 looks for textures in baseq3 and in the mod's source folder
@@ -81,7 +74,8 @@ for py in "$PWD"/maps/*.py; do
         if [ -f "$MAPS/$name.bsp" ] && [ "$(cat "$MAPS/$name.geo" 2>/dev/null)" = "$geo" ]; then
             echo "Updating items in map $name (log: src/ioq3/build/maps/$name.log)"
             # (bot navigation is tied to the exact .bsp, so it's rebuilt too)
-            { "${Q[@]}" -bsp -onlyents "$MAPS/$name.map" && make_aas; } \
+            { "${Q[@]}" -bsp -onlyents "$MAPS/$name.map" &&
+              (cd "$MAPS" && "$BIN/mbspc.x86_64" -forcesidesvisible -bsp2aas "$name.bsp"); } \
                 >> "$MAPS/$name.log" 2>&1 || { echo "MAP BUILD FAILED, see the log"; exit 1; }
         else
         echo "Compiling map $name (log: src/ioq3/build/maps/$name.log)"
@@ -90,14 +84,13 @@ for py in "$PWD"/maps/*.py; do
             "${Q[@]}" -meta -flares "$MAPS/$name.map" &&
             "${Q[@]}" -vis -saveprt "$MAPS/$name.map" &&
             "${Q[@]}" -light -fast -patchshadows -samples 2 -bounce 2 "$MAPS/$name.map" &&
-            make_aas
+            (cd "$MAPS" && "$BIN/mbspc.x86_64" -forcesidesvisible -bsp2aas "$name.bsp")
         } >> "$MAPS/$name.log" 2>&1 || { echo "MAP BUILD FAILED, see the log"; exit 1; }
         if grep -q 'leaked' "$MAPS/$name.log"; then echo "MAP $name LEAKS, see the log"; exit 1; fi
         echo "$geo" > "$MAPS/$name.geo"
         fi
     fi
-    cp "$MAPS/$name.bsp" "$dest/maps/"
-    [ "$noaas" = 1 ] || cp "$MAPS/$name.aas" "$dest/maps/"
+    cp "$MAPS/$name.bsp" "$MAPS/$name.aas" "$dest/maps/"
     cp "$MAPS/$name.$shot" "$dest/levelshots/"
     [ -f "$PWD/maps/$name.arena" ] && mkdir -p "$dest/scripts" && cp "$PWD/maps/$name.arena" "$dest/scripts/"
 done

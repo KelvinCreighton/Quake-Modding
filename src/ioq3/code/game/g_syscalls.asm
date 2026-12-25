@@ -24,8 +24,8 @@ equ	trap_GetUserinfo		-21
 equ	trap_SetUserinfo		-22
 equ	trap_GetServerinfo		-23
 equ	trap_SetBrushModel		-24
-equ	trap_EngineTrace		-25
-equ	trap_EnginePointContents	-26
+equ	trap_Trace				-25
+equ	trap_PointContents		-26
 equ trap_InPVS				-27
 equ	trap_InPVSIgnorePortals	-28
 equ	trap_AdjustAreaPortalState	-29

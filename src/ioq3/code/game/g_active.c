@@ -868,9 +868,6 @@ void ClientThink_real( gentity_t *ent ) {
 		Weapon_HookFree(client->hook);
 	}
 
-	// minimods: Map Creator: double tap jump to fly
-	G_MC_ClientThink( ent, ucmd );
-
 	// set up for pmove
 	oldEventSequence = client->ps.eventSequence;
 

@@ -25,74 +25,6 @@ or start the game normally and pick **Minimods** in the **Mods** menu.
 Type e.g. `mm_mines 0` in the console to turn one off. Switches are saved,
 and most take effect the next time you respawn (or type `map_restart`).
 
-## Map Creator: build your own maps in the game
-
-**MAP CREATOR** in the main menu (with Minimods loaded) lets you build maps
-from blocks while you walk or fly around them, then play them with others.
-
-1. **NEW MAP**, type a name, press Enter. You start on a floor floating in the sky.
-2. Build. Every change is saved by itself (1 second later).
-3. Press **P** to test play the map (normal Quake: weapons, damage, pickups),
-   and **P** again to go back to building.
-4. Later: pick the map in the list and press **BUILD** to keep building or
-   **PLAY** to play it. **DELETE** removes it (it asks first).
-
-Controls while building:
-
-| Key | What it does |
-|-----|--------------|
-| Left click | place the hotbar thing (a see-through green box shows where; red = something's in the way) |
-| Right click | remove the block, item or spawn point you aim at |
-| Middle click | copy what you aim at into the hotbar slot |
-| Mouse wheel or 1-9 | choose a hotbar slot |
-| Shift + mouse wheel | make the block taller or flatter |
-| E | inventory: every texture, shape, size, block type, item and spawn point |
-| R | rotate the block (swap width and depth) |
-| Z | undo (up to 256 steps) |
-| X | fine grid: blocks snap to 8 units instead of their own size |
-| F or double jump | fly on/off (crouch to fly down; land holding crouch to stop flying) |
-| P | test play / back to building |
-
-While building you can't be hurt (except by falling out of the world) and
-don't pick things up. Blocks come in 38 looks (11 plain colours and 27 Quake 3
-textures) and 6 types: normal, ice (slippery), no fall damage (pink glow), and
-low, medium and high jump pads (green glow on top). Items: every weapon
-(including the minimods ones), ammo, armor, health, powerups and holdables.
-**Spawn points** (the face in the hotbar) are where players start; with none,
-everyone starts in the middle.
-
-Playing with friends: start your map with BUILD or PLAY, and friends join you
-like on any LAN game (`play.bat minimods +connect YOUR_IP`). They don't need
-your map file, and in BUILD mode they can build too. Bots can't play these
-maps.
-
-Limits: 1024 blocks, 128 items and 32 spawn points per map; the building area
-is 8192 x 8192 units and 4096 high.
-
-**Where maps are saved:** `home/minimods/creator/<name>.mcm` (inside this repo
-folder). It's a text file you can read, copy to a friend (same folder), or
-back up:
-
-```
-block <texture> <type> <x> <y> <z> <x size> <y size> <z size>   (x y z = lowest corner, multiples of 8)
-item <classname> <x> <y> <z>
-spawn <x> <y> <z> <facing angle>
-```
-
-If you edit one by hand and a line can't be used, the game says so in the
-console and keeps the old file as `<name>.mcm.bak`.
-
-How it works: all maps use one empty sky map (`mm_creator`, made by
-`src/maps/mm_creator.py`). The blocks aren't part of the map file: the server
-keeps a list of boxes, sends it to everyone in configstrings, and both the
-server and the players add the boxes to every collision check (the same math
-as the engine's own, so walking, shooting and jumping work as on a real map).
-The players draw them as polygons. Code: `game/bg_mc.c` (blocks, textures,
-shapes, items, collision), `game/g_mc.c` (server: placing, saving, loading,
-creative mode), `cgame/cg_mc.c` (drawing, aiming, keys, hotbar),
-`q3_ui/ui_mapcreator.c` (menus and inventory); flying and jump pads are in
-`game/bg_pmove.c`. Textures: `src/minimods/scripts/mapcreator.shader`.
-
 ## How it's built
 
 The files you edit live in `src/`, and this folder only holds the result:
@@ -101,7 +33,6 @@ The files you edit live in `src/`, and this folder only holds the result:
 |-------|------|
 | `src/ioq3/code/` | game code; mini mod changes are marked with `minimods` comments |
 | `src/minimods/scripts/minimods.shader` | materials for the mini mods' effects |
-| `src/maps/*.py` | maps made from code (compiled by `build.sh`) |
 | `src/minimods/maps/<map>.add` | extra items added to maps (see below) |
 | `mods/minimods/minimods.pk3` | **built** by `./src/build.sh`: the compiled code plus everything in `src/minimods/` |
 | `mods/minimods/autoexec.cfg` | key bindings run when the mod loads (must stay outside the .pk3) |

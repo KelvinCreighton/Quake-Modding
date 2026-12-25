@@ -2609,7 +2609,6 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 			CG_DrawCrosshairNames();
 			CG_DrawWeaponSelect();
 			CG_DrawMinimods();
-			CG_MC_Draw2D();		// minimods: Map Creator hotbar and help
 
 #ifndef MISSIONPACK
 			CG_DrawHoldableItem();

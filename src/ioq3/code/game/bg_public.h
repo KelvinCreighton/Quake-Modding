@@ -212,8 +212,7 @@ typedef enum {
 	STAT_CLIENTS_READY,				// bit mask of clients wishing to exit the intermission (FIXME: configstring?)
 	STAT_MAX_HEALTH,				// health / armor limit, changeable by handicap
 	STAT_MIRV_ACTIVE,				// minimods: number of this player's MIRV rockets in the air
-	STAT_TELEPORTS,					// minimods: personal teleporters held (they stack)
-	STAT_MC							// minimods: Map Creator MC_CREATIVE / MC_FLYING bits
+	STAT_TELEPORTS					// minimods: personal teleporters held (they stack)
 } statIndex_t;
 
 
@@ -806,5 +805,3 @@ qboolean	BG_PlayerTouchesItem( playerState_t *ps, entityState_t *item, int atTim
 #define KAMI_BOOMSPHERE_MAXRADIUS		720
 #define KAMI_SHOCKWAVE2_MAXRADIUS		704
 
-// minimods: Map Creator
-#include "bg_mc.h"

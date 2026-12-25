@@ -448,8 +448,6 @@ void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace) {
 		return;
 	if (other->health < 1)
 		return;		// dead people can't pickup
-	if ( other->client->ps.stats[STAT_MC] & MC_CREATIVE )
-		return;		// minimods: building in the Map Creator
 
 	// the same pickup rules are used for client side and server side
 	if ( !BG_CanItemBeGrabbed( g_gametype.integer, &ent->s, &other->client->ps ) ) {
@@ -716,8 +714,8 @@ void FinishSpawningItem( gentity_t *ent ) {
 		return;
 	}
 
-	// powerups don't spawn in for a while (minimods: except while building)
-	if ( ent->item->giType == IT_POWERUP && !G_MC_Editing() ) {
+	// powerups don't spawn in for a while
+	if ( ent->item->giType == IT_POWERUP ) {
 		float	respawn;
 
 		respawn = 45 + crandom() * 15;

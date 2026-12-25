@@ -1720,16 +1720,3 @@ void		CG_Smoke( centity_t *cent );
 void		CG_SmokeNewFrame( void );
 void		CG_DrawSmokeView( void );
 qboolean	CG_SmokeBetween( const vec3_t a, const vec3_t b );
-
-// cg_mc.c (minimods Map Creator)
-//
-void		CG_MC_Init( void );
-void		CG_MC_ConfigStringModified( int num );
-void		CG_MC_Message( const char *msg );
-void		CG_MC_Trace( trace_t *tr, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int mask );
-int			CG_MC_PointContents( const vec3_t point );
-void		CG_MC_AddToScene( void );
-void		CG_MC_Draw2D( void );
-qboolean	CG_MC_Scroll( int dir );
-qboolean	CG_MC_SelectSlot( int n );
-qboolean	CG_MC_IsCreative( void );

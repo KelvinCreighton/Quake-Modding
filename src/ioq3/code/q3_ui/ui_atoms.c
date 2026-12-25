@@ -1046,19 +1046,6 @@ qboolean UI_ConsoleCommand( int realTime ) {
 		return qtrue;
 	}
 
-	if ( Q_stricmp (cmd, "mc_menu") == 0 ) {	// minimods: open the MAP CREATOR menu
-		if ( !uis.menusp ) {
-			trap_Key_SetCatcher( KEYCATCH_UI );
-		}
-		UI_MapCreatorMenu();
-		return qtrue;
-	}
-
-	if ( Q_stricmp (cmd, "mc_inventory") == 0 ) {	// minimods: Map Creator inventory (E)
-		UI_MCInventoryMenu();
-		return qtrue;
-	}
-
 	if ( Q_stricmp (cmd, "ui_cdkey") == 0 ) {
 		UI_CDKeyMenu_f();
 		return qtrue;

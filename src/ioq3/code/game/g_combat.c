@@ -853,11 +853,6 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	vec3_t		bouncedir, impactpoint;
 #endif
 
-	// minimods: building in the Map Creator: can't be hurt (except by the void)
-	if ( targ->client && ( targ->client->ps.stats[STAT_MC] & MC_CREATIVE ) && mod != MOD_TRIGGER_HURT ) {
-		return;
-	}
-
 	if (!targ->takedamage) {
 		return;
 	}

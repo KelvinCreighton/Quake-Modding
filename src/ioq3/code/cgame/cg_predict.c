@@ -150,8 +150,6 @@ void	CG_Trace( trace_t *result, const vec3_t start, const vec3_t mins, const vec
 	t.entityNum = t.fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
 	// check all other solid models
 	CG_ClipMoveToEntities (start, mins, maxs, end, skipNumber, mask, &t);
-	// minimods: Map Creator blocks
-	CG_MC_Trace( &t, start, mins, maxs, end, mask );
 
 	*result = t;
 }
@@ -169,7 +167,6 @@ int		CG_PointContents( const vec3_t point, int passEntityNum ) {
 	int			contents;
 
 	contents = trap_CM_PointContents (point, 0);
-	contents |= CG_MC_PointContents( point );	// minimods: Map Creator blocks
 
 	for ( i = 0 ; i < cg_numSolidEntities ; i++ ) {
 		cent = cg_solidEntities[ i ];

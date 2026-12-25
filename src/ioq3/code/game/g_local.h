@@ -246,7 +246,6 @@ typedef struct {
 	int			voteCount;			// to prevent people from constantly calling votes
 	int			teamVoteCount;		// to prevent people from constantly calling votes
 	qboolean	teamInfo;			// send team overlay updates?
-	qboolean	mcTest;				// minimods: test playing a Map Creator map instead of building
 } clientPersistant_t;
 
 
@@ -263,9 +262,6 @@ struct gclient_s {
 	qboolean	readyToExit;		// wishes to leave the intermission
 
 	qboolean	noclip;
-
-	int			mcLastJump;			// minimods: Map Creator double tap jump to fly
-	qboolean	mcJumpHeld;
 
 	int			lastCmdTime;		// level.time of last usercmd_t, for EF_CONNECTION
 									// we can't just use pers.lastCommand.time, because
@@ -800,22 +796,6 @@ void	trap_GetServerinfo( char *buffer, int bufferSize );
 void	trap_SetBrushModel( gentity_t *ent, const char *name );
 void	trap_Trace( trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, int contentmask );
 int		trap_PointContents( const vec3_t point, int passEntityNum );
-// minimods: the engine's own trace; trap_Trace / trap_PointContents (g_mc.c) add Map Creator blocks
-void	trap_EngineTrace( trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, int contentmask );
-int		trap_EnginePointContents( const vec3_t point, int passEntityNum );
-
-//
-// g_mc.c (minimods Map Creator)
-//
-void		G_MC_Init( void );
-void		G_MC_Shutdown( void );
-void		G_MC_RunFrame( void );
-qboolean	G_MC_Active( void );
-qboolean	G_MC_Editing( void );
-qboolean	G_MC_IsCreative( gentity_t *ent );
-void		G_MC_ClientSpawn( gentity_t *ent );
-void		G_MC_ClientThink( gentity_t *ent, usercmd_t *ucmd );
-qboolean	G_MC_Command( gentity_t *ent, const char *cmd );
 qboolean trap_InPVS( const vec3_t p1, const vec3_t p2 );
 qboolean trap_InPVSIgnorePortals( const vec3_t p1, const vec3_t p2 );
 void	trap_AdjustAreaPortalState( gentity_t *ent, qboolean open );

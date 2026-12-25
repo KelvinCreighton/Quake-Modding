@@ -516,8 +516,6 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 		G_CheckTeamItems();
 	}
 
-	G_MC_Init();		// minimods: Map Creator map (only on mm_creator)
-
 	SaveRegisteredItems();
 
 	G_Printf ("-----------------------------------\n");
@@ -553,8 +551,6 @@ void G_ShutdownGame( int restart ) {
 		trap_FS_FCloseFile( level.logFile );
 		level.logFile = 0;
 	}
-
-	G_MC_Shutdown();	// minimods: save the Map Creator map
 
 	// write all the client session data so we can get it back
 	G_WriteSessionData();
@@ -1372,11 +1368,6 @@ void CheckExitRules( void ) {
 		return;
 	}
 
-	// minimods: while building a Map Creator map, frag and time limits are off
-	if ( G_MC_Editing() ) {
-		return;
-	}
-
 	if ( level.intermissionQueued ) {
 #ifdef MISSIONPACK
 		int time = (g_singlePlayer.integer) ? SP_INTERMISSION_DELAY_TIME : INTERMISSION_DELAY_TIME;
@@ -1904,9 +1895,6 @@ void G_RunFrame( int levelTime ) {
 
 	// see if it is time to do a tournement restart
 	CheckTournament();
-
-	// minimods: Map Creator blocks to send / map to save
-	G_MC_RunFrame();
 
 	// see if it is time to end the level
 	CheckExitRules();
