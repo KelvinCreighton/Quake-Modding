@@ -1,7 +1,8 @@
 @echo off
 rem Launch Quake III Arena (ioquake3) from this repo on Windows.
-rem   play.bat                      play the Minimods mod
-rem   play.bat join                 join our server (asks for its address once)
+rem   play.bat                      open the game; our server is under Multiplayer
+rem   play.bat join                 go straight into the match on our server
+rem   play.bat join ADDRESS         the same for another server
 rem   play.bat baseq3               play normal Quake 3 (no mod)
 rem   play.bat example              play the mod in mods\example
 rem   play.bat example +map q3dm17  extra arguments are passed to the game
@@ -34,6 +35,10 @@ exit /b 1
 :run
 rem Optional first argument: name of a mod folder in mods\, or baseq3 for no mod
 set "MODARG=+set fs_game minimods"
+rem The address of our server is in live\server.txt
+set "SERVER="
+if exist live\server.txt set /p "SERVER=" < live\server.txt
+set "JOIN="
 set "JOINARG="
 if /i "%~1"=="join" goto join
 :afterjoin
@@ -51,21 +56,15 @@ set "MODARG=+set fs_game %FIRST%"
 shift
 goto launch
 
-rem "join": go straight to the server. Its address and password are asked once and
-rem kept in home\join.txt ("join ADDRESS" asks again).
+rem "join ADDRESS": another server than ours
 :join
 shift
-set "ADDRESS=%~1"
-if defined ADDRESS if "%ADDRESS:~0,1%"=="+" set "ADDRESS="
-if defined ADDRESS shift
-if not defined ADDRESS if exist home\join.txt goto joinknown
-if not defined ADDRESS set /p "ADDRESS=Address of the server: "
-set /p "PASSWORD=Password of the server: "
-if not exist home mkdir home
->home\join.txt echo(%ADDRESS%
->>home\join.txt echo(%PASSWORD%
-:joinknown
-set "JOINARG=yes"
+set "JOIN=yes"
+set "FIRST=%~1"
+if not defined FIRST goto afterjoin
+if "%FIRST:~0,1%"=="+" goto afterjoin
+set "SERVER=%FIRST%"
+shift
 goto afterjoin
 
 :nomod
@@ -94,20 +93,22 @@ for /d %%M in (mods\*) do for /f "delims=" %%P in ('dir /b /a-d "home\%%~nxM\*.p
 rem Get mod files from the host when you join, and hand them out when you host.
 rem sv_dlRate is the speed limit in KB/s for everyone together (the game's own
 rem default is 100; it can't do more than about 1000 per player).
-set "DLARGS=+set cl_allowDownload 1 +set sv_allowDownload 1 +set sv_dlRate 100000"
+rem (ui_browserMaster 0: Multiplayer opens with the servers at home, not the internet)
+set "DLARGS=+set ui_browserMaster 0 +set cl_allowDownload 1 +set sv_allowDownload 1 +set sv_dlRate 100000"
 
-rem Once you've used "join": the server's newest files, now and while you play
-rem (live\helper.ps1), so it can update the mod in the middle of a match.
-if not exist home\join.txt goto start
+rem The server's newest files, now and while you play (live\helper.ps1), so it can
+rem update the mod in the middle of a match.
+if not defined SERVER goto start
 if not "%MODARG%"=="+set fs_game minimods" goto start
-(set /p "ADDRESS=" & set /p "PASSWORD=") < home\join.txt
 set "HELPER=powershell -NoProfile -ExecutionPolicy Bypass -File live\helper.ps1"
-if defined JOINARG (
-    %HELPER% once
-    set "JOINARG=+connect %ADDRESS%"
+%HELPER% once "%SERVER%"
+if "%ERRORLEVEL%"=="1" (
+    echo Can't reach the server right now. You can still play without it.
+    goto helper
 )
-set "JOINARG=+set password %PASSWORD% %JOINARG%"
-start "" /min %HELPER% loop
+if defined JOIN set "JOINARG=+connect %SERVER%"
+:helper
+start "" /min %HELPER% loop "%SERVER%"
 
 :start
 rem fs_steampath is the engine's extra search path; we point it at mods\ so the

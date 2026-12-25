@@ -20,8 +20,8 @@ Changing the server program itself needs `setup.sh`, and that ends the match.
 2. The server starts the new version next to the match, on a copy of the match.
    If that doesn't work, it stops here and nobody notices.
 3. The players see nothing of this. The helper next to each game
-   (`live/helper.sh` or `live/helper.ps1`, started by `play.sh` / `play.bat`
-   after the first `join`) downloads the files and says "ready".
+   (`live/helper.sh` or `live/helper.ps1`, started by `play.sh` /
+   `play.bat`) downloads the files and says "ready".
 4. If one player isn't ready within 5 seconds, nobody switches. `update.sh` says
    who and why.
 5. As soon as everybody is ready, the game writes the match to `live.txt`, loads the map again with the
@@ -35,8 +35,9 @@ they aren't in the match, so they can't be hit.
 ## On the server
 
 `quake-server.service` runs `quake_server.py` as the user `quake`, which can only
-write in `/srv/quake/state`. Log: `journalctl -u quake-server`. Password and first
-map: `/etc/quake-server/config.json`. Game settings: `server.cfg`. Old versions stay
-in `/srv/quake/versions/` and can be deleted, except the one that's being played.
-UDP port 27960 is the game, TCP port 27960 the downloads. The password travels
-unencrypted (Quake can't do better), so don't use it for anything else.
+write in `/srv/quake/state`. Log: `journalctl -u quake-server`. First map:
+`/etc/quake-server/config.json`. Game settings: `server.cfg`. Old versions stay in
+`/srv/quake/versions/` and can be deleted, except the one that's being played.
+UDP port 27960 is the game, TCP port 27960 the downloads. There is no password:
+everybody the firewall lets in can play, so only open it for a network you trust.
+The players' games find the server through `live/server.txt`.

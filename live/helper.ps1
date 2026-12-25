@@ -1,19 +1,18 @@
 # Gets new versions of the mod from the server you joined, while you play.
 # play.bat starts it; you never have to. (Same as helper.sh, for Windows.)
-#   helper.ps1 once    get what the server plays right now, then stop
-#   helper.ps1 loop    keep doing that, and the next version, until the game ends
+#   helper.ps1 once ADDRESS    get what the server plays right now, then stop
+#                           (1 = can't reach it, 2 = didn't get every file)
+#   helper.ps1 loop ADDRESS    keep doing that, and the next version, until the game ends
 # It only ever adds .pk3 files to home\minimods\, and only if they're complete.
-param([string]$Mode = "once", [string]$Game = "ioquake3.x86_64")
+param([string]$Mode = "once", [string]$Address = "", [string]$Game = "ioquake3.x86_64")
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $Dir = Join-Path (Get-Location).Path "home/minimods"
-$Join = @(Get-Content "home/join.txt")
-$Address = $Join[0].Trim()
-$Password = $Join[1].Trim()
 if (-not $Address.Contains(":")) { $Address = $Address + ":27960" }
 $Url = "http://$Address"
 $Limit = 3MB            # bytes per second, so the download can't make your game stutter
 $script:Done = ""
+$script:Reached = 1
 $Have = @{}             # checksums of files the game can find
 New-Item -ItemType Directory -Force $Dir | Out-Null
 if ($Mode -eq "loop") { $Host.UI.RawUI.WindowTitle = "Quake download helper (closes by itself)" }
@@ -25,7 +24,6 @@ function Open-Url($Path, $Timeout) {
     $request.Proxy = $null
     $request.Timeout = $Timeout
     $request.ReadWriteTimeout = $Timeout
-    $request.Headers.Add("X-Password", $Password)
     return $request.GetResponse()
 }
 
@@ -87,6 +85,7 @@ function Check($Loop) {      # one round
     $lines = (Ask "/list") -split "`n"
     $first = $lines[0].Trim() -split " "
     if ($first[0] -ne "version") { throw "strange answer from $Url" }
+    $script:Reached = 2
     $now = $first[1]
     $next = $first[2]
     if ($script:Done -eq "$now $next") { return }
@@ -113,7 +112,7 @@ foreach ($file in @(Get-ChildItem -Path $Dir, "mods/minimods" -Filter "*.pk3" -E
 if ($Mode -eq "once") {
     try { Check $false } catch {
         Write-Host "Couldn't get the latest version from ${Address}: $($_.Exception.Message)"
-        exit 1
+        exit $script:Reached
     }
     exit 0
 }

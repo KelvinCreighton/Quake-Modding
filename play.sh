@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Launch Quake III Arena (ioquake3) from this repo on Linux.
-#   ./play.sh                      play the Minimods mod
-#   ./play.sh join                 join our server (asks for its address once)
+#   ./play.sh                      open the game; our server is under Multiplayer
+#   ./play.sh join                 go straight into the match on our server
+#   ./play.sh join ADDRESS         the same for another server
 #   ./play.sh baseq3               play normal Quake 3 (no mod)
 #   ./play.sh example              play the mod in mods/example
 #   ./play.sh example +map q3dm17  extra arguments are passed to the game
@@ -41,21 +42,17 @@ if ldd ./game/ioquake3.x86_64 2>/dev/null | grep -q 'libSDL2.*not found'; then
     exit 1
 fi
 
-# "join": go straight to the server. Its address and password are asked once and
-# kept in home/join.txt ("join ADDRESS" asks again).
+# The address of our server is in live/server.txt
+SERVER="$(head -1 live/server.txt 2>/dev/null | tr -d '\r')"
+JOIN=no
 JOIN_ARGS=()
-JOIN=home/join.txt
 if [ "${1:-}" = join ]; then
     shift
-    mkdir -p home
-    if [ ! -f "$JOIN" ] || { [ $# -gt 0 ] && [[ "$1" != +* ]]; }; then
-        address=""
-        if [ $# -gt 0 ] && [[ "$1" != +* ]]; then address="$1"; shift; fi
-        if [ -z "$address" ]; then read -rp "Address of the server: " address; fi
-        read -rp "Password of the server: " password
-        (umask 077; printf '%s\n%s\n' "$address" "$password" > "$JOIN")
+    JOIN=yes
+    if [ $# -gt 0 ] && [[ "$1" != +* ]]; then
+        SERVER="$1"
+        shift
     fi
-    JOIN_ARGS=(+connect "$(head -1 "$JOIN")")
 fi
 
 # Optional first argument: name of a mod folder in mods/, or baseq3 for no mod
@@ -107,14 +104,20 @@ done
 # Get mod files from the host when you join, and hand them out when you host.
 # sv_dlRate is the speed limit in KB/s for everyone together (the game's own
 # default is 100; it can't do more than about 1000 per player).
-DOWNLOAD_ARGS=(+set cl_allowDownload 1 +set sv_allowDownload 1 +set sv_dlRate 100000)
+# (ui_browserMaster 0: Multiplayer opens with the servers at home, not the internet)
+DOWNLOAD_ARGS=(+set ui_browserMaster 0 +set cl_allowDownload 1 +set sv_allowDownload 1 +set sv_dlRate 100000)
 
-# Once you've used "join": the server's newest files, now and while you play
+# The server's newest files, now and while you play
 # (live/helper.sh), so it can update the mod in the middle of a match.
-if [ -f "$JOIN" ] && [ "${MOD_ARGS[2]:-}" = minimods ]; then
-    if [ ${#JOIN_ARGS[@]} -gt 0 ]; then live/helper.sh once || true; fi
-    JOIN_ARGS=(+set password "$(sed -n 2p "$JOIN")" "${JOIN_ARGS[@]}")
-    live/helper.sh $$ > home/helper.log 2>&1 &
+if [ -n "$SERVER" ] && [ "${MOD_ARGS[2]:-}" = minimods ]; then
+    status=0
+    live/helper.sh once "$SERVER" || status=$?
+    if [ $status = 1 ]; then
+        echo "Can't reach the server right now. You can still play without it."
+    elif [ "$JOIN" = yes ]; then
+        JOIN_ARGS=(+connect "$SERVER")
+    fi
+    live/helper.sh $$ "$SERVER" > home/helper.log 2>&1 &
 fi
 
 # fs_steampath is the engine's extra search path; we point it at mods/ so the

@@ -71,12 +71,13 @@ home/                  your configs, screenshots, demos, logs (made on first run
 
 ## Playing on our server
 
-```
-./play.sh join        (Windows: play.bat join)
-```
+1. Start the game: `./play.sh`, or double-click `play.bat` on Windows.
+2. **Multiplayer** → pick **Minimods** in the list → **Fight**.
 
-The first time it asks for the server's address and password; after that it goes
-straight in. New versions of the mod and the map arrive by themselves, even in the
+There is no password. The address of the server is in `live/server.txt`.
+`./play.sh join` / `play.bat join` skips the menu and goes straight into the match.
+
+New versions of the mod and the map arrive by themselves, even in the
 middle of a match: a small helper downloads them while you play, and then everybody
 switches at once and the match continues. How that works, and how to run such a
 server: [src/server/README.md](src/server/README.md).

@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
 # Gets new versions of the mod from the server you joined, while you play.
 # play.sh starts it; you never have to.
-#   helper.sh once      get what the server plays right now, then stop
-#   helper.sh PID       keep doing that, and the next version, until PID ends
+#   helper.sh once ADDRESS  get what the server plays right now, then stop
+#                           (1 = can't reach it, 2 = didn't get every file)
+#   helper.sh PID ADDRESS   keep doing that, and the next version, until PID ends
 # It only ever adds .pk3 files to home/minimods/, and only if they're complete.
 set -u
 cd "$(dirname "$(readlink -f "$0")")/.."
 DIR=home/minimods
-{ read -r ADDRESS; read -r PASSWORD; } < home/join.txt || exit 0
+ADDRESS="${2:?which server?}"
 URL="http://$ADDRESS"
 [[ "$ADDRESS" == *:* ]] || URL="$URL:27960"
 mkdir -p "$DIR"
 declare -A HAVE=()      # checksums of files the game can find
 
-ask() { curl -sS --fail --connect-timeout 2 --max-time 5 -H "X-Password: $PASSWORD" "$@"; }
+ask() { curl -sS --fail --connect-timeout 2 --max-time 5 "$@"; }
 
 look_around() {         # what do we have already?
     local sum file
@@ -29,7 +30,7 @@ get() {                 # get SHA SIZE NAME PATH VERSION
     part="$DIR/${name%.pk3}.part"
     # (speed limit, so the download can't make your game stutter)
     if ! error=$(curl -sS --fail --connect-timeout 2 --max-time 60 --limit-rate 3M \
-            -H "X-Password: $PASSWORD" -o "$part" "$URL$path" 2>&1); then
+            -o "$part" "$URL$path" 2>&1); then
         trouble "$version" "$name: $error"
         return 1
     fi
@@ -56,6 +57,7 @@ check() {               # one round
     list=$(ask "$URL/list" 2>&1) || { LAST="$list"; return 1; }
     read -r which now next <<< "$list"
     [ "$which" = version ] || { LAST="strange answer from $URL"; return 1; }
+    REACHED=2
     key="$now $next"
     if [ "$key" = "${DONE:-}" ]; then return 0; fi
     while read -r which sha size name path; do
@@ -74,7 +76,8 @@ check() {               # one round
 
 look_around
 if [ "${1:-once}" = once ]; then
-    check once || { echo "Couldn't get the latest version from $ADDRESS: $LAST"; exit 1; }
+    REACHED=1
+    check once || { echo "Couldn't get the latest version from $ADDRESS: $LAST"; exit "$REACHED"; }
     exit 0
 fi
 while kill -0 "$1" 2>/dev/null; do

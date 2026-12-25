@@ -7,7 +7,7 @@
 
 How a switch works is described in README.md in this folder.
 """
-import collections, hashlib, hmac, http.server, json, os, re, shutil, socket
+import collections, hashlib, http.server, json, os, re, shutil, socket
 import subprocess, sys, tempfile, threading, time, urllib.parse, zipfile
 
 ROOT = os.environ.get("QUAKE_ROOT", "/srv/quake")
@@ -164,7 +164,7 @@ class Helpers:
                 return None
             if not h:
                 return ("their download helper never contacted the server. They probably started the game "
-                        "without play.sh/play.bat, never used \"join\", or something blocks "
+                        "without play.sh/play.bat, or something blocks "
                         f"TCP port {PORT}. (Address {ip})")
             ago = time.time() - h["last"]
             if version in h["trouble"]:
@@ -203,13 +203,10 @@ class Server:
 
     def start_game(self, mapname=None, live=False):
         os.makedirs(f"{HOME}/{MOD}", exist_ok=True)
-        # (in a file, so the password isn't in the list of running programs)
-        with open(os.open(f"{HOME}/{MOD}/private.cfg", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
-            f.write(f'set g_password "{config["password"]}"\nset g_needpass 1\n')
         shutil.copyfile(os.path.dirname(os.path.abspath(__file__)) + "/server.cfg", f"{HOME}/{MOD}/server.cfg")
         self.game = Game(CURRENT, HOME, [
             "+set", "net_port", str(PORT), "+set", "mm_live", "1" if live else "0",
-            "+exec", "server.cfg", "+exec", "private.cfg", "+map", mapname or config["map"]])
+            "+exec", "server.cfg", "+map", mapname or config["map"]])
 
     def run(self):
         threading.Thread(target=self.web, daemon=True).start()
@@ -249,10 +246,6 @@ class Server:
 
             def do_GET(self):
                 ip = self.client_address[0]
-                given = self.headers.get("X-Password", "").encode("latin1", "replace")
-                if not hmac.compare_digest(given, config["password"].encode()):
-                    time.sleep(0.5)
-                    return self.answer(403, b"wrong password\n")
                 url = urllib.parse.urlsplit(self.path)
                 q = dict(urllib.parse.parse_qsl(url.query))
                 now, nxt = server.version(), server.next

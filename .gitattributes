@@ -3,6 +3,7 @@
 *.bat  text eol=crlf
 *.cfg  text
 *.md   text
+live/server.txt text eol=crlf
 
 # Game and engine files: never touch these
 *.pk3  binary
