@@ -69,9 +69,23 @@ src/
 home/                  your configs, screenshots, demos, logs (made on first run, not in git)
 ```
 
+## Playing on our server
+
+```
+./play.sh join        (Windows: play.bat join)
+```
+
+The first time it asks for the server's address and password; after that it goes
+straight in. New versions of the mod and the map arrive by themselves, even in the
+middle of a match: a small helper downloads them while you play, and then everybody
+switches at once and the match continues. How that works, and how to run such a
+server: [src/server/README.md](src/server/README.md).
+
 ## Playing together on a LAN
 
-Everyone needs this repo (same version: `git pull` first) and their own `pak0.pk3`.
+Everyone needs this repo and their own `pak0.pk3`. Only the host has to be up to date:
+the others get the host's version of the mod and its maps automatically when they join
+(a few seconds). Their controls and settings stay as they are.
 
 **Host**
 1. Start the game (`./play.sh` or `play.bat`).
@@ -84,13 +98,16 @@ Everyone needs this repo (same version: `git pull` first) and their own `pak0.pk
 - **Multiplayer** → set *Servers* to **Local** → pick the game, or
 - `./play.sh +connect 192.168.1.x` (Windows: `play.bat +connect 192.168.1.x`).
 
-The game switches to the host's mod by itself. Servers are *pure*: if someone's
-`minimods.pk3` differs from the host's, they're refused with an error about
-invalid pk3 files, so run `git pull` and try again.
+The game switches to the host's mod by itself, and downloads the mod's `.pk3` files that
+are different or missing. That happens when you join, so after an update the host
+restarts the game and everyone joins again. Changes to the game program, `play.sh` /
+`play.bat` or `autoexec.cfg` don't come along: those still need a `git pull`.
 
-Always start the game with `play.sh` / `play.bat`: they also move mod files the
-game downloaded earlier (`home/<mod>/*.pk3`) out of the way. Those would
-otherwise be used instead of the ones you just pulled.
+Always start the game with `play.sh` / `play.bat`: they turn the downloads on, and they
+keep `home/<mod>/` tidy. Downloads land there and are used instead of the files in
+`mods/`, until a `git pull` brings something newer (older ones are moved to
+`home/<mod>/old-downloads/`). Downloads are on for any server you join, so only join
+people you trust. To turn them off: `./play.sh +set cl_allowDownload 0`.
 
 The host's firewall must allow UDP port 27960 (Linux: `sudo ufw allow 27960/udp`;
 Windows asks the first time). A game hosted this way isn't visible on the

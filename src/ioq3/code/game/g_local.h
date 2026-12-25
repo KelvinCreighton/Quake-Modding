@@ -450,6 +450,21 @@ void G_CheckTeamItems( void );
 void G_RunItem( gentity_t *ent );
 void RespawnItem( gentity_t *ent );
 
+// minimods: g_live.c, switching to a new version during a match
+void G_LiveSwitch( void );
+void G_LiveCountdown( void );
+void G_LiveLoad( void );
+void G_LiveWorld( void );
+qboolean G_LivePlayer( gentity_t *ent, vec3_t origin, vec3_t angles );
+qboolean G_LiveScores( gentity_t *ent );
+void G_LiveInventory( gentity_t *ent );
+void G_LiveForget( int clientNum );
+char *ConcatArgs( int start );
+void ReturnToPos1( gentity_t *ent );
+void Reached_BinaryMover( gentity_t *ent );
+void SetMoverState( gentity_t *ent, moverState_t moverState, int time );
+
+
 void UseHoldableItem( gentity_t *ent );
 void PrecacheItem (gitem_t *it);
 gentity_t *Drop_Item( gentity_t *ent, gitem_t *item, float angle );

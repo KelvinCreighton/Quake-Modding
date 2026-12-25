@@ -1460,6 +1460,8 @@ void CG_LoadingString( const char *s );
 void CG_LoadingItem( int itemNum );
 void CG_LoadingClient( int clientNum );
 void CG_DrawInformation( void );
+qboolean CG_LiveSwitching( void );		// minimods
+void CG_LiveSaveView( void );			// minimods
 
 //
 // cg_scoreboard.c

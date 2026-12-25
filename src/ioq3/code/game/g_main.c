@@ -518,6 +518,8 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	SaveRegisteredItems();
 
+	G_LiveLoad();		// minimods
+
 	G_Printf ("-----------------------------------\n");
 
 	if( g_gametype.integer == GT_SINGLE_PLAYER || trap_Cvar_VariableIntegerValue( "com_buildScript" ) ) {
@@ -1915,6 +1917,7 @@ void G_RunFrame( int levelTime ) {
 	}
 
 	G_SwapSight();		// minimods
+	G_LiveWorld();		// minimods
 
 	// perform final fixups on the players
 	ent = &g_entities[0];

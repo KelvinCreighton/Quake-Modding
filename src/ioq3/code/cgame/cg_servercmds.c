@@ -998,6 +998,17 @@ static void CG_ServerCommand( void ) {
 		return;
 	}
 
+	// minimods: the server is about to switch to a new version
+	if ( !strcmp( cmd, "live" ) ) {
+		if ( CG_Argv(2)[0] ) {
+			CG_CenterPrint( CG_Argv(2), SCREEN_HEIGHT * 0.20, SMALLCHAR_WIDTH );
+		}
+		if ( atoi( CG_Argv(1) ) == 0 ) {
+			trap_Cvar_Set( "mm_live", va( "%i", trap_Milliseconds() ) );
+		}
+		return;
+	}
+
 	if ( !strcmp( cmd, "cs" ) ) {
 		CG_ConfigStringModified();
 		return;

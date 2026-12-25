@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Launch Quake III Arena (ioquake3) from this repo on Linux.
 #   ./play.sh                      play the Minimods mod
+#   ./play.sh join                 join our server (asks for its address once)
 #   ./play.sh baseq3               play normal Quake 3 (no mod)
 #   ./play.sh example              play the mod in mods/example
 #   ./play.sh example +map q3dm17  extra arguments are passed to the game
@@ -40,6 +41,23 @@ if ldd ./game/ioquake3.x86_64 2>/dev/null | grep -q 'libSDL2.*not found'; then
     exit 1
 fi
 
+# "join": go straight to the server. Its address and password are asked once and
+# kept in home/join.txt ("join ADDRESS" asks again).
+JOIN_ARGS=()
+JOIN=home/join.txt
+if [ "${1:-}" = join ]; then
+    shift
+    mkdir -p home
+    if [ ! -f "$JOIN" ] || { [ $# -gt 0 ] && [[ "$1" != +* ]]; }; then
+        address=""
+        if [ $# -gt 0 ] && [[ "$1" != +* ]]; then address="$1"; shift; fi
+        if [ -z "$address" ]; then read -rp "Address of the server: " address; fi
+        read -rp "Password of the server: " password
+        (umask 077; printf '%s\n%s\n' "$address" "$password" > "$JOIN")
+    fi
+    JOIN_ARGS=(+connect "$(head -1 "$JOIN")")
+fi
+
 # Optional first argument: name of a mod folder in mods/, or baseq3 for no mod
 MOD_ARGS=(+set fs_game minimods)
 if [ "${1:-}" = baseq3 ]; then
@@ -57,20 +75,47 @@ fi
 
 # Keep configs, screenshots and logs inside the repo (home/, ignored by git)
 mkdir -p home
-# The game can download mod files into home/ when you join someone, and copies
-# there win over the ones in mods/. Set them aside, so that what "git pull" put
-# in mods/ is always what you play.
-for pk3 in mods/*/*.pk3; do
-    [ -f "$pk3" ] || continue
-    mod="$(basename "$(dirname "$pk3")")"
-    name="$(basename "$pk3" .pk3)"
-    for old in "home/$mod/$name.pk3" "home/$mod/$name".*.pk3; do
-        [ -f "$old" ] || continue
-        mkdir -p "home/$mod/old-downloads"
-        mv -f "$old" "home/$mod/old-downloads/"
-        echo "Moved an extra copy out of the way: $old (now in home/$mod/old-downloads/)"
+# When you join someone, the game downloads their version of the mod into home/.
+# Copies there win over the ones in mods/, so keep only the newest: a download
+# stays until "git pull" (or you) put something newer in mods/. The others are
+# moved to home/<mod>/old-downloads/.
+set_aside() {
+    mkdir -p "$1/old-downloads"
+    mv -f "$1/$2" "$1/old-downloads/"
+    echo "Set aside an older download: $1/$2 (now in $1/old-downloads/)"
+}
+for dir in mods/*/; do
+    mod="$(basename "$dir")"
+    for file in "home/$mod"/*.pk3; do
+        # later downloads of X.pk3 are called X.<8 letters and digits>.pk3
+        name="$(basename "$file" .pk3)"
+        if [[ "$name" =~ ^(.+)\.[0-9a-f]{8}$ ]]; then name="${BASH_REMATCH[1]}"; fi
+        first="home/$mod/$name.pk3"
+        newest=""
+        for file in "$first" "home/$mod/$name".????????.pk3; do
+            if [ -f "$file" ] && { [ -z "$newest" ] || [ "$file" -nt "$newest" ]; }; then newest="$file"; fi
+        done
+        for file in "$first" "home/$mod/$name".????????.pk3; do
+            if [ -f "$file" ] && [ "$file" != "$newest" ]; then set_aside "home/$mod" "$(basename "$file")"; fi
+        done
+        if [ -z "$newest" ]; then continue; fi
+        if [ "$newest" != "$first" ]; then mv -f "$newest" "$first"; fi
+        if [ "mods/$mod/$name.pk3" -nt "$first" ]; then set_aside "home/$mod" "$name.pk3"; fi
     done
 done
+
+# Get mod files from the host when you join, and hand them out when you host.
+# sv_dlRate is the speed limit in KB/s for everyone together (the game's own
+# default is 100; it can't do more than about 1000 per player).
+DOWNLOAD_ARGS=(+set cl_allowDownload 1 +set sv_allowDownload 1 +set sv_dlRate 100000)
+
+# Once you've used "join": the server's newest files, now and while you play
+# (live/helper.sh), so it can update the mod in the middle of a match.
+if [ -f "$JOIN" ] && [ "${MOD_ARGS[2]:-}" = minimods ]; then
+    if [ ${#JOIN_ARGS[@]} -gt 0 ]; then live/helper.sh once || true; fi
+    JOIN_ARGS=(+set password "$(sed -n 2p "$JOIN")" "${JOIN_ARGS[@]}")
+    live/helper.sh $$ > home/helper.log 2>&1 &
+fi
 
 # fs_steampath is the engine's extra search path; we point it at mods/ so the
 # game finds your mods there (and lists them in the Mods menu).
@@ -78,4 +123,4 @@ exec ./game/ioquake3.x86_64 \
     +set fs_basepath "$REPO/game" \
     +set fs_homepath "$REPO/home" \
     +set fs_steampath "$REPO/mods" \
-    "${MOD_ARGS[@]}" "$@"
+    "${DOWNLOAD_ARGS[@]}" "${MOD_ARGS[@]}" "${JOIN_ARGS[@]}" "$@"

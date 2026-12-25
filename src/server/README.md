@@ -1,0 +1,42 @@
+# The shared server, and updates during a match
+
+Everybody plays on one server at home. A new version of the mod or the map can go
+live in the middle of a match: the server and all players switch at the same
+moment, and the match continues with the same scores, time, positions, health,
+armor, guns, ammo, power-ups, items and platforms. Everybody's screen stands
+still for roughly half a second. Things in flight, smoke, mines and gore are gone.
+
+| Command | What it does |
+|---|---|
+| `./src/server/setup.sh HOST SUBNET` | install the server (again) |
+| `./src/server/update.sh HOST` | go live with what's in `mods/minimods/` now |
+| `./src/server/update.sh HOST status` | who is playing, and can they get updates? |
+
+Changing the server program itself needs `setup.sh`, and that ends the match.
+
+## What happens in an update
+
+1. `update.sh` copies the two `.pk3` files to `/srv/quake/versions/` on the server.
+2. The server starts the new version next to the match, on a copy of the match.
+   If that doesn't work, it stops here and nobody notices.
+3. The players see nothing of this. The helper next to each game
+   (`live/helper.sh` or `live/helper.ps1`, started by `play.sh` / `play.bat`
+   after the first `join`) downloads the files and says "ready".
+4. If one player isn't ready within 5 seconds, nobody switches. `update.sh` says
+   who and why.
+5. As soon as everybody is ready, the game writes the match to `live.txt`, loads the map again with the
+   new files and reads the match back in (`src/ioq3/code/game/g_live.c`). The
+   players' games find the new files on their own disk.
+
+Someone who was dead gets a normal spawn, and so does someone whose place is
+inside a wall in the new map. In the half second that a player's game is loading,
+they aren't in the match, so they can't be hit.
+
+## On the server
+
+`quake-server.service` runs `quake_server.py` as the user `quake`, which can only
+write in `/srv/quake/state`. Log: `journalctl -u quake-server`. Password and first
+map: `/etc/quake-server/config.json`. Game settings: `server.cfg`. Old versions stay
+in `/srv/quake/versions/` and can be deleted, except the one that's being played.
+UDP port 27960 is the game, TCP port 27960 the downloads. The password travels
+unencrypted (Quake can't do better), so don't use it for anything else.

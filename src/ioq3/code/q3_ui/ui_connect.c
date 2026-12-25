@@ -163,6 +163,14 @@ void UI_DrawConnectScreen( qboolean overlay ) {
 	char			*s;
 	uiClientState_t	cstate;
 	char			info[MAX_INFO_VALUE];
+	int				since;
+
+	// minimods: no loading screen while the server switches to a new version
+	// during a match (cg_info.c)
+	since = trap_Milliseconds() - (int)trap_Cvar_VariableValue( "mm_live" );
+	if ( overlay && trap_Cvar_VariableValue( "mm_live" ) != 0 && since >= 0 && since < 5000 ) {
+		return;
+	}
 
 	Menu_Cache();
 

@@ -458,6 +458,16 @@ qboolean	ConsoleCommand( void ) {
 		return qtrue;
 	}
 
+	// minimods: see g_live.c
+	if ( Q_stricmp( cmd, "live_switch" ) == 0 ) {
+		G_LiveSwitch();
+		return qtrue;
+	}
+	if ( Q_stricmp( cmd, "live_count" ) == 0 ) {
+		G_LiveCountdown();
+		return qtrue;
+	}
+
 	if ( Q_stricmp (cmd, "forceteam") == 0 ) {
 		Svcmd_ForceTeam_f();
 		return qtrue;

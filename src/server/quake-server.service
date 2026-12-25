@@ -1,0 +1,42 @@
+[Unit]
+Description=Quake server (minimods) with live updates
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=quake
+Group=quake
+ExecStart=/usr/bin/python3 -B /srv/quake/bin/quake_server.py run
+Restart=always
+RestartSec=3
+RuntimeDirectory=quake-server
+Nice=-5
+MemoryMax=1500M
+TasksMax=400
+
+# If somebody finds a hole in the game server, this is all they get:
+ProtectSystem=strict
+ReadWritePaths=/srv/quake/state
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallFilter=@system-service
+# Only this computer and the home network (setup.sh fills it in)
+IPAddressDeny=any
+IPAddressAllow=localhost @SUBNET@
+
+[Install]
+WantedBy=multi-user.target

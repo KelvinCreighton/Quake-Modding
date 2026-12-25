@@ -61,12 +61,88 @@ static void CG_DrawLoadingIcons( void ) {
 
 /*
 ======================
+CG_LiveSwitching
+
+minimods: true while the server switches to a new version during a match
+(g_live.c). Then there's no loading screen: the last picture stays.
+======================
+*/
+qboolean CG_LiveSwitching( void ) {
+	char	buf[32];
+	int		since;
+
+	trap_Cvar_VariableStringBuffer( "mm_live", buf, sizeof( buf ) );
+	since = trap_Milliseconds() - atoi( buf );
+	return buf[0] && since >= 0 && since < 5000;
+}
+
+/*
+======================
+CG_LiveSaveView
+
+minimods: the old version leaves where it was looking from, every frame until
+the switch
+======================
+*/
+void CG_LiveSaveView( void ) {
+	refdef_t	*r = &cg.refdef;
+
+	trap_Cvar_Set( "mm_liveview", va( "%f %f %f %f %f %f %f %f", r->vieworg[0], r->vieworg[1], r->vieworg[2],
+		cg.refdefViewAngles[0], cg.refdefViewAngles[1], cg.refdefViewAngles[2], r->fov_x, r->fov_y ) );
+}
+
+/*
+======================
+CG_LiveDrawView
+
+minimods: the new version is loaded, but doesn't know yet what's going on. Draw
+the map from that same place (without this you'd see leftovers from loading).
+======================
+*/
+static void CG_LiveDrawView( void ) {
+	refdef_t	r;
+	vec3_t		angles;
+	char		buf[256], *p;
+	int			i;
+
+	memset( &r, 0, sizeof( r ) );
+	trap_Cvar_VariableStringBuffer( "mm_liveview", buf, sizeof( buf ) );
+	p = buf;
+	for ( i = 0 ; i < 3 ; i++ ) {
+		r.vieworg[i] = atof( COM_Parse( &p ) );
+	}
+	for ( i = 0 ; i < 3 ; i++ ) {
+		angles[i] = atof( COM_Parse( &p ) );
+	}
+	r.fov_x = atof( COM_Parse( &p ) );
+	r.fov_y = atof( COM_Parse( &p ) );
+
+	trap_R_SetColor( colorBlack );
+	trap_R_DrawStretchPic( 0, 0, cgs.glconfig.vidWidth, cgs.glconfig.vidHeight, 0, 0, 0, 0, cgs.media.whiteShader );
+	trap_R_SetColor( NULL );
+	if ( r.fov_x < 1 || r.fov_y < 1 ) {
+		return;
+	}
+	r.width = cgs.glconfig.vidWidth;
+	r.height = cgs.glconfig.vidHeight;
+	r.time = cg.time;
+	AnglesToAxis( angles, r.viewaxis );
+	trap_R_ClearScene();
+	trap_R_RenderScene( &r );
+}
+
+/*
+======================
 CG_LoadingString
 
 ======================
 */
 void CG_LoadingString( const char *s ) {
 	Q_strncpyz( cg.infoScreenText, s, sizeof( cg.infoScreenText ) );
+
+	if ( s[0] && CG_LiveSwitching() ) {
+		return;
+	}
 
 	trap_UpdateScreen();
 }
@@ -154,6 +230,13 @@ void CG_DrawInformation( void ) {
 	qhandle_t	levelshot;
 	qhandle_t	detail;
 	char		buf[1024];
+
+	if ( CG_LiveSwitching() ) {		// minimods
+		if ( !cg.infoScreenText[0] ) {
+			CG_LiveDrawView();
+		}
+		return;
+	}
 
 	info = CG_ConfigString( CS_SERVERINFO );
 	sysInfo = CG_ConfigString( CS_SYSTEMINFO );
