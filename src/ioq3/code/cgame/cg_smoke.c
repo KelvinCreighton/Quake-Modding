@@ -17,7 +17,7 @@
 #define PUFF_TINT_G			0.89f
 #define PUFF_TINT_B			1.0f
 #define SMOKE_MAX_HAZE		0.7f	// thickest the haze over your view gets
-#define MAX_SMOKE_CLOUDS	64
+#define MAX_SMOKE_CLOUDS	128
 
 typedef struct {
 	int			entityNum;

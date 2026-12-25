@@ -16,6 +16,13 @@ fi
 
 # Full compiler output goes to src/ioq3/build/build.log; problems are shown.
 mkdir -p "$SRC/build"
+# make doesn't always notice a changed .h file (settings like SMOKE_TIME live
+# there), so then compile all the game code again. It only takes seconds.
+for qvm in "$SRC"/build/release-*/baseq3/vm/qagame.qvm; do
+    if [ -f "$qvm" ] && [ -n "$(find "$SRC/code" -name '*.h' -newer "$qvm" -print -quit)" ]; then
+        rm -rf "$(dirname "$(dirname "$qvm")")"
+    fi
+done
 LOG="$SRC/build/build.log"
 set +e
 make -C "$SRC" -j"$(nproc)" \

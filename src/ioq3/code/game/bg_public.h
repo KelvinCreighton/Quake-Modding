@@ -300,7 +300,7 @@ typedef enum {
 #define FREEZE_AMMO			10		// shots per pickup
 
 // minimods: smoke launcher settings (mm_smoke). Everything else is the grenade launcher
-#define SMOKE_TIME			5000	// ms the smoke lasts, from the explosion until it's gone
+#define SMOKE_TIME			15000	// ms the smoke lasts, from the explosion until it's gone
 #define SMOKE_GROW_TIME		500		// ms it takes to spread out (part of SMOKE_TIME)
 #define SMOKE_FADE_TIME		800		// ms it takes to fade away at the end (part of SMOKE_TIME)
 #define SMOKE_RADIUS		200		// size of the cloud (the explosion itself reaches 150)
