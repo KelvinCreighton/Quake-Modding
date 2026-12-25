@@ -25,6 +25,8 @@ STATUS_RE = re.compile(r"^\s*(\d+)\s+(-?\d+)\s+(\S+)\s+(.*?)\s*(?:\^7)?(\S+)\s+(
 with open(CONFIG) as f:
     config = json.load(f)
 PORT = config.get("port", 27960)
+SLEEP_AFTER = config.get("sleep_after", 300)    # seconds without players; 0 = never sleep
+OOB = b"\xff\xff\xff\xff"                       # starts every Quake packet outside a match
 SOCKET = config.get("socket", "/run/quake-server/control.sock")
 
 
@@ -42,6 +44,18 @@ def version_files(version):
                 data = f.read()
             out.append({"name": name, "size": len(data), "sha": hashlib.sha256(data).hexdigest()})
     return out
+
+
+def ask_port(question):
+    """Ask the running game something over the network, like a player's server list
+    does. The answer has the word SLEEPER where a player's own code goes."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(1)
+        try:
+            s.sendto(OOB + question + b" SLEEPER", ("127.0.0.1", PORT))
+            return s.recv(8192)
+        except OSError:
+            return None
 
 
 class Game:
@@ -183,8 +197,9 @@ class Server:
         self.busy = threading.Lock()
         self.next = None
         self.files = {}
-        self.stopping = False
-        self.game = None
+        self.game = None                    # None: asleep, or just being restarted
+        self.asleep = False
+        self.changing = threading.RLock()   # starting, stopping, falling asleep, waking up
 
     def version(self):
         return os.path.basename(os.readlink(CURRENT))
@@ -212,18 +227,66 @@ class Server:
         threading.Thread(target=self.web, daemon=True).start()
         threading.Thread(target=self.control, daemon=True).start()
         fails = 0
-        while not self.stopping:
-            log("starting version", self.version())
-            began = time.time()
-            self.start_game()
-            game = self.game
-            while game is self.game and game.alive():
-                time.sleep(0.5)
-            if game is not self.game:
+        while True:
+            with self.changing:
+                log("starting version", self.version())
+                began = time.time()
+                self.start_game()
+            self.watch()
+            if self.asleep:
+                self.sleep()
+                fails = 0
                 continue
             fails = fails + 1 if time.time() - began < 20 else 0
             log("the game stopped by itself; starting it again")
             time.sleep(min(2 + 5 * fails, 60))
+
+    def watch(self):
+        """Returns when the game has stopped, or when it was put to sleep"""
+        last_player = last_look = time.time()
+        while True:
+            time.sleep(0.5)
+            with self.changing:
+                if not self.game.alive():
+                    return
+            if not SLEEP_AFTER or time.time() - last_look < min(10, SLEEP_AFTER / 3):
+                continue
+            last_look = time.time()
+            info = ask_port(b"getinfo")
+            if not info or self.busy.locked() or not re.search(rb"\\g_humanplayers\\0(\\|$)", info):
+                last_player = time.time()       # somebody is there (or we can't tell)
+            elif time.time() - last_player >= SLEEP_AFTER:
+                status = ask_port(b"getstatus")
+                with self.changing:
+                    if status and not self.busy.locked():
+                        self.answers = {b"getinfo": info, b"getstatus": status}
+                        self.asleep = True
+                        self.game.stop()
+                        self.game = None
+                        return
+
+    def sleep(self):
+        """The game is off. Answer the server lists for it, until somebody joins."""
+        log(f"nobody played for {SLEEP_AFTER} seconds: asleep until somebody joins")
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.bind(("0.0.0.0", PORT))
+            while True:
+                try:
+                    data, who = s.recvfrom(2048)
+                    if not data.startswith(OOB):
+                        continue
+                    words = data[4:].split()
+                    if words[:1] == [b"getchallenge"]:      # the first step of joining
+                        break
+                    if words and words[0] in self.answers:
+                        code = words[1] if len(words) > 1 else b""
+                        if len(code) <= 128 and not re.search(rb'[\\";]', code):
+                            s.sendto(self.answers[words[0]].replace(b"SLEEPER", code), who)
+                except OSError:
+                    time.sleep(0.1)
+        log("somebody joins: waking up")
+        with self.changing:
+            self.asleep = False
 
     # ---- files and reports for the helpers ----
 
@@ -339,8 +402,12 @@ class Server:
                 say(f"FAILED: unexpected problem in the server program: {type(e).__name__}: {e}")
 
     def tell_status(self, say):
-        players = self.game.players()
         say(f"version: {self.version()}")
+        game = self.game
+        if not game:
+            say("players: 0 (asleep, wakes up when somebody joins)" if self.asleep else "the game is just starting")
+            return
+        players = game.players()
         if players is None:
             say("the game server doesn't answer")
             return
@@ -363,11 +430,12 @@ class Server:
                 return f"{f['name']} is damaged ({bad})"
         if not self.manifest(version):
             return "it has no files"
-        self.game.ask("live_switch test")
+        if self.game:
+            self.game.ask("live_switch test")
         with tempfile.TemporaryDirectory(dir=STATE) as home:
             os.makedirs(f"{home}/{MOD}")
             saved = f"{HOME}/{MOD}/live.txt"
-            live = os.path.exists(saved)
+            live = self.game is not None and os.path.exists(saved)
             if live:
                 shutil.copy(saved, f"{home}/{MOD}/live.txt")
             test = Game(f"{VERSIONS}/{version}", home, [
@@ -389,7 +457,20 @@ class Server:
             return say(f"FAILED: there is no version {version}")
         if version == old:
             return say(f"FAILED: {version} is already being played")
+        if self.asleep:
+            say("the server is asleep: testing the new version...")
+            wrong = self.test_version(version, config["map"], say)
+            if wrong:
+                return say(f"FAILED: {wrong}. The server stays on {old}.")
+            with self.changing:
+                if self.asleep:
+                    self.point_to(version)
+                    return say(f"DONE: {version} starts when somebody joins")
+            say("somebody just woke the server up")
+            time.sleep(4)
         game = self.game
+        if not game:
+            return say("FAILED: the game is just starting, try again in a few seconds")
         lines = game.ask("status")
         mapname = next((l.split()[1] for l in lines or [] if l.startswith("map: ")), None)
         if not mapname:
@@ -439,8 +520,10 @@ class Server:
                 game.type(f"set mm_live 1; map {mapname}")
             back = game.wait("^LIVE loaded", game.count, 15) if game.alive() else None
             if not back:
-                self.start_game(mapname, live=True)
-                game.p.kill()
+                with self.changing:
+                    game.p.kill()       # first, or the new one can't have its port
+                    game.p.wait()
+                    self.start_game(mapname, live=True)
             return say(f"FAILED: the new version broke while starting, so the server is back on {old} with the "
                        f"same match. Players may have been disconnected and have to join again. ({tail})")
         if loaded[1][1] != "loaded":

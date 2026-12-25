@@ -32,6 +32,14 @@ Someone who was dead gets a normal spawn, and so does someone whose place is
 inside a wall in the new map. In the half second that a player's game is loading,
 they aren't in the match, so they can't be hit.
 
+## Sleeping
+
+After 5 minutes without players the game program stops. `quake_server.py` then answers
+the players' server lists itself, so the server stays in the Multiplayer list, and
+starts the game again when somebody joins. That takes about 3 seconds, and it's a
+new match. An update while it sleeps is tested right away and used from the next start.
+Other time: `"sleep_after": SECONDS` in `config.json` (0 = never sleep).
+
 ## On the server
 
 `quake-server.service` runs `quake_server.py` as the user `quake`, which can only
