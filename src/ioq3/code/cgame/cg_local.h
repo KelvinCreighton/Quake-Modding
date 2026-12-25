@@ -234,7 +234,9 @@ typedef enum {
 	LEF_SOUND1			 = 0x0004,			// sound 1 for kamikaze
 	LEF_SOUND2			 = 0x0008,			// sound 2 for kamikaze
 	LEF_GORE			 = 0x0010,			// minimods: gib from cg_gore.c
-	LEF_BURNT			 = 0x0020			// minimods: and it's burnt
+	LEF_BURNT			 = 0x0020,			// minimods: and it's burnt
+	LEF_PINNED			 = 0x0040,			// minimods: stays on the wall it hits
+	LEF_HEAD			 = 0x0080			// minimods: somebody's head
 } leFlag_t;
 
 typedef enum {
@@ -1709,8 +1711,11 @@ void		CG_AddGore( void );
 void		CG_DrawGoreScreen( void );
 void		CG_GoreDeath( centity_t *cent, int killer );
 qboolean	CG_GoreGibPlayer( centity_t *cent, int killer );
+void		CG_GorePain( int clientNum );
 void		CG_GoreHit( const vec3_t origin, int entityNum );
-void		CG_GoreCorpse( centity_t *cent, refEntity_t *legs, refEntity_t *torso, refEntity_t *head );
+qboolean	CG_GoreCorpse( centity_t *cent, refEntity_t *legs, refEntity_t *torso, refEntity_t *head );
+qboolean	CG_GoreHeadless( centity_t *cent );
+void		CG_GoreGibScale( localEntity_t *le );
 void		CG_GoreGibTrail( localEntity_t *le );
 qboolean	CG_GoreGibHit( localEntity_t *le, trace_t *tr );
 qboolean	CG_GoreGibStuck( localEntity_t *le );

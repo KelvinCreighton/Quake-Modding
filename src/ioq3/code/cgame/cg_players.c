@@ -2341,7 +2341,9 @@ void CG_Player( centity_t *cent ) {
 	legs.renderfx = renderfx;
 	VectorCopy (legs.origin, legs.oldorigin);	// don't positionally lerp at all
 
-	CG_GoreCorpse( cent, &legs, &torso, &head );	// minimods: burnt or melting
+	if ( CG_GoreCorpse( cent, &legs, &torso, &head ) ) {	// minimods: burnt or melting
+		return;
+	}
 
 	CG_AddRefEntityWithPowerups( &legs, &cent->currentState, ci->team );
 
@@ -2593,7 +2595,9 @@ void CG_Player( centity_t *cent ) {
 	head.shadowPlane = shadowPlane;
 	head.renderfx = renderfx;
 
-	CG_AddRefEntityWithPowerups( &head, &cent->currentState, ci->team );
+	if ( !CG_GoreHeadless( cent ) ) {	// minimods: cut off
+		CG_AddRefEntityWithPowerups( &head, &cent->currentState, ci->team );
+	}
 
 #ifdef MISSIONPACK
 	CG_BreathPuffs(cent, &head);

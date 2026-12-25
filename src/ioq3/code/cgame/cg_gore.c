@@ -7,23 +7,30 @@
 
 #include "cg_local.h"
 
-#define MAX_DROPS			768		// blood in the air
-#define MAX_DECALS			640		// polygons of blood on surfaces
-#define BIG_DECALS			160		// of those, kept for pools and big splats
-#define MAX_DRIPS			128		// blood running down walls
-#define MAX_POOLS			32
+#define GORE_AMOUNT			2		// how much of everything (1 = half as much)
+
+#define MAX_DROPS			2048	// blood in the air
+#define MAX_DECALS			2048	// polygons of blood on surfaces
+#define BIG_DECALS			320		// of those, kept for pools and big splats
+#define MAX_DRIPS			320		// blood running down walls
+#define MAX_POOLS			64
 #define MAX_BLEEDERS		16		// fresh corpses
 #define MAX_IMPLOSIONS		8
-#define MAX_SCREEN_BLOOD	16
+#define MAX_SCREEN_BLOOD	32
 
 #define DECAL_TIME			30000	// ms blood stays
 #define DECAL_FADE			3000
 #define DROP_GRAVITY		800
-#define POOL_RADIUS			46.0f
+#define POOL_RADIUS			65.0f
 #define IMPLODE_TIME		1000	// ms the black hole takes to swallow a body
 #define IMPLODE_PIECES		11
 #define MELT_START			500		// ms after death that a plasma victim starts melting
 #define MELT_TIME			2000
+#define ASH_START			2200	// ms after death that a lightning victim crumbles
+#define ASH_TIME			1800
+#define TWITCH_TIME			1500	// ms the current keeps the body moving
+#define WOUND_TIME			5000	// ms somebody who got hit leaves a trail
+#define KICK_DIST			30		// this close to a loose piece kicks it
 #define FOOTPRINTS			16		// steps before shoes are clean
 #define SCREEN_BLOOD_TIME	3500
 
@@ -39,6 +46,7 @@ typedef struct {
 	int			endTime;		// 0 = unused
 	int			growTime;		// ms to reach full size
 	int			numVerts;
+	qboolean	ash;			// black instead of red
 	vec3_t		xyz[MAX_VERTS_ON_POLY];
 	float		st[MAX_VERTS_ON_POLY][2];
 } goreDecal_t;
@@ -65,6 +73,7 @@ typedef struct {
 	float		yaw;
 	vec3_t		org;
 	qboolean	pooled;
+	qboolean	ashed;
 } goreBleeder_t;
 
 typedef struct {
@@ -101,6 +110,9 @@ static int				nextImplosion;
 static goreScreen_t		screenBlood[MAX_SCREEN_BLOOD];
 static int				nextScreen;
 static goreShoes_t		shoes[MAX_CLIENTS];
+static int				woundedUntil[MAX_CLIENTS];
+static int				nextWoundDrop[MAX_CLIENTS];
+static qboolean			decalAsh;		// what CG_GoreDecal is making
 
 // when did each corpse die? (corpses change entity number when the player respawns)
 static int				clientDeathTime[MAX_CLIENTS];
@@ -136,6 +148,7 @@ static void CG_FinishDecal( goreDecal_t *d, int growTime ) {
 	d->startTime = cg.time;
 	d->endTime = cg.time + DECAL_TIME;
 	d->growTime = growTime;
+	d->ash = decalAsh;
 }
 
 /*
@@ -239,7 +252,7 @@ CG_GoreDrip
 Blood running down a wall from here
 =================
 */
-static void CG_GoreDrip( const vec3_t origin, const vec3_t normal, float maxLength ) {
+static goreDrip_t *CG_GoreDrip( const vec3_t origin, const vec3_t normal, float maxLength ) {
 	goreDrip_t	*d;
 	trace_t		tr;
 	vec3_t		down, p, q;
@@ -248,7 +261,7 @@ static void CG_GoreDrip( const vec3_t origin, const vec3_t normal, float maxLeng
 	VectorSet( down, 0, 0, -1 );
 	VectorMA( down, normal[2], normal, down );
 	if ( VectorNormalize( down ) < 0.5f ) {
-		return;		// not steep enough to run
+		return NULL;		// not steep enough to run
 	}
 	// how far down does the wall go?
 	VectorMA( origin, 1, normal, p );
@@ -266,7 +279,7 @@ static void CG_GoreDrip( const vec3_t origin, const vec3_t normal, float maxLeng
 	}
 	len -= 6;
 	if ( len < 6 ) {
-		return;
+		return NULL;
 	}
 	d = &drips[nextDrip];
 	nextDrip = ( nextDrip + 1 ) % MAX_DRIPS;
@@ -274,9 +287,34 @@ static void CG_GoreDrip( const vec3_t origin, const vec3_t normal, float maxLeng
 	VectorCopy( down, d->down );
 	CrossProduct( normal, down, d->side );
 	d->length = len;
-	d->width = 0.6f + random() * 1.1f;
+	d->width = 0.4f + random() * 0.8f;
 	d->startTime = cg.time + rand() % 500;
 	d->endTime = cg.time + DECAL_TIME;
+	return d;
+}
+
+// how much of its length a run of blood has covered: quick at first, then it creeps
+static float CG_DripLength( float length, int age ) {
+	float	f;
+
+	f = 1 - age / 5000.0f;
+	if ( f < 0 ) {
+		f = 0;
+	}
+	return length * ( 1 - f * f * f );
+}
+
+// a stain on the floor below origin that isn't a pool
+static void CG_GoreDecal2Floor( const vec3_t origin, float radius, int growTime ) {
+	trace_t		tr;
+	vec3_t		end;
+
+	VectorCopy( origin, end );
+	end[2] -= 72;
+	CG_Trace( &tr, origin, NULL, NULL, end, -1, CONTENTS_SOLID );
+	if ( !tr.startsolid && tr.fraction < 1 ) {
+		CG_GoreDecal( tr.endpos, tr.plane.normal, NULL, radius, radius, growTime, qtrue );
+	}
 }
 
 static void CG_GorePool( const vec3_t origin, float radius, int growTime ) {
@@ -326,6 +364,7 @@ static void CG_GoreSpray( const vec3_t org, const vec3_t dir, float spread, floa
 	int		i, j;
 	vec3_t	v;
 
+	count *= GORE_AMOUNT;
 	while ( count-- > 0 ) {
 		for ( j = 0 ; j < 3 ; j++ ) {
 			v[j] = crandom();
@@ -340,6 +379,69 @@ static void CG_GoreSpray( const vec3_t org, const vec3_t dir, float spread, floa
 		}
 		VectorScale( v, minSpeed + random() * ( maxSpeed - minSpeed ), v );
 		CG_GoreDrop( org, v, 0.5f + random() * 1.3f, 0 );
+	}
+}
+
+// blood that went up high comes down as rain
+static void CG_GoreRain( const vec3_t org, float radius, int count ) {
+	vec3_t	top, spot, vel;
+	trace_t	tr;
+
+	VectorCopy( org, top );
+	top[2] += 300;
+	CG_Trace( &tr, org, NULL, NULL, top, -1, CONTENTS_SOLID );
+	if ( tr.startsolid ) {
+		return;
+	}
+	count *= GORE_AMOUNT;
+	while ( count-- > 0 ) {
+		VectorCopy( tr.endpos, spot );
+		spot[0] += crandom() * radius;
+		spot[1] += crandom() * radius;
+		spot[2] -= 6;
+		VectorSet( vel, crandom() * 25, crandom() * 25, -60 );
+		CG_GoreDrop( spot, vel, 0.5f + random() * 0.9f, 500 + rand() % 2400 );
+	}
+}
+
+// long splashes over the floor, away from the middle
+static void CG_GoreStreaks( const vec3_t org, int count, float length ) {
+	int		i;
+	float	angle, len;
+	vec3_t	dir, spot, end;
+	trace_t	tr;
+
+	count *= GORE_AMOUNT;
+	for ( i = 0 ; i < count ; i++ ) {
+		angle = ( i + random() * 0.7f ) * 2 * M_PI / count;
+		len = length * ( 0.45f + random() * 0.55f );
+		VectorSet( dir, cos( angle ), sin( angle ), 0 );
+		VectorMA( org, len * 1.1f, dir, spot );
+		CG_Trace( &tr, org, NULL, NULL, spot, -1, CONTENTS_SOLID );
+		if ( tr.fraction < 1 ) {
+			continue;
+		}
+		VectorCopy( spot, end );
+		end[2] -= 72;
+		CG_Trace( &tr, spot, NULL, NULL, end, -1, CONTENTS_SOLID );
+		if ( tr.fraction < 1 && !tr.startsolid && !( tr.surfaceFlags & SURF_NOIMPACT ) ) {
+			CG_GoreDecal( tr.endpos, tr.plane.normal, dir, len, 5 + random() * 6, 250, qtrue );
+		}
+	}
+}
+
+// a cloud of blood too fine to fall
+static void CG_GoreMist( const vec3_t org, int count, float radius ) {
+	vec3_t			spot, vel;
+	localEntity_t	*le;
+
+	count *= GORE_AMOUNT;
+	while ( count-- > 0 ) {
+		VectorSet( spot, org[0] + crandom() * radius, org[1] + crandom() * radius, org[2] + crandom() * radius * 0.7f );
+		VectorSet( vel, crandom() * 45, crandom() * 45, 10 + random() * 35 );
+		le = CG_SmokePuff( spot, vel, 26 + random() * 22, 0.55f, 0.02f, 0.02f, 0.45f, 1300 + random() * 1300, cg.time, 0, 0,
+			cgs.media.smokePuffShader );
+		le->refEntity.rotation = rand() % 360;
 	}
 }
 
@@ -422,22 +524,26 @@ static void CG_RunDrops( float dt ) {
 		} else if ( len > 14 ) {
 			len = 14;
 		}
+		VectorSubtract( d->org, cg.refdef.vieworg, view );
+		// smaller right in front of your eyes, where it would be a big triangle
+		width = ( VectorLength( view ) - 20 ) / 180;
+		if ( width <= 0 || DotProduct( view, cg.refdef.viewaxis[0] ) < 0 ) {
+			continue;		// too close or behind you
+		}
+		if ( width > 1 ) {
+			width = 1;
+		}
+		len *= 0.3f + 0.7f * width;
+		width *= d->size;
 		VectorNormalize2( d->vel, tail );
 		if ( VectorLength( tail ) < 0.5f ) {
 			VectorSet( tail, 0, 0, -1 );
 		}
 		VectorMA( d->org, -len, tail, tail );
-		VectorSubtract( d->org, cg.refdef.vieworg, view );
 		CrossProduct( d->vel, view, side );
 		if ( VectorNormalize( side ) < 0.01f ) {
 			continue;
 		}
-		// thinner right in front of your eyes, where it would be a big triangle
-		width = VectorLength( view ) / 150;
-		if ( width > 1 ) {
-			width = 1;
-		}
-		width *= d->size;
 		CG_AddGoreQuad( cgs.media.bloodDropShader, tail, d->org, side, width * 0.25f, width * 0.7f, 130, 235 );
 	}
 }
@@ -447,6 +553,7 @@ static void CG_AddDecals( void ) {
 	goreDecal_t	*d;
 	polyVert_t	v[MAX_VERTS_ON_POLY];
 	float		grow, shade, alpha;
+	vec3_t		delta;
 
 	for ( i = 0, d = decals ; i < MAX_DECALS ; i++, d++ ) {
 		if ( !d->endTime ) {
@@ -454,6 +561,11 @@ static void CG_AddDecals( void ) {
 		}
 		if ( cg.time >= d->endTime ) {
 			d->endTime = 0;
+			continue;
+		}
+		// behind you? (its corners can't be further than this from the first)
+		VectorSubtract( d->xyz[0], cg.refdef.vieworg, delta );
+		if ( DotProduct( delta, cg.refdef.viewaxis[0] ) < -300 ) {
 			continue;
 		}
 		age = cg.time - d->startTime;
@@ -470,7 +582,7 @@ static void CG_AddDecals( void ) {
 			VectorCopy( d->xyz[j], v[j].xyz );
 			v[j].st[0] = 0.5f + ( d->st[j][0] - 0.5f ) / grow;
 			v[j].st[1] = 0.5f + ( d->st[j][1] - 0.5f ) / grow;
-			v[j].modulate[0] = v[j].modulate[1] = v[j].modulate[2] = 255 * shade;
+			v[j].modulate[0] = v[j].modulate[1] = v[j].modulate[2] = d->ash ? 14 : 255 * shade;
 			v[j].modulate[3] = 255 * alpha;
 		}
 		trap_R_AddPolyToScene( cgs.media.bloodDecalShader, d->numVerts, v );
@@ -488,11 +600,7 @@ static void CG_AddDrips( void ) {
 			continue;
 		}
 		age = cg.time - d->startTime;
-		f = age / 5000.0f;			// quick at first, then it creeps
-		if ( f > 1 ) {
-			f = 1;
-		}
-		len = d->length * ( 1 - ( 1 - f ) * ( 1 - f ) * ( 1 - f ) );
+		len = CG_DripLength( d->length, age );
 		alpha = 1;
 		if ( d->endTime - cg.time < DECAL_FADE ) {
 			alpha = (float)( d->endTime - cg.time ) / DECAL_FADE;
@@ -500,6 +608,11 @@ static void CG_AddDrips( void ) {
 		VectorMA( d->start, len, d->down, end );
 		VectorMA( end, d->width * 1.6f, d->down, tip );
 		f = 110 - 60.0f * age / DECAL_TIME;
+		if ( d->width > 2 ) {
+			// a smear from something sliding down: ragged, like the stains
+			CG_AddGoreQuad( cgs.media.bloodDecalShader, d->start, tip, d->side, d->width * 1.3f, d->width * 2, f * 2.2f, 255 * alpha );
+			continue;
+		}
 		CG_AddGoreQuad( cgs.media.bloodDripShader, d->start, end, d->side, d->width * 0.45f, d->width, f, 225 * alpha );
 		CG_AddGoreQuad( cgs.media.bloodDripShader, end, tip, d->side, d->width, d->width * 0.3f, f, 225 * alpha );
 	}
@@ -532,6 +645,7 @@ static void CG_GoreScreen( const vec3_t org, float range, int count ) {
 	if ( tr.fraction < 1 ) {
 		return;
 	}
+	count *= GORE_AMOUNT;
 	while ( count-- > 0 ) {
 		s = &screenBlood[nextScreen];
 		nextScreen = ( nextScreen + 1 ) % MAX_SCREEN_BLOOD;
@@ -616,7 +730,7 @@ static qhandle_t CG_GibModel( int i ) {
 }
 
 // burnt gibs are black and leave smoke instead of blood
-static void CG_GoreGib( const vec3_t org, const vec3_t vel, int model, qboolean burnt ) {
+static localEntity_t *CG_GoreGib( const vec3_t org, const vec3_t vel, int model, qboolean burnt ) {
 	localEntity_t	*le;
 	refEntity_t		*re;
 	int				i;
@@ -651,6 +765,62 @@ static void CG_GoreGib( const vec3_t org, const vec3_t vel, int model, qboolean 
 	le->bounceFactor = 0.45f;
 	le->leBounceSoundType = LEBS_BLOOD;
 	le->leMarkType = burnt ? LEMT_BURN : LEMT_BLOOD;
+	return le;
+}
+
+// le->radius of a gib is its size (0 = normal). Turning it resets that, so
+// this is called again after every turn
+void CG_GoreGibScale( localEntity_t *le ) {
+	int		i;
+
+	if ( !le->radius ) {
+		return;
+	}
+	for ( i = 0 ; i < 3 ; i++ ) {
+		VectorScale( le->refEntity.axis[i], le->radius, le->refEntity.axis[i] );
+	}
+	le->refEntity.nonNormalizedAxes = qtrue;
+}
+
+// small lumps of meat, mostly following dir
+static void CG_GoreChunks( const vec3_t org, const vec3_t dir, float speed, float sideways, int count, int flags ) {
+	localEntity_t	*le;
+	vec3_t			v;
+
+	count *= GORE_AMOUNT;
+	while ( count-- > 0 ) {
+		VectorScale( dir, speed * ( 0.5f + random() ), v );
+		v[0] += crandom() * sideways;
+		v[1] += crandom() * sideways;
+		v[2] += crandom() * sideways * 0.6f + 90;
+		le = CG_GoreGib( org, v, 2 + ( rand() & 1 ), qfalse );		// abdomen or intestine
+		le->radius = 0.25f + random() * 0.3f;
+		le->leFlags |= flags;
+	}
+}
+
+// their own head
+static void CG_GoreHead( const vec3_t org, const vec3_t dir, int clientNum ) {
+	localEntity_t	*le;
+	clientInfo_t	*ci;
+	vec3_t			v, spot;
+
+	ci = &cgs.clientinfo[clientNum];
+	if ( !ci->infoValid || !ci->headModel ) {
+		return;
+	}
+	VectorCopy( org, spot );
+	spot[2] += 26;
+	VectorScale( dir, 130, v );
+	v[0] += crandom() * 50;
+	v[1] += crandom() * 50;
+	v[2] = 290 + random() * 90;
+	le = CG_GoreGib( spot, v, 0, qfalse );
+	le->refEntity.hModel = ci->headModel;
+	le->refEntity.customSkin = ci->headSkin;
+	le->leFlags |= LEF_HEAD;
+	le->endTime = cg.time + 25000;
+	le->bounceFactor = 0.55f;
 }
 
 static void CG_GoreGibs( const vec3_t org, const vec3_t push, float sideways, float up,
@@ -658,6 +828,7 @@ static void CG_GoreGibs( const vec3_t org, const vec3_t push, float sideways, fl
 	int		i;
 	vec3_t	v;
 
+	count *= GORE_AMOUNT;
 	for ( i = 0 ; i < count ; i++ ) {
 		v[0] = crandom() * sideways + push[0];
 		v[1] = crandom() * sideways + push[1];
@@ -671,7 +842,10 @@ void CG_GoreGibTrail( localEntity_t *le ) {
 	vec3_t	vel, up;
 	int		step;
 
-	step = ( le->leFlags & LEF_BURNT ) ? 90 : 55;
+	step = ( ( le->leFlags & LEF_BURNT ) ? 90 : 55 ) / GORE_AMOUNT;
+	if ( le->radius ) {
+		step *= 3;		// a small lump
+	}
 	if ( cg.time / step == ( cg.time - cg.frametime ) / step ) {
 		return;
 	}
@@ -690,27 +864,46 @@ void CG_GoreGibTrail( localEntity_t *le ) {
 
 // a gib hits something. qtrue = it stuck there
 qboolean CG_GoreGibHit( localEntity_t *le, trace_t *tr ) {
-	float	r;
+	float		r;
+	goreDrip_t	*d;
 
 	if ( le->leMarkType != LEMT_BLOOD ) {
 		return qfalse;
 	}
 	le->leMarkType = LEMT_NONE;		// one splat each
 	r = 12 + random() * 16;
+	if ( le->radius ) {
+		r *= 0.6f;
+	}
 	CG_GoreDecal( tr->endpos, tr->plane.normal, NULL, r, r, 0, qfalse );
 	CG_GoreSpray( le->refEntity.origin, tr->plane.normal, 0.9f, 40, 160, 4 );
 
-	if ( tr->plane.normal[2] > 0.3f || random() > 0.5f ) {
+	if ( ( tr->surfaceFlags & SURF_NOIMPACT ) || tr->plane.normal[2] > 0.3f
+		|| ( random() > 0.6f && !( le->leFlags & LEF_PINNED ) ) ) {
 		return qfalse;
 	}
-	// stuck to the wall or ceiling for a moment
-	CG_GoreDrip( tr->endpos, tr->plane.normal, 40 + random() * 50 );
+	// stuck to the wall or ceiling for a moment. It slides down slowly and
+	// leaves a smear (a wide run of blood that grows just as fast)
+	d = CG_GoreDrip( tr->endpos, tr->plane.normal, 40 + random() * 50 );
+	le->color[0] = 0;
+	if ( d ) {
+		d->startTime = cg.time;
+		if ( !( le->leFlags & LEF_PINNED ) ) {
+			d->width = le->radius ? 2.5f : 5;
+			le->color[0] = d->length;
+			le->lifeRate = cg.time;
+			VectorCopy( d->down, le->angles.trBase );
+		}
+	}
 	CG_FragmentBounceSound( le, tr );
 	VectorMA( tr->endpos, 2, tr->plane.normal, le->pos.trBase );
 	VectorCopy( le->pos.trBase, le->refEntity.origin );
 	VectorClear( le->pos.trDelta );
 	le->pos.trType = TR_STATIONARY;
-	le->fadeInTime = cg.time + 700 + rand() % 2500;		// when it lets go
+	le->fadeInTime = cg.time + 1200 + rand() % 3500;		// when it lets go
+	if ( le->leFlags & LEF_PINNED ) {
+		le->fadeInTime = le->endTime + 1;	// never
+	}
 	return qtrue;
 }
 
@@ -720,6 +913,10 @@ qboolean CG_GoreGibStuck( localEntity_t *le ) {
 		return qfalse;
 	}
 	if ( cg.time < le->fadeInTime ) {
+		if ( le->color[0] > 0 ) {
+			VectorMA( le->pos.trBase, CG_DripLength( le->color[0], cg.time - (int)le->lifeRate ),
+				le->angles.trBase, le->refEntity.origin );
+		}
 		return qtrue;
 	}
 	le->fadeInTime = 0;
@@ -729,6 +926,82 @@ qboolean CG_GoreGibStuck( localEntity_t *le ) {
 	VectorClear( le->pos.trDelta );
 	le->leFlags &= ~LEF_TUMBLE;
 	return qfalse;
+}
+
+/*
+=================
+CG_GoreKick
+
+Heads and other pieces on the floor get kicked around by whoever runs into them
+=================
+*/
+static void CG_GoreKick( void ) {
+	int				i, n, num;
+	centity_t		*cent;
+	localEntity_t	*le;
+	vec3_t			org[MAX_CLIENTS], vel[MAX_CLIENTS], angles;
+
+	n = 0;
+	for ( i = -1 ; i < cg.snap->numEntities && n < MAX_CLIENTS ; i++ ) {
+		if ( i < 0 ) {
+			if ( cg.predictedPlayerState.pm_type != PM_NORMAL ) {
+				continue;
+			}
+			VectorCopy( cg.predictedPlayerState.origin, org[n] );
+			VectorCopy( cg.predictedPlayerState.velocity, vel[n] );
+		} else {
+			num = cg.snap->entities[i].number;
+			cent = &cg_entities[num];
+			if ( cent->currentState.eType != ET_PLAYER || num == cg.snap->ps.clientNum
+				|| ( cent->currentState.eFlags & EF_DEAD ) ) {
+				continue;
+			}
+			VectorCopy( cent->lerpOrigin, org[n] );
+			VectorCopy( cent->currentState.pos.trDelta, vel[n] );
+		}
+		vel[n][2] = 0;
+		org[n][2] -= 20;		// feet
+		if ( VectorLength( vel[n] ) > 120 ) {
+			n++;
+		}
+	}
+	for ( le = cg_activeLocalEntities.next ; le != &cg_activeLocalEntities ; le = le->next ) {
+		if ( le->leType != LE_FRAGMENT || !( le->leFlags & LEF_GORE )
+			|| le->fadeInTime ) {
+			continue;
+		}
+		if ( le->pos.trType == TR_STATIONARY && ( le->leFlags & LEF_HEAD ) && ( le->leFlags & LEF_TUMBLE ) ) {
+			// came to rest: stand it up, looking at somebody
+			le->leFlags &= ~LEF_TUMBLE;
+			VectorSet( angles, 0, random() * 360, 0 );
+			AnglesToAxis( angles, le->refEntity.axis );
+			le->refEntity.origin[2] += 2;
+		}
+		if ( le->pos.trType != TR_STATIONARY && cg.time - le->angles.trTime < 600 ) {
+			continue;		// just came off somebody, or just got kicked
+		}
+		for ( i = 0 ; i < n ; i++ ) {
+			if ( fabs( le->refEntity.origin[2] - org[i][2] ) > 24
+				|| Distance( le->refEntity.origin, org[i] ) > KICK_DIST ) {
+				continue;
+			}
+			le->refEntity.origin[2] += 2;
+			VectorCopy( le->refEntity.origin, le->pos.trBase );
+			VectorScale( vel[i], 1.1f + random() * 0.5f, le->pos.trDelta );
+			le->pos.trDelta[0] += crandom() * 60;
+			le->pos.trDelta[1] += crandom() * 60;
+			le->pos.trDelta[2] = 130 + random() * 110;
+			le->pos.trType = TR_GRAVITY;
+			le->pos.trTime = cg.time;
+			le->leFlags |= LEF_TUMBLE;
+			le->angles.trTime = cg.time;
+			le->leBounceSoundType = LEBS_BLOOD;
+			if ( !( le->leFlags & LEF_BURNT ) ) {
+				CG_GoreSpray( le->refEntity.origin, NULL, 0, 40, 160, 2 );
+			}
+			break;
+		}
+	}
 }
 
 /*
@@ -839,7 +1112,13 @@ static void CG_RunImplosions( void ) {
 		if ( f >= 1 ) {
 			im->startTime = 0;
 			VectorClear( zero );
-			CG_GoreSpray( im->org, NULL, 0, 250, 750, 90 );
+			CG_GoreSpray( im->org, NULL, 0, 250, 750, 60 );
+			// and a flat ring of it
+			for ( i = 0 ; i < 60 * GORE_AMOUNT ; i++ ) {
+				angle = i * 2 * M_PI / ( 60 * GORE_AMOUNT );
+				VectorSet( vel, cos( angle ) * 800, sin( angle ) * 800, 90 );
+				CG_GoreDrop( im->org, vel, 1 + random() * 0.6f, 0 );
+			}
 			CG_GoreGibs( im->org, zero, 350, 300, 4, 0 );
 			CG_GoreScreen( im->org, 350, 6 );
 			trap_S_StartSound( im->org, ENTITYNUM_WORLD, CHAN_AUTO, cgs.media.gibSound );
@@ -872,7 +1151,7 @@ static void CG_RunImplosions( void ) {
 			}
 		}
 		if ( cg.time >= im->nextDrops ) {
-			im->nextDrops = cg.time + 50;
+			im->nextDrops = cg.time + 50 / GORE_AMOUNT;
 		}
 		trap_R_AddLightToScene( im->org, 100 + 150 * f, 0.5f, 0.1f, 0.9f );
 	}
@@ -963,20 +1242,24 @@ static void CG_GoreWound( const vec3_t origin, int style, const vec3_t dir ) {
 		VectorMA( org, 450, dir, end );
 		CG_Trace( &tr, org, NULL, NULL, end, -1, CONTENTS_SOLID );
 		if ( tr.fraction < 1 && !tr.startsolid && !( tr.surfaceFlags & SURF_NOIMPACT ) ) {
-			CG_GoreDecal( tr.endpos, tr.plane.normal, NULL, 52, 52, 150, qtrue );
-			for ( i = 0 ; i < 9 ; i++ ) {
+			CG_GoreDecal( tr.endpos, tr.plane.normal, NULL, 74, 74, 150, qtrue );
+			for ( i = 0 ; i < 9 * GORE_AMOUNT ; i++ ) {
 				VectorSet( spot, crandom(), crandom(), crandom() );
 				VectorMA( spot, -DotProduct( spot, tr.plane.normal ), tr.plane.normal, spot );
-				VectorMA( tr.endpos, 22, spot, spot );
+				VectorMA( tr.endpos, 32, spot, spot );
 				CG_GoreDrip( spot, tr.plane.normal, 40 + random() * 90 );
 			}
 		}
+		CG_GoreChunks( org, dir, 800, 60, 4, LEF_PINNED );	// nailed to that wall
 		break;
 	case GORE_SHOT:
 		CG_GoreSpray( org, dir, 0.55f, 200, 650, 55 );
+		CG_GoreChunks( org, dir, 420, 160, 7, 0 );
 		break;
 	case GORE_BLAST:
 		CG_GoreSpray( org, NULL, 0, 200, 600, 60 );
+		CG_GoreMist( org, 5, 34 );
+		CG_GoreRain( org, 130, 45 );
 		break;
 	case GORE_SAW:
 		CG_GoreSpray( org, NULL, 0, 100, 350, 40 );
@@ -1000,6 +1283,7 @@ void CG_GoreDeath( centity_t *cent, int killer ) {
 	es = &cent->currentState;
 	if ( es->clientNum >= 0 && es->clientNum < MAX_CLIENTS ) {
 		clientDeathTime[es->clientNum] = cg.time;
+		woundedUntil[es->clientNum] = 0;
 	}
 	if ( !CG_GoreOn() ) {
 		return;
@@ -1008,6 +1292,9 @@ void CG_GoreDeath( centity_t *cent, int killer ) {
 	CG_GoreWound( cent->lerpOrigin, CG_GoreStyle( es->generic1 ), dir );
 	if ( CG_GoreStyle( es->generic1 ) == GORE_SAW ) {
 		CG_GoreScreen( cent->lerpOrigin, 200, 7 );
+		if ( cg_gibs.integer && es->clientNum >= 0 && es->clientNum < MAX_CLIENTS ) {
+			CG_GoreHead( cent->lerpOrigin, dir, es->clientNum );	// (CG_GoreHeadless)
+		}
 	} else if ( CG_GoreStyle( es->generic1 ) != GORE_CHAR ) {
 		CG_GoreScreen( cent->lerpOrigin, 130, 3 );
 	}
@@ -1036,6 +1323,9 @@ qboolean CG_GoreGibPlayer( centity_t *cent, int killer ) {
 			bleeders[i].startTime = 0;		// no corpse left to bleed
 		}
 	}
+	if ( cent->currentState.number < MAX_CLIENTS ) {
+		woundedUntil[cent->currentState.number] = 0;
+	}
 	style = CG_GoreStyle( cent->currentState.generic1 );
 	VectorCopy( cent->lerpOrigin, org );
 	CG_GoreShotDir( org, cent->currentState.number, killer, dir );
@@ -1052,21 +1342,24 @@ qboolean CG_GoreGibPlayer( centity_t *cent, int killer ) {
 	case GORE_BLAST:		// twice the pieces, some still burning
 		CG_GoreGibs( org, push, 420, 420, NUM_GIB_MODELS * 2, 3 );
 		CG_GorePool( org, POOL_RADIUS * 1.4f, 400 );
+		CG_GoreStreaks( org, 5, 70 );
 		break;
 	case GORE_RAIL:			// everything follows the beam
 		VectorScale( dir, 450, push );
 		CG_GoreGibs( org, push, 110, 180, NUM_GIB_MODELS, 0 );
+		CG_GoreChunks( org, dir, 800, 90, 5, LEF_PINNED );
 		break;
 	case GORE_CHAR:			// falls apart like burnt wood
 		CG_GoreGibs( org, push, 130, 130, NUM_GIB_MODELS, 1 );
 		break;
 	case GORE_SPLAT:		// flat
 		CG_GoreGibs( org, push, 380, 60, NUM_GIB_MODELS, 0 );
-		for ( i = 0 ; i < 60 ; i++ ) {
+		for ( i = 0 ; i < 60 * GORE_AMOUNT ; i++ ) {
 			VectorSet( dir, crandom() * 600, crandom() * 600, 20 + random() * 60 );
 			CG_GoreDrop( org, dir, 0.8f + random(), 0 );
 		}
-		CG_GorePool( org, POOL_RADIUS * 2.2f, 250 );
+		CG_GorePool( org, POOL_RADIUS * 2, 250 );
+		CG_GoreStreaks( org, 9, 105 );
 		break;
 	default:
 		VectorScale( dir, 150, push );
@@ -1076,6 +1369,13 @@ qboolean CG_GoreGibPlayer( centity_t *cent, int killer ) {
 		break;
 	}
 	return qtrue;
+}
+
+// somebody lost health: they leave a trail for a while (CG_GoreWounded)
+void CG_GorePain( int clientNum ) {
+	if ( clientNum >= 0 && clientNum < MAX_CLIENTS ) {
+		woundedUntil[clientNum] = cg.time + WOUND_TIME;
+	}
 }
 
 // somebody got hit but may well live
@@ -1093,6 +1393,34 @@ CG_RunBleeders
 Corpses that just died: spurts to a slowing heartbeat, then a pool
 =================
 */
+// a jagged spark between two places on the body
+static void CG_GoreSpark( const vec3_t org ) {
+	polyVert_t	v[4];
+	vec3_t		a, b, view, side;
+	int			i, j;
+
+	VectorSet( a, org[0] + crandom() * 24, org[1] + crandom() * 24, org[2] - 18 );
+	for ( i = 0 ; i < 5 ; i++ ) {
+		VectorSet( b, a[0] + crandom() * 13, a[1] + crandom() * 13, a[2] + crandom() * 9 + 2 );
+		VectorSubtract( b, a, side );
+		VectorSubtract( a, cg.refdef.vieworg, view );
+		CrossProduct( side, view, side );
+		VectorNormalize( side );
+		VectorMA( a, -0.5f, side, v[0].xyz );
+		VectorMA( a, 0.5f, side, v[1].xyz );
+		VectorMA( b, 0.5f, side, v[2].xyz );
+		VectorMA( b, -0.5f, side, v[3].xyz );
+		for ( j = 0 ; j < 4 ; j++ ) {
+			v[j].st[0] = v[j].st[1] = 0;
+			v[j].modulate[0] = 170;
+			v[j].modulate[1] = 215;
+			v[j].modulate[2] = v[j].modulate[3] = 255;
+		}
+		trap_R_AddPolyToScene( cgs.media.bloodDropShader, 4, v );
+		VectorCopy( b, a );
+	}
+}
+
 static void CG_RunBleeders( void ) {
 	int				i, age, style, n;
 	goreBleeder_t	*b;
@@ -1127,8 +1455,18 @@ static void CG_RunBleeders( void ) {
 			if ( age < 1200 && ( rand() & 1 ) ) {
 				trap_R_AddLightToScene( b->org, 80 + random() * 80, 0.4f, 0.6f, 1 );
 			}
+			if ( age < TWITCH_TIME ) {
+				CG_GoreSpark( b->org );
+				CG_GoreSpark( b->org );
+			}
+			if ( age > ASH_START && !b->ashed ) {
+				b->ashed = qtrue;
+				decalAsh = qtrue;
+				CG_GoreDecal2Floor( b->org, 44, ASH_TIME );
+				decalAsh = qfalse;
+			}
 			if ( cg.time >= b->nextSmoke ) {
-				b->nextSmoke = cg.time + 140;
+				b->nextSmoke = cg.time + ( ( age > ASH_START && age < ASH_START + ASH_TIME ) ? 45 : 140 / GORE_AMOUNT );
 				VectorCopy( b->org, dir );
 				dir[0] += crandom() * 22;
 				dir[1] += crandom() * 22;
@@ -1145,7 +1483,13 @@ static void CG_RunBleeders( void ) {
 		if ( style == GORE_MELT ) {
 			// bubbling
 			if ( age > MELT_START && age < MELT_START + MELT_TIME ) {
-				b->nextSpurt = cg.time + 90;
+				b->nextSpurt = cg.time + 90 / GORE_AMOUNT;
+				trap_R_AddLightToScene( b->org, 90 + random() * 50, 0.45f, 0.2f, 1 );
+				if ( rand() & 1 ) {		// steam
+					VectorSet( up, crandom() * 8, crandom() * 8, 40 + random() * 25 );
+					CG_SmokePuff( dir, up, 9 + random() * 7, 0.75f, 0.6f, 0.8f, 0.3f, 1100, cg.time, 0, 0,
+						cgs.media.smokePuffShader );
+				}
 				VectorCopy( b->org, dir );
 				dir[0] += crandom() * 24;
 				dir[1] += crandom() * 24;
@@ -1175,25 +1519,22 @@ static void CG_RunBleeders( void ) {
 CG_GoreCorpse
 
 Called for the legs of every player drawn, before the rest is attached to them.
-How a corpse looks: burnt black, or melting into the floor.
+How a corpse looks: burnt black and then falling to ash, or melting into the
+floor. qtrue = there's nothing left of it to draw.
 =================
 */
-void CG_GoreCorpse( centity_t *cent, refEntity_t *legs, refEntity_t *torso, refEntity_t *head ) {
+qboolean CG_GoreCorpse( centity_t *cent, refEntity_t *legs, refEntity_t *torso, refEntity_t *head ) {
 	entityState_t	*es;
 	int				age, style, num;
 	float			f, flat, wide;
 
 	es = &cent->currentState;
 	if ( !( es->eFlags & EF_DEAD ) || !CG_GoreOn() ) {
-		return;
+		return qfalse;
 	}
 	style = CG_GoreStyle( es->generic1 );
-	if ( style == GORE_CHAR ) {
-		legs->customShader = torso->customShader = head->customShader = cgs.media.charredShader;
-		return;
-	}
-	if ( style != GORE_MELT ) {
-		return;
+	if ( style != GORE_MELT && style != GORE_CHAR ) {
+		return qfalse;
 	}
 
 	// a corpse gets a new entity number when its player respawns: remember
@@ -1204,15 +1545,37 @@ void CG_GoreCorpse( centity_t *cent, refEntity_t *legs, refEntity_t *torso, refE
 	}
 	corpseSeenFrame[num] = cg.clientFrame;
 	age = cg.time - corpseDeathTime[num];
-	if ( age < MELT_START ) {
-		return;
+	if ( style == GORE_CHAR ) {
+		legs->customShader = torso->customShader = head->customShader = cgs.media.charredShader;
+		if ( age < TWITCH_TIME ) {
+			// the current is still in it
+			f = 1 - (float)age / TWITCH_TIME;
+			legs->origin[0] += crandom() * 2.5f * f;
+			legs->origin[1] += crandom() * 2.5f * f;
+			legs->origin[2] += random() * 5 * f;
+			VectorCopy( legs->origin, legs->oldorigin );
+			return qfalse;
+		}
+		if ( age < ASH_START ) {
+			return qfalse;
+		}
+		f = (float)( age - ASH_START ) / ASH_TIME;
+		if ( f >= 1 ) {
+			return qtrue;		// only the ash is left (CG_RunBleeders)
+		}
+		flat = 1 - 0.95f * f;
+		wide = 1 - 0.25f * f;
+	} else {
+		if ( age < MELT_START ) {
+			return qfalse;
+		}
+		f = (float)( age - MELT_START ) / MELT_TIME;
+		if ( f > 1 ) {
+			f = 1;
+		}
+		flat = 1 - 0.88f * f;
+		wide = 1 + 0.35f * f;
 	}
-	f = (float)( age - MELT_START ) / MELT_TIME;
-	if ( f > 1 ) {
-		f = 1;
-	}
-	flat = 1 - 0.88f * f;
-	wide = 1 + 0.35f * f;
 	VectorScale( legs->axis[0], wide, legs->axis[0] );
 	VectorScale( legs->axis[1], wide, legs->axis[1] );
 	VectorScale( legs->axis[2], flat, legs->axis[2] );
@@ -1220,6 +1583,38 @@ void CG_GoreCorpse( centity_t *cent, refEntity_t *legs, refEntity_t *torso, refE
 	legs->origin[2] -= 24 * ( 1 - flat );
 	VectorCopy( legs->origin, legs->oldorigin );
 	legs->nonNormalizedAxes = torso->nonNormalizedAxes = head->nonNormalizedAxes = qtrue;
+	return qfalse;
+}
+
+// the gauntlet took it off (CG_GoreHead)
+qboolean CG_GoreHeadless( centity_t *cent ) {
+	return ( cent->currentState.eFlags & EF_DEAD ) && CG_GoreOn() && cg_gibs.integer
+		&& CG_GoreStyle( cent->currentState.generic1 ) == GORE_SAW;
+}
+
+/*
+=================
+CG_GoreWounded
+
+Whoever got hit loses drops of blood for a few seconds: follow the trail
+=================
+*/
+static void CG_GoreWounded( centity_t *cent ) {
+	int		num;
+	vec3_t	org, vel;
+
+	num = cent->currentState.number;
+	if ( cent->currentState.eType != ET_PLAYER || num >= MAX_CLIENTS || cg.time > woundedUntil[num]
+		|| cg.time < nextWoundDrop[num] || ( cent->currentState.eFlags & EF_DEAD ) ) {
+		return;
+	}
+	// slower as it stops
+	nextWoundDrop[num] = cg.time + 60 + 160 * ( WOUND_TIME - ( woundedUntil[num] - cg.time ) ) / WOUND_TIME;
+	VectorCopy( cent->lerpOrigin, org );
+	org[0] += crandom() * 9;
+	org[1] += crandom() * 9;
+	VectorSet( vel, crandom() * 25, crandom() * 25, 0 );
+	CG_GoreDrop( org, vel, 0.6f + random() * 0.8f, 0 );
 }
 
 /*
@@ -1298,8 +1693,11 @@ void CG_AddGore( void ) {
 		CG_GoreBlackHoles( dt );
 		for ( i = 0 ; i < cg.snap->numEntities ; i++ ) {
 			CG_GoreFootprint( &cg_entities[cg.snap->entities[i].number] );
+			CG_GoreWounded( &cg_entities[cg.snap->entities[i].number] );
 		}
 		CG_GoreFootprint( &cg_entities[cg.snap->ps.clientNum] );
+		CG_GoreWounded( &cg_entities[cg.snap->ps.clientNum] );
+		CG_GoreKick();
 	}
 	CG_RunBleeders();
 	CG_RunImplosions();

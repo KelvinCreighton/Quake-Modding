@@ -168,17 +168,23 @@ replace one.
 
 | Killed by | What happens |
 |-----------|--------------|
-| Railgun | a spray out of the back, and a big stain that runs down the wall behind |
-| Shotgun | a wide spray of small drops |
-| Gauntlet | a cut artery: blood keeps spurting with the heartbeat |
-| Lightning gun | no blood: a black, smoking corpse (or black pieces) |
-| Plasma gun | the body melts flat into a puddle |
-| Rockets, grenades and other explosions | twice the pieces, some of them burning |
-| BFG | the pieces are sucked back to one point, then burst |
-| Falling, crushing, telefrag | a huge splat |
+| Railgun | a spray out of the back, a big stain that runs down the wall behind, and bits of them nailed to that wall |
+| Shotgun | a wide spray of small drops and lumps of meat |
+| Gauntlet | cuts their head off (it's really their head); the body keeps spurting with the heartbeat |
+| Lightning gun | no blood: the body turns black, twitches with sparks, then crumbles to ash |
+| Plasma gun | the body steams, bubbles and melts flat into a puddle |
+| Rockets, grenades, mines, MIRV | pieces everywhere, some of them burning, a red mist, and then it rains blood |
+| BFG | the pieces are sucked back to one point, then burst in a flat ring |
+| Falling, crushing, telefrag | a huge star-shaped splat |
 | Anything else | spurts, then a growing pool |
 
-Black hole BFG balls also pull in pieces and blood that are lying around.
+Also: pieces that hit a wall can stick, then slide down and leave a smear. Run
+into heads and pieces on the floor to kick them around. Whoever loses health
+drips for 5 seconds, so you can follow the trail. Black hole BFG balls pull in
+pieces and blood that are lying around.
+
+Too much, or too slow on an old computer? `GORE_AMOUNT` at the top of
+`cg_gore.c` is how much there is of everything (1 = half as much).
 
 | File (in `src/ioq3/code/`) | Part |
 |-----------------------------|------|

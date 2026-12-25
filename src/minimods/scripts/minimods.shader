@@ -78,6 +78,7 @@ minimods/smokeGun
 minimods/bloodDecal
 {
 	nopicmip
+	cull none
 	polygonOffset
 	{
 		clampmap gfx/damage/blood_stain.tga
