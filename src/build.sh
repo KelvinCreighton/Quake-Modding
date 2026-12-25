@@ -111,6 +111,21 @@ for py in "$PWD"/maps/*.py; do
     [ -f "$PWD/maps/$name.arena" ] && mkdir -p "$dest/scripts" && cp "$PWD/maps/$name.arena" "$dest/scripts/"
 done
 
+# The player models cut into pieces for the gore. Made from id's models, so they
+# go in the same local pk3.
+if [ -f "$PWD/../game/baseq3/pak0.pk3" ]; then
+    BODIES="$SRC/build/bodies"
+    if [ ! -f "$BODIES/done" ] || [ "$PWD/tools/make_body_parts.py" -nt "$BODIES/done" ]; then
+        echo "Cutting up the player models"
+        rm -rf "$SRC/build/bodies"
+        mkdir -p "$BODIES/models/bodies"
+        python3 -I "$PWD/tools/make_body_parts.py" "$PWD/../game/baseq3" "$BODIES/models/bodies" > "$SRC/build/bodies.log" \
+            || { echo "FAILED, see src/ioq3/build/bodies.log (it needs python3-numpy)"; exit 1; }
+        touch "$BODIES/done"
+    fi
+    cp -r "$BODIES/models" "$LOCAL_STAGE/"
+fi
+
 if [ -n "$(ls "$LOCAL_STAGE/maps")" ]; then
     echo "Packing mods/minimods/zz-t6copy.pk3 (local only, not committed):"
     python3 -I "$PWD/pack.py" "$PWD/../mods/minimods/zz-t6copy.pk3" "$LOCAL_STAGE"

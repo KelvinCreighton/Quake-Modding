@@ -248,7 +248,7 @@ void CG_AddFragment( localEntity_t *le ) {
 
 	// minimods: stuck to a wall for a moment
 	if ( ( le->leFlags & LEF_GORE ) && CG_GoreGibStuck( le ) ) {
-		trap_R_AddRefEntityToScene( &le->refEntity );
+		CG_GoreAddEntity( le );
 		return;
 	}
 
@@ -266,10 +266,10 @@ void CG_AddFragment( localEntity_t *le ) {
 			le->refEntity.renderfx |= RF_LIGHTING_ORIGIN;
 			oldZ = le->refEntity.origin[2];
 			le->refEntity.origin[2] -= 16 * ( 1.0 - (float)t / SINK_TIME );
-			trap_R_AddRefEntityToScene( &le->refEntity );
+			CG_GoreAddEntity( le );
 			le->refEntity.origin[2] = oldZ;
 		} else {
-			trap_R_AddRefEntityToScene( &le->refEntity );
+			CG_GoreAddEntity( le );
 		}
 
 		return;
@@ -294,7 +294,7 @@ void CG_AddFragment( localEntity_t *le ) {
 			}
 		}
 
-		trap_R_AddRefEntityToScene( &le->refEntity );
+		CG_GoreAddEntity( le );
 
 		// add a blood trail
 		if ( le->leBounceSoundType == LEBS_BLOOD && ( le->leFlags & LEF_GORE ) ) {
@@ -316,7 +316,7 @@ void CG_AddFragment( localEntity_t *le ) {
 
 	// minimods: splat, and maybe stick
 	if ( ( le->leFlags & LEF_GORE ) && CG_GoreGibHit( le, &trace ) ) {
-		trap_R_AddRefEntityToScene( &le->refEntity );
+		CG_GoreAddEntity( le );
 		return;
 	}
 
@@ -329,7 +329,7 @@ void CG_AddFragment( localEntity_t *le ) {
 	// reflect the velocity on the trace plane
 	CG_ReflectVelocity( le, &trace );
 
-	trap_R_AddRefEntityToScene( &le->refEntity );
+	CG_GoreAddEntity( le );
 }
 
 /*

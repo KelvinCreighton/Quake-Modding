@@ -117,6 +117,7 @@ for spots, guns in (
         ("B2 B6 E2 E6", "weapon_grapplinghook weapon_freezegun")):
     for spot in spots.split():
         SPOTS[spot] = guns
+MEGA = "item_health_mega item_quad"     # the walled rooms halfway take turns between these
 HEALTH = "A1 A7 F1 F7"             # two small healths each, like id's in A3
 # id's items that are taken out (the guns are put back by SPOTS)
 REMOVE = {"weapon_railgun", "weapon_rocketlauncher", "ammo_bfg", "ammo_rockets", "ammo_bullets"}
@@ -438,6 +439,45 @@ def roof(x1, y1, x2, y2, z, hips="nsew"):
     return solid(((x1 + x2) / 2, (y1 + y2) / 2, z + 1), *faces)
 
 
+# Two platforms side by side instead of id's one, each half as wide. One is
+# always at the other end from its twin. Landings at both ends of the lane reach
+# across it, so you can step on whichever is there.
+P_MID, P_APART = -232, 34               # middle of the lane, and how far each is from it
+P_HEIGHT = 1124                         # id's: 1224; stops short of the landings
+LANDING = 104
+
+
+def move_brush(brush, fx):
+    return [PT.sub(lambda m: "( %.3f %s %s )" % (fx(float(m.group(1))), m.group(2), m.group(3)), ln) for ln in brush]
+
+
+def is_platform(ent, height):
+    k = dict(ent["keys"])
+    return k.get("classname") == "func_bobbing" and k.get("height") == str(height)
+
+
+def narrow_platform(ents):
+    """id's platform becomes the one next to the base."""
+    for e in ents:
+        if is_platform(e, 1224):
+            e["keys"] = [(k, str(P_HEIGHT) if k == "height" else v) for k, v in e["keys"]]
+            e["brushes"] = [move_brush(b, lambda x: P_MID + P_APART + (x - P_MID) / 2) for b in e["brushes"]]
+
+
+def second_platforms(text):
+    """The others, on both sides of the map. Last in the file: the live switch
+    knows platforms by their number."""
+    new = []
+    for e in parse(text):
+        if is_platform(e, P_HEIGHT):
+            west = xrange_(e["brushes"][0])[0] < MIRROR_X
+            d = -2 * P_APART if west else 2 * P_APART
+            new.append({"keys": e["keys"] + [("phase", "0.5")],
+                        "brushes": [move_brush(b, lambda x: x + d) for b in e["brushes"]]})
+    assert len(new) == 2
+    return text + write(new)
+
+
 def tunnel():
     """Open-topped walls along the moving platform. -> (world brushes, light entities)"""
     west, east = -304, -160                   # inner faces: 8 units from the platform
@@ -457,6 +497,8 @@ def tunnel():
         block(r_west - 8, r_south - 8, low, west, r_south, top), block(r_west - 8, r_north, low, west, r_north + 8, top),
         block(r_west - 8, r_south, low, r_west, r_north, top), block(east, r_south - 8, low, east + 8, r_north + 8, top),
         block(r_west, r_south, low, -308, r_north, -13, T_TRIM),
+        # landings, level with the platforms
+        block(west, south, -48, east, south + LANDING, -8, T_TRIM), block(west, north - LANDING, -48, east, north, -8, T_TRIM),
         # A sharp steep ridge on every wall, so nobody can stand there. One piece
         # per straight wall: you would get stuck in a dip between two.
         roof(west - 8, south - 8, west, r_south - 8, top, ns), roof(west - 8, r_north + 8, west, north + 8, top, ns),
@@ -472,14 +514,53 @@ def tunnel():
 
 def add_tunnel(text):
     ents = parse(text)
+    narrow_platform(ents)
     brushes, lights = tunnel()
     ents[0]["brushes"] += parse("{\n" + "\n".join(brushes) + "\n}\n")[0]["brushes"]
     return write(ents) + "\n".join(lights) + "\n"
 
 
+# ---------------------------------------------------------------------------
+# A lower level under each base, half its size, as high as id's platforms with
+# the jump pads in the middle. It joins on to those: you walk across, and their
+# pads bring you up again. Made for the south base; the north one is mirrored.
+# ---------------------------------------------------------------------------
+LEVEL_X, LEVEL_Y, LEVEL_TOP = (272, 1392), (-1172, -532), -200
+BASE_BOTTOM = -64
+GAP_MIDDLE = 352                        # halfway between the bases
+LEVEL_FLOOR = "base_floor/diamond2c"
+LEVEL_PILLAR = "base_wall/metalfloor_wall_15"
+
+
+def lower_levels(text):
+    ents = parse(text)
+    (x1, x2), (y1, y2), z = LEVEL_X, LEVEL_Y, LEVEL_TOP
+    boxes = [(x1 + 16, y1 + 16, z - 16, x2 - 16, y2, z, LEVEL_FLOOR),
+             (x1, y1, z - 24, x1 + 16, y2, z, T_TRIM), (x2 - 16, y1, z - 24, x2, y2, z, T_TRIM),
+             (x1 + 16, y1, z - 24, x2 - 16, y1 + 16, z, T_TRIM),
+             (x1 + 64, y1 + 64, z - 40, x2 - 64, y2 - 64, z - 16, T_TRIM)]
+    # it hangs from the base by these
+    for x in (416, 1248):
+        for y in (-1056, -720):
+            boxes.append((x - 24, y - 24, z, x + 24, y + 24, BASE_BOTTOM, LEVEL_PILLAR))
+            boxes.append((x - 32, y - 32, z, x + 32, y + 32, z + 12, T_TRIM))
+    lights = [(x, y) for x in (336, 584, 832, 1080, 1328) for y in (-1100, -880, -620)]
+    new, more = [], ""
+    for flip in (False, True):
+        fy = (lambda y: 2 * GAP_MIDDLE - y) if flip else (lambda y: y)
+        for bx1, by1, bz1, bx2, by2, bz2, tex in boxes:
+            new.append(block(bx1, min(fy(by1), fy(by2)), bz1, bx2, max(fy(by1), fy(by2)), bz2, tex))
+        for x, y in lights:
+            more += '{\n"classname" "light"\n"origin" "%d %d %d"\n"light" "110"\n"_color" "1 0.85 0.65"\n}\n' % (x, fy(y), z + 100)
+    ents[0]["brushes"] += parse("{\n" + "\n".join(new) + "\n}\n")[0]["brushes"]
+    return write(ents) + more
+
+
 def edits(text):
     """Our changes to the map."""
     text = mirror_map(add_tunnel(text))
+    mega = '"classname" "item_health_mega"'
+    text = text.replace(mega, mega + '\n"items" "%s"' % MEGA)
     for spot, guns in SPOTS.items():
         x, y = spot_xy(spot)
         text += '{\n"classname" "%s"\n"origin" "%d %d 24"\n' % (guns.split()[0], x, y)
@@ -488,7 +569,7 @@ def edits(text):
         x, y = spot_xy(spot)
         for dx in (-32, 32):
             text += '{\n"classname" "item_health"\n"origin" "%d %d 24"\n}\n' % (x + dx, y)
-    return text
+    return second_platforms(lower_levels(text))
 
 
 out_map, out_shot = sys.argv[1], sys.argv[2]

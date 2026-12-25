@@ -419,10 +419,14 @@ void G_LiveWorld( void ) {
 	vec3_t		v;
 	gentity_t	*ent;
 	gitem_t		*item;
+	int			i, shift;
+	static byte	placed[MAX_GENTITIES];
 
 	if ( !liveWorld || level.time < liveStart + LIVE_SETTLE ) {
 		return;
 	}
+	shift = 0;
+	memset( placed, 0, sizeof( placed ) );
 	while ( 1 ) {
 		token = COM_Parse( &liveWorld );
 		if ( !token[0] || !strcmp( token, "end" ) ) {
@@ -462,6 +466,10 @@ void G_LiveWorld( void ) {
 			}
 			// (bobbing and swinging ones also have reached set, so check them first)
 			if ( type == TR_SINE || type == TR_LINEAR ) {
+				if ( type == TR_SINE ) {
+					shift = level.time - age - ent->s.pos.trTime;
+					placed[ent->s.number] = 1;
+				}
 				ent->s.pos.trTime = level.time - age;
 				ent->s.apos.trTime = level.time - aage;
 				BG_EvaluateTrajectory( &ent->s.pos, level.time, ent->r.currentOrigin );
@@ -483,6 +491,12 @@ void G_LiveWorld( void ) {
 					}
 				}
 			}
+		}
+	}
+	// platforms that are new on this map: in step with the others
+	for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
+		if ( shift && Live_IsMover( ent ) && ent->s.pos.trType == TR_SINE && !placed[i] ) {
+			ent->s.pos.trTime += shift;
 		}
 	}
 	liveWorld = NULL;
@@ -614,4 +628,42 @@ void G_LiveInventory( gentity_t *ent ) {
 // this player left, or somebody new has this place
 void G_LiveForget( int clientNum ) {
 	livePlayers[clientNum].valid = qfalse;
+}
+
+/*
+============
+G_PureCheck
+
+A server with sv_pure 1 tells the players which .pk3 files to use, and kicks
+those who report another one. After a live update players have several versions
+of the mod, and Quake has a bug there: leave to the menu, and it loads the menu
+from some version or other; join again, and it still reports that file, although
+it plays with the right one. "Unpure client detected", though nothing is wrong.
+
+The list of files is made while a map loads, the kicking looks at sv_pure all
+the time. So on our own server it's only on while a map loads: everybody still
+gets and uses exactly the server's files, and nobody is kicked.
+============
+*/
+void G_PureCheck( qboolean shutdown ) {
+	static int		mapStart;		// (statics start at 0 again with every map)
+	static qboolean	done;
+
+	if ( !g_dedicated.integer ) {
+		return;
+	}
+	if ( shutdown ) {
+		if ( trap_Cvar_VariableIntegerValue( "mm_pure" ) ) {
+			trap_Cvar_Set( "sv_pure", "1" );
+			trap_Cvar_Set( "mm_pure", "0" );
+		}
+	} else if ( !mapStart ) {
+		mapStart = level.time;		// (level.startTime can be from before a live switch)
+	} else if ( !done && level.time > mapStart + 600 ) {
+		done = qtrue;
+		if ( trap_Cvar_VariableIntegerValue( "sv_pure" ) ) {
+			trap_Cvar_Set( "mm_pure", "1" );
+			trap_Cvar_Set( "sv_pure", "0" );
+		}
+	}
 }

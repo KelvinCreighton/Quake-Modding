@@ -277,6 +277,42 @@ def textures():
     write_tga("eye", rgb)
 
 
+def other_textures():
+    """for blood and meat that isn't red: light grey, the shaders and cg_gore.c colour it"""
+    global rng
+    keep, rng = rng, np.random.default_rng(11)
+    write_tga("meat", ramp([(0, (24, 24, 24)), (0.4, (96, 96, 96)), (0.75, (170, 170, 170)), (1, (240, 240, 240))], grain=22))
+    # bare metal, scratched and burnt at the dark end
+    m = ramp([(0, (22, 19, 17)), (0.35, (70, 66, 62)), (0.7, (128, 128, 130)), (1, (186, 190, 196))], grain=10)
+    write_tga("metal", m + (np.clip(noise(64, 64, (32, 64)), 0.5, 1) - 0.5)[..., None] * 90)
+    h, w = 32, 64
+    y = np.abs(np.arange(h) - (h - 1) / 2)[:, None] / (h / 2)
+    k = np.sqrt(np.clip(1 - y ** 2, 0, 1)) + noise(h, w, (4, 8, 16)) * 0.12
+    write_tga("gutgrey", np.repeat((40 + 190 * k)[..., None], 3, -1))
+    # a splat: a ragged blot with drops round it. White, only its alpha counts
+    n = 128
+    yy, xx = np.meshgrid(*[(np.arange(n) + 0.5) / n * 2 - 1] * 2, indexing="ij")
+    a, d = np.arctan2(yy, xx), np.hypot(xx, yy)
+    edge = 0.5 + sum(rng.uniform(0.015, 0.05) * np.sin(f * a + rng.uniform(0, 6.3)) for f in (2, 3, 4, 5, 7, 9))
+    field = np.clip((edge - d) * 9, 0, 1)
+    for _ in range(46):
+        t, r = rng.uniform(0, 6.3), rng.uniform(0.5, 0.9)
+        size = rng.uniform(0.012, 0.055)
+        px, py = xx - r * np.cos(t), yy - r * np.sin(t)
+        along, across = px * np.cos(t) + py * np.sin(t), -px * np.sin(t) + py * np.cos(t)
+        field = np.maximum(field, np.clip((size - np.hypot(along / rng.uniform(1, 2.6), across)) * 45, 0, 1))
+    field[[0, -1]] = field[:, [0, -1]] = 0
+    # thin (light) in places, thick and dark in others, darkest along the edge
+    thick = noise(n, n, (5, 9, 17, 33))
+    rim = np.clip(1 - np.abs(edge - d - 0.05) * 11, 0, 1)
+    grey = np.clip(172 + thick * 62 - 70 * rim, 40, 255)
+    alpha = field * np.clip(222 - thick * 40, 120, 250)
+    img = np.stack([grey, grey, grey, alpha], -1).astype(np.uint8)
+    with open(os.path.join(OUT, "stain.tga"), "wb") as f:
+        f.write(struct.pack("<3B2HB4H2B", 0, 0, 2, 0, 0, 0, 0, 0, n, n, 32, 8) + img[::-1].tobytes())
+    rng = keep
+
+
 # ---- the models ------------------------------------------------------------
 
 BONE, FLESH, EYE, ICE = "minimods/bone", "minimods/flesh", "minimods/eye", "minimods/iceChunk"
@@ -488,6 +524,7 @@ def shard_part(seed):
 def main():
     os.makedirs(OUT, exist_ok=True)
     textures()
+    other_textures()
     write_md3("skull", [bone_part(skull_mesh(), 0.3)])
     write_md3("jaw", [bone_part(jaw_mesh())])
     write_md3("ribcage", [bone_part(ribcage_mesh())])

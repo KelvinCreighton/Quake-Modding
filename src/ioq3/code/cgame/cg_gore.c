@@ -2,6 +2,12 @@
 // behaves like a liquid: it flies in drops, pools, runs down walls, drips from
 // ceilings, dries, and sticks to shoes.
 //
+// Everybody dies as what they are (goreSpecies): humans bleed red, Klesk and Sorlag
+// don't, machines leak oil and throw sparks, Bones is dry. Whoever is blown up comes
+// apart into pieces of their own body, in their own skin: models/bodies/, cut from
+// the player models by src/tools/make_body_parts.py. Without those files (they are in
+// the local pk3) the pieces are Quake 3's own gibs.
+//
 // All of it is only drawn: nothing here changes the game. The server's one part
 // is telling us how a player died (generic1 of a dead player = MOD_*).
 
@@ -47,6 +53,7 @@ typedef struct {
 	float		size;
 	int			startTime;		// may be in the future: hanging from a ceiling
 	int			endTime;		// 0 = unused
+	int			blood;
 } goreDrop_t;
 
 typedef struct {
@@ -55,6 +62,7 @@ typedef struct {
 	int			growTime;		// ms to reach full size
 	int			numVerts;
 	qboolean	ash;			// black instead of red
+	int			blood;
 	vec3_t		xyz[MAX_VERTS_ON_POLY];
 	float		st[MAX_VERTS_ON_POLY][2];
 } goreDecal_t;
@@ -64,12 +72,14 @@ typedef struct {
 	float		length, width;
 	int			startTime;
 	int			endTime;
+	int			blood;
 } goreDrip_t;
 
 typedef struct {
 	vec3_t		org;
 	float		radius;
 	int			startTime, endTime;
+	int			blood;
 } gorePool_t;
 
 typedef struct {
@@ -82,12 +92,14 @@ typedef struct {
 	vec3_t		org;
 	qboolean	pooled;
 	qboolean	ashed;
+	int			species;
 } goreBleeder_t;
 
 typedef struct {
 	vec3_t		org;
 	int			startTime;		// 0 = unused
 	int			nextDrops;
+	int			clientNum;
 	float		phase[IMPLODE_PIECES];
 	float		dist[IMPLODE_PIECES];
 	float		height[IMPLODE_PIECES];
@@ -96,11 +108,13 @@ typedef struct {
 typedef struct {
 	float		x, y, size, run;
 	int			startTime;		// 0 = unused
+	int			blood;
 } goreScreen_t;
 
 typedef struct {
 	vec3_t		lastPos;
 	int			steps;
+	int			blood;
 } goreShoes_t;
 
 static goreDrop_t		drops[MAX_DROPS];
@@ -133,6 +147,7 @@ typedef enum {
 	GK_SKULL, GK_JAW, GK_RIBCAGE, GK_SPINE, GK_PELVIS, GK_LONGBONE, GK_FOREARM, GK_HAND, GK_FOOT,
 	GK_SKULLSPINE,		// the last of the bones
 	GK_HEART, GK_EYEBALL, GK_MEATBALL,
+	GK_BODY,			// a piece of somebody (bodyParts)
 	GK_SHARD1, GK_SHARD2,
 	GK_NUM
 } goreKind_t;
@@ -158,6 +173,7 @@ static goreKindInfo_t	kindInfo[GK_NUM] = {
 	{ "heart", 1.8f, 90 },
 	{ "eyeball", 1.7f, 0 },
 	{ "meatball", 5.6f, 0 },
+	{ "", 0, 0 },
 	{ "shard1", 0.8f, 0 },
 	{ "shard2", 0.8f, 0 }
 };
@@ -178,6 +194,7 @@ typedef struct {
 	float		yaw;
 	int			startTime;	// 0 = unused
 	qboolean	looked;
+	int			species;
 } goreStander_t;
 
 typedef struct {
@@ -185,6 +202,7 @@ typedef struct {
 	int			startTime;
 	int			endTime;	// 0 = unused
 	qboolean	still;
+	int			blood;		// not BLOOD_RED = a cable, or guts of that colour
 } goreRope_t;
 
 static goreStander_t	standers[MAX_STANDERS];
@@ -195,10 +213,214 @@ static int				lastFrozen[MAX_CLIENTS];
 static qboolean			clientShattered[MAX_CLIENTS];
 static qboolean			corpseShattered[MAX_GENTITIES];
 
+/*
+======================================================================
+
+WHO BLEEDS WHAT
+
+======================================================================
+*/
+
+typedef enum {
+	BLOOD_RED,			// the only one with its own pictures (id's)
+	BLOOD_OIL,
+	BLOOD_JELLY,		// what's inside an eye
+	BLOOD_AMBER,
+	BLOOD_GREEN,
+	BLOOD_TAR,
+	BLOOD_OLD,			// has been dead for a while
+	BLOOD_DUST,			// from here on: dry
+	BLOOD_EMBER,		// from here on: glows, and leaves no stain
+	BLOOD_SPARK,
+	BLOOD_NUM
+} goreBlood_t;
+
+static float	bloodColor[BLOOD_NUM][3] = {
+	{ 0.55f, 0.02f, 0.02f },
+	{ 0.07f, 0.06f, 0.05f },
+	{ 0.80f, 0.72f, 0.66f },
+	{ 0.74f, 0.36f, 0.02f },
+	{ 0.20f, 0.50f, 0.05f },
+	{ 0.12f, 0.04f, 0.06f },
+	{ 0.30f, 0.09f, 0.05f },
+	{ 0.74f, 0.69f, 0.57f },
+	{ 1.00f, 0.50f, 0.10f },
+	{ 1.00f, 0.88f, 0.50f }
+};
+
+typedef enum {
+	SP_HUMAN, SP_CYBORG, SP_ORBB, SP_BONES, SP_KLESK, SP_SORLAG, SP_URIEL, SP_DEAD,
+	SP_NUM
+} goreSpeciesNum_t;
+
+#define SPF_MACHINE		1		// sparks
+#define SPF_NOFLESH		2		// no organs, no lumps of meat: scraps instead
+#define SPF_NOSKELETON	4		// no human skeleton inside
+
+typedef struct {
+	int			blood;
+	int			mixed, mixedOneIn;		// every so many drops are something else
+	int			flags;
+	char		*fleshName, *boneName, *cutName;		// "" = the human ones
+	qhandle_t	flesh, bone, cut;
+} goreSpecies_t;
+
+static goreSpecies_t	species[SP_NUM] = {
+	{ BLOOD_RED, 0, 0, 0, "", "", "" },
+	{ BLOOD_RED, BLOOD_OIL, 3, SPF_MACHINE, "", "minimods/goreMetal", "cyborg" },
+	{ BLOOD_JELLY, BLOOD_OIL, 2, SPF_MACHINE | SPF_NOFLESH | SPF_NOSKELETON, "minimods/goreMetal", "minimods/goreMetal", "cyborg" },
+	{ BLOOD_DUST, 0, 0, SPF_NOFLESH | SPF_NOSKELETON, "minimods/bone", "", "" },
+	{ BLOOD_AMBER, 0, 0, 0, "minimods/meatAmber", "minimods/boneAmber", "amber" },
+	{ BLOOD_GREEN, 0, 0, 0, "minimods/meatGreen", "minimods/boneGreen", "green" },
+	{ BLOOD_TAR, BLOOD_EMBER, 5, 0, "minimods/meatTar", "minimods/boneTar", "tar" },
+	{ BLOOD_OLD, 0, 0, 0, "minimods/meatOld", "minimods/boneOld", "old" }
+};
+
+// everybody who isn't here is human
+static struct {
+	char	*model, *skin;		// skin NULL = all of them
+	int		species;
+} speciesOf[] = {
+	{ "anarki", NULL, SP_CYBORG },
+	{ "keel", NULL, SP_CYBORG },
+	{ "tankjr", NULL, SP_CYBORG },
+	{ "visor", NULL, SP_CYBORG },
+	{ "orbb", NULL, SP_ORBB },
+	{ "bones", NULL, SP_BONES },
+	{ "klesk", NULL, SP_KLESK },
+	{ "sorlag", NULL, SP_SORLAG },
+	{ "uriel", NULL, SP_URIEL },
+	{ "biker", "cadavre", SP_DEAD }
+};
+
+// the pieces of a body, in the order of bodyPartName
+#define BODY_PARTS		10
+#define MAX_BODIES		32
+
+static char		*bodyPartName[BODY_PARTS] = {
+	"torso", "pelvis", "thigh_l", "shin_l", "uarm_l", "farm_l", "thigh_r", "shin_r", "uarm_r", "farm_r"
+};
+// which bones of a skeleton (CG_BuildSkeleton) are inside each of them
+static int		bodyPartBones[BODY_PARTS] = {
+	( 1 << 1 ) | ( 1 << 2 ), 1 << 0,
+	1 << 5, ( 1 << 6 ) | ( 1 << 7 ), 1 << 8, ( 1 << 9 ) | ( 1 << 10 ),
+	1 << 11, ( 1 << 12 ) | ( 1 << 13 ), 1 << 14, ( 1 << 15 ) | ( 1 << 16 )
+};
+#define HEAD_BONES		( ( 1 << 3 ) | ( 1 << 4 ) )
+
+typedef struct {
+	char		name[MAX_QPATH];
+	qboolean	present;
+	qhandle_t	part[BODY_PARTS], cut[BODY_PARTS];
+} goreBody_t;
+
+static goreBody_t	bodies[MAX_BODIES];
+static int			numBodies;
+static qhandle_t	stainShader, stainScreenShader, gutGreyShader;
+
+// whose blood is flowing right now: set before making anything
+static int			bloodNow, speciesNow;
+
+static void CG_GoreSpecies( int sp ) {
+	speciesNow = sp;
+	bloodNow = species[sp].blood;
+}
+
+static qboolean CG_GoreIs( int flag ) {
+	return ( species[speciesNow].flags & flag ) != 0;
+}
+
+static int CG_GoreClientSpecies( int clientNum ) {
+	int				i;
+	clientInfo_t	*ci;
+
+	if ( clientNum < 0 || clientNum >= MAX_CLIENTS || !cgs.clientinfo[clientNum].infoValid ) {
+		return SP_HUMAN;
+	}
+	ci = &cgs.clientinfo[clientNum];
+	for ( i = 0 ; i < ARRAY_LEN( speciesOf ) ; i++ ) {
+		if ( !Q_stricmp( ci->modelName, speciesOf[i].model )
+			&& ( !speciesOf[i].skin || !Q_stricmp( ci->skinName, speciesOf[i].skin ) ) ) {
+			return speciesOf[i].species;
+		}
+	}
+	return SP_HUMAN;
+}
+
+// players and corpses
+static void CG_GoreVictim( const centity_t *cent ) {
+	CG_GoreSpecies( cent->currentState.eType == ET_PLAYER || cent->currentState.number < MAX_CLIENTS
+		? CG_GoreClientSpecies( cent->currentState.clientNum ) : SP_HUMAN );
+}
+
+static goreBody_t *CG_GoreBody( const char *modelName ) {
+	int				i;
+	goreBody_t		*b;
+	fileHandle_t	f;
+	char			*path;
+
+	for ( i = 0, b = bodies ; i < numBodies ; i++, b++ ) {
+		if ( !Q_stricmp( b->name, modelName ) ) {
+			return b->present ? b : NULL;
+		}
+	}
+	if ( numBodies == MAX_BODIES ) {
+		return NULL;
+	}
+	numBodies++;
+	memset( b, 0, sizeof( *b ) );
+	Q_strncpyz( b->name, modelName, sizeof( b->name ) );
+	path = va( "models/bodies/%s/torso.md3", modelName );
+	if ( trap_FS_FOpenFile( path, &f, FS_READ ) <= 0 ) {
+		return NULL;
+	}
+	trap_FS_FCloseFile( f );
+	b->present = qtrue;
+	for ( i = 0 ; i < BODY_PARTS ; i++ ) {
+		b->part[i] = trap_R_RegisterModel( va( "models/bodies/%s/%s.md3", modelName, bodyPartName[i] ) );
+		b->cut[i] = trap_R_RegisterModel( va( "models/bodies/%s/%s_cut.md3", modelName, bodyPartName[i] ) );
+	}
+	return b;
+}
+
+static goreBody_t *CG_GoreClientBody( int clientNum ) {
+	if ( clientNum < 0 || clientNum >= MAX_CLIENTS || !cgs.clientinfo[clientNum].infoValid ) {
+		return NULL;
+	}
+	return CG_GoreBody( cgs.clientinfo[clientNum].modelName );
+}
+
+// when a player's own model is loaded, so there's no hitch at their first death
+void CG_GoreRegisterBody( const char *modelName ) {
+	CG_GoreBody( modelName );
+}
+
+static void CG_BloodModulate( polyVert_t *v, int blood, float light, int alpha ) {
+	int		k;
+	float	c;
+
+	for ( k = 0 ; k < 3 ; k++ ) {
+		c = bloodColor[blood][k] * light;
+		v->modulate[k] = c > 255 ? 255 : c;
+	}
+	v->modulate[3] = alpha;
+}
+
 void CG_GoreRegister( void ) {
 	int		i;
 
+	for ( i = 0 ; i < SP_NUM ; i++ ) {
+		species[i].flesh = species[i].fleshName[0] ? trap_R_RegisterShader( species[i].fleshName ) : 0;
+		species[i].bone = species[i].boneName[0] ? trap_R_RegisterShader( species[i].boneName ) : 0;
+		species[i].cut = species[i].cutName[0] ? trap_R_RegisterSkin( va( "models/gore/cut_%s.skin", species[i].cutName ) ) : 0;
+	}
+	stainShader = trap_R_RegisterShader( "minimods/stain" );
+	stainScreenShader = trap_R_RegisterShader( "minimods/stainScreen" );
+	gutGreyShader = trap_R_RegisterShader( "minimods/gutGrey" );
 	for ( i = 1 ; i < GK_NUM ; i++ ) {
+		if ( !kindInfo[i].model[0] ) {
+			continue;
+		}
 		kindModel[i] = trap_R_RegisterModel( va( "models/gore/%s.md3", kindInfo[i].model ) );
 	}
 	gutShader = trap_R_RegisterShader( "minimods/gut" );
@@ -236,6 +458,7 @@ static void CG_FinishDecal( goreDecal_t *d, int growTime ) {
 	d->endTime = cg.time + DECAL_TIME;
 	d->growTime = growTime;
 	d->ash = decalAsh;
+	d->blood = bloodNow;
 }
 
 /*
@@ -259,7 +482,7 @@ static void CG_GoreDecal( const vec3_t origin, const vec3_t normal, const vec3_t
 	goreDecal_t		*d;
 	trace_t			tr;
 
-	if ( !cg_addMarks.integer ) {
+	if ( !cg_addMarks.integer || ( bloodNow >= BLOOD_EMBER && !decalAsh ) ) {
 		return;
 	}
 	VectorNormalize2( normal, n );
@@ -345,6 +568,9 @@ static goreDrip_t *CG_GoreDrip( const vec3_t origin, const vec3_t normal, float 
 	vec3_t		down, p, q;
 	float		len;
 
+	if ( bloodNow >= BLOOD_DUST ) {
+		return NULL;
+	}
 	VectorSet( down, 0, 0, -1 );
 	VectorMA( down, normal[2], normal, down );
 	if ( VectorNormalize( down ) < 0.5f ) {
@@ -377,6 +603,7 @@ static goreDrip_t *CG_GoreDrip( const vec3_t origin, const vec3_t normal, float 
 	d->width = 0.4f + random() * 0.8f;
 	d->startTime = cg.time + rand() % 500;
 	d->endTime = cg.time + DECAL_TIME;
+	d->blood = bloodNow;
 	return d;
 }
 
@@ -409,6 +636,9 @@ static void CG_GorePool( const vec3_t origin, float radius, int growTime ) {
 	vec3_t		end;
 	gorePool_t	*p;
 
+	if ( bloodNow >= BLOOD_DUST ) {
+		return;
+	}
 	VectorCopy( origin, end );
 	end[2] -= 72;
 	CG_Trace( &tr, origin, NULL, NULL, end, -1, CONTENTS_SOLID );
@@ -421,6 +651,7 @@ static void CG_GorePool( const vec3_t origin, float radius, int growTime ) {
 	nextPool = ( nextPool + 1 ) % MAX_POOLS;
 	VectorCopy( tr.endpos, p->org );
 	p->radius = radius * 0.6f;		// the stain picture has a ragged edge
+	p->blood = bloodNow;
 	p->startTime = cg.time;
 	p->endTime = cg.time + DECAL_TIME * 2 / 3;	// too dry to step in after that
 }
@@ -443,6 +674,8 @@ static void CG_GoreDrop( const vec3_t org, const vec3_t vel, float size, int del
 	d->size = size;
 	d->startTime = cg.time + delay;
 	d->endTime = d->startTime + 3000;
+	d->blood = ( species[speciesNow].mixedOneIn && !( rand() % species[speciesNow].mixedOneIn ) )
+		? species[speciesNow].mixed : bloodNow;
 }
 
 // a cone of drops (spread 0 = a beam, 1 = half a ball), or a whole ball without dir
@@ -451,7 +684,7 @@ static void CG_GoreSpray( const vec3_t org, const vec3_t dir, float spread, floa
 	int		i, j;
 	vec3_t	v;
 
-	count *= GORE_AMOUNT;
+	count *= ( bloodNow == BLOOD_DUST ) ? 1 : GORE_AMOUNT;
 	while ( count-- > 0 ) {
 		for ( j = 0 ; j < 3 ; j++ ) {
 			v[j] = crandom();
@@ -474,6 +707,9 @@ static void CG_GoreRain( const vec3_t org, float radius, int count ) {
 	vec3_t	top, spot, vel;
 	trace_t	tr;
 
+	if ( bloodNow >= BLOOD_DUST ) {
+		return;
+	}
 	VectorCopy( org, top );
 	top[2] += 300;
 	CG_Trace( &tr, org, NULL, NULL, top, -1, CONTENTS_SOLID );
@@ -526,7 +762,8 @@ static void CG_GoreMist( const vec3_t org, int count, float radius ) {
 	while ( count-- > 0 ) {
 		VectorSet( spot, org[0] + crandom() * radius, org[1] + crandom() * radius, org[2] + crandom() * radius * 0.7f );
 		VectorSet( vel, crandom() * 45, crandom() * 45, 10 + random() * 35 );
-		le = CG_SmokePuff( spot, vel, 26 + random() * 22, 0.55f, 0.02f, 0.02f, 0.45f, 1300 + random() * 1300, cg.time, 0, 0,
+		le = CG_SmokePuff( spot, vel, 26 + random() * 22, bloodColor[bloodNow][0], bloodColor[bloodNow][1],
+			bloodColor[bloodNow][2], 0.45f, 1300 + random() * 1300, cg.time, 0, 0,
 			cgs.media.smokePuffShader );
 		le->refEntity.rotation = rand() % 360;
 	}
@@ -540,6 +777,8 @@ static void CG_GoreDropHit( goreDrop_t *d, trace_t *tr ) {
 	if ( tr->surfaceFlags & SURF_NOIMPACT ) {
 		return;
 	}
+	speciesNow = SP_HUMAN;		// (nothing mixed in)
+	bloodNow = d->blood;
 	r = d->size * ( 3 + random() * 4 );
 	// fast drops leave streaks
 	CG_GoreDecal( tr->endpos, tr->plane.normal, d->vel,
@@ -557,7 +796,7 @@ static void CG_GoreDropHit( goreDrop_t *d, trace_t *tr ) {
 }
 
 static void CG_AddGoreQuad( qhandle_t shader, const vec3_t a, const vec3_t b, const vec3_t side,
-						   float wa, float wb, int red, int alpha ) {
+						   float wa, float wb, int blood, int red, int alpha ) {
 	polyVert_t	v[4];
 	int			i;
 
@@ -568,9 +807,13 @@ static void CG_AddGoreQuad( qhandle_t shader, const vec3_t a, const vec3_t b, co
 	for ( i = 0 ; i < 4 ; i++ ) {
 		v[i].st[0] = ( i == 1 || i == 2 ) ? 1 : 0;
 		v[i].st[1] = ( i >= 2 ) ? 1 : 0;
-		v[i].modulate[0] = red;
-		v[i].modulate[1] = v[i].modulate[2] = red / 14;
-		v[i].modulate[3] = alpha;
+		if ( blood == BLOOD_RED ) {
+			v[i].modulate[0] = red;
+			v[i].modulate[1] = v[i].modulate[2] = red / 14;
+			v[i].modulate[3] = alpha;
+		} else {
+			CG_BloodModulate( &v[i], blood, red * 1.8f, alpha );
+		}
 	}
 	trap_R_AddPolyToScene( shader, 4, v );
 }
@@ -631,7 +874,7 @@ static void CG_RunDrops( float dt ) {
 		if ( VectorNormalize( side ) < 0.01f ) {
 			continue;
 		}
-		CG_AddGoreQuad( cgs.media.bloodDropShader, tail, d->org, side, width * 0.25f, width * 0.7f, 130, 235 );
+		CG_AddGoreQuad( cgs.media.bloodDropShader, tail, d->org, side, width * 0.25f, width * 0.7f, d->blood, 130, 235 );
 	}
 }
 
@@ -669,10 +912,14 @@ static void CG_AddDecals( void ) {
 			VectorCopy( d->xyz[j], v[j].xyz );
 			v[j].st[0] = 0.5f + ( d->st[j][0] - 0.5f ) / grow;
 			v[j].st[1] = 0.5f + ( d->st[j][1] - 0.5f ) / grow;
-			v[j].modulate[0] = v[j].modulate[1] = v[j].modulate[2] = d->ash ? 14 : 255 * shade;
-			v[j].modulate[3] = 255 * alpha;
+			if ( d->blood == BLOOD_RED || d->ash ) {
+				v[j].modulate[0] = v[j].modulate[1] = v[j].modulate[2] = d->ash ? 14 : 255 * shade;
+				v[j].modulate[3] = 255 * alpha;
+			} else {
+				CG_BloodModulate( &v[j], d->blood, 235 * shade, ( d->blood == BLOOD_DUST ? 130 : 255 ) * alpha );
+			}
 		}
-		trap_R_AddPolyToScene( cgs.media.bloodDecalShader, d->numVerts, v );
+		trap_R_AddPolyToScene( ( d->blood == BLOOD_RED || d->ash ) ? cgs.media.bloodDecalShader : stainShader, d->numVerts, v );
 	}
 }
 
@@ -697,11 +944,12 @@ static void CG_AddDrips( void ) {
 		f = 110 - 60.0f * age / DECAL_TIME;
 		if ( d->width > 2 ) {
 			// a smear from something sliding down: ragged, like the stains
-			CG_AddGoreQuad( cgs.media.bloodDecalShader, d->start, tip, d->side, d->width * 1.3f, d->width * 2, f * 2.2f, 255 * alpha );
+			CG_AddGoreQuad( d->blood == BLOOD_RED ? cgs.media.bloodDecalShader : stainShader, d->start, tip, d->side,
+				d->width * 1.3f, d->width * 2, d->blood, f * 2.2f, 255 * alpha );
 			continue;
 		}
-		CG_AddGoreQuad( cgs.media.bloodDripShader, d->start, end, d->side, d->width * 0.45f, d->width, f, 225 * alpha );
-		CG_AddGoreQuad( cgs.media.bloodDripShader, end, tip, d->side, d->width, d->width * 0.3f, f, 225 * alpha );
+		CG_AddGoreQuad( cgs.media.bloodDripShader, d->start, end, d->side, d->width * 0.45f, d->width, d->blood, f, 225 * alpha );
+		CG_AddGoreQuad( cgs.media.bloodDripShader, end, tip, d->side, d->width, d->width * 0.3f, d->blood, f, 225 * alpha );
 	}
 }
 
@@ -720,7 +968,7 @@ static void CG_GoreScreen( const vec3_t org, float range, int count ) {
 	float			dist;
 	goreScreen_t	*s;
 
-	if ( cg.renderingThirdPerson ) {
+	if ( cg.renderingThirdPerson || bloodNow >= BLOOD_DUST ) {
 		return;
 	}
 	VectorSubtract( org, cg.refdef.vieworg, dir );
@@ -737,6 +985,7 @@ static void CG_GoreScreen( const vec3_t org, float range, int count ) {
 		s = &screenBlood[nextScreen];
 		nextScreen = ( nextScreen + 1 ) % MAX_SCREEN_BLOOD;
 		s->startTime = cg.time + rand() % 80 + 1;
+		s->blood = bloodNow;
 		s->size = 50 + random() * 110;
 		s->run = 30 + random() * 90;
 		// around the edges, so you can still aim
@@ -765,6 +1014,9 @@ void CG_DrawGoreScreen( void ) {
 		}
 		f = (float)age / SCREEN_BLOOD_TIME;
 		color[0] = color[1] = color[2] = 1;
+		if ( s->blood != BLOOD_RED ) {
+			VectorCopy( bloodColor[s->blood], color );
+		}
 		color[3] = 0.85f * ( 1 - f * f );
 		slide = s->run * f;
 
@@ -773,11 +1025,15 @@ void CG_DrawGoreScreen( void ) {
 		y = s->y - s->size / 2 + slide * 0.25f;
 		w = h = s->size;
 		CG_AdjustFrom640( &x, &y, &w, &h );
-		trap_R_DrawStretchPic( x, y, w, h, 0, 0, 1, 1, cgs.media.bloodScreenShader );
+		trap_R_DrawStretchPic( x, y, w, h, 0, 0, 1, 1,
+			s->blood == BLOOD_RED ? cgs.media.bloodScreenShader : stainScreenShader );
 
 		// and a run below it
 		color[0] = 0.4f;
 		color[1] = color[2] = 0.02f;
+		if ( s->blood != BLOOD_RED ) {
+			VectorScale( bloodColor[s->blood], 0.8f, color );
+		}
 		color[3] *= 0.8f;
 		trap_R_SetColor( color );
 		x = s->x - 1.5f;
@@ -835,7 +1091,10 @@ static localEntity_t *CG_GoreGib( const vec3_t org, const vec3_t vel, int model,
 	if ( burnt ) {
 		le->leFlags |= LEF_BURNT;
 		re->customShader = cgs.media.charredShader;
+	} else {
+		re->customShader = species[speciesNow].flesh;
 	}
+	le->goreSpecies = speciesNow;
 
 	le->pos.trType = TR_GRAVITY;
 	le->pos.trTime = cg.time;
@@ -852,6 +1111,10 @@ static localEntity_t *CG_GoreGib( const vec3_t org, const vec3_t vel, int model,
 	le->bounceFactor = 0.45f;
 	le->leBounceSoundType = LEBS_BLOOD;
 	le->leMarkType = burnt ? LEMT_BURN : LEMT_BLOOD;
+	if ( bloodNow == BLOOD_DUST ) {		// dry: no trail, no splat
+		le->leBounceSoundType = LEBS_NONE;
+		le->leMarkType = LEMT_NONE;
+	}
 	return le;
 }
 
@@ -869,6 +1132,33 @@ void CG_GoreGibScale( localEntity_t *le ) {
 	le->refEntity.nonNormalizedAxes = qtrue;
 }
 
+// a gib and the raw side of it, if it has one
+void CG_GoreAddEntity( localEntity_t *le ) {
+	refEntity_t	re;
+
+	trap_R_AddRefEntityToScene( &le->refEntity );
+	if ( !le->goreCut ) {
+		return;
+	}
+	re = le->refEntity;
+	re.hModel = le->goreCut;
+	re.customSkin = species[le->goreSpecies].cut;
+	trap_R_AddRefEntityToScene( &re );
+}
+
+static localEntity_t *CG_GoreBit( const vec3_t org, const vec3_t vel, int kind, qboolean burnt );
+
+// what flies around instead of meat, from those who have none
+static localEntity_t *CG_GoreScrap( const vec3_t org, const vec3_t vel ) {
+	localEntity_t	*le;
+
+	le = CG_GoreBit( org, vel, ( rand() & 1 ) ? GK_SHARD1 : GK_SHARD2, qfalse );
+	le->radius = 0.25f + random() * 0.55f;
+	le->refEntity.customShader = species[speciesNow].flesh;
+	le->bounceFactor = 0.55f;
+	return le;
+}
+
 // small lumps of meat, mostly following dir
 static void CG_GoreChunks( const vec3_t org, const vec3_t dir, float speed, float sideways, int count, int flags ) {
 	localEntity_t	*le;
@@ -880,6 +1170,12 @@ static void CG_GoreChunks( const vec3_t org, const vec3_t dir, float speed, floa
 		v[0] += crandom() * sideways;
 		v[1] += crandom() * sideways;
 		v[2] += crandom() * sideways * 0.6f + 90;
+		if ( CG_GoreIs( SPF_NOFLESH ) ) {
+			if ( count & 1 ) {
+				CG_GoreScrap( org, v );
+			}
+			continue;
+		}
 		le = CG_GoreGib( org, v, 2 + ( rand() & 1 ), qfalse );		// abdomen or intestine
 		le->radius = 0.25f + random() * 0.3f;
 		le->leFlags |= flags;
@@ -905,22 +1201,34 @@ static void CG_GoreHead( const vec3_t org, const vec3_t dir, int clientNum ) {
 	le = CG_GoreGib( spot, v, 0, qfalse );
 	le->refEntity.hModel = ci->headModel;
 	le->refEntity.customSkin = ci->headSkin;
+	le->refEntity.customShader = 0;
 	le->leFlags |= LEF_HEAD;
 	le->endTime = cg.time + 25000;
 	le->bounceFactor = 0.55f;
 }
 
 static void CG_GoreGibs( const vec3_t org, const vec3_t push, float sideways, float up,
-						int count, int burntOneIn ) {
-	int		i;
-	vec3_t	v;
+						int count, int burntOneIn, qboolean lumps ) {
+	int				i;
+	vec3_t			v;
+	localEntity_t	*le;
 
 	count *= GORE_AMOUNT;
 	for ( i = 0 ; i < count ; i++ ) {
 		v[0] = crandom() * sideways + push[0];
 		v[1] = crandom() * sideways + push[1];
 		v[2] = up * ( 0.4f + random() ) + push[2];
-		CG_GoreGib( org, v, i, burntOneIn && ( i % burntOneIn ) == 0 );
+		if ( CG_GoreIs( SPF_NOFLESH ) ) {
+			if ( i & 1 ) {
+				CG_GoreScrap( org, v );
+			}
+		} else if ( lumps ) {
+			// their own arms and legs fly around too (CG_GoreBones): only meat here
+			le = CG_GoreGib( org, v, 2 + ( i & 1 ), burntOneIn && ( i % burntOneIn ) == 0 );
+			le->radius = 0.3f + random() * 0.5f;
+		} else {
+			CG_GoreGib( org, v, i, burntOneIn && ( i % burntOneIn ) == 0 );
+		}
 	}
 }
 
@@ -929,8 +1237,9 @@ void CG_GoreGibTrail( localEntity_t *le ) {
 	vec3_t	vel, up;
 	int		step;
 
+	CG_GoreSpecies( le->goreSpecies );
 	step = ( ( le->leFlags & LEF_BURNT ) ? 90 : 55 ) / GORE_AMOUNT;
-	if ( le->radius || le->goreKind ) {
+	if ( le->radius || ( le->goreKind && le->goreKind != GK_BODY ) ) {
 		step *= 3;		// a small lump, or a bone
 	}
 	if ( cg.time / step == ( cg.time - cg.frametime ) / step ) {
@@ -958,17 +1267,18 @@ qboolean CG_GoreGibHit( localEntity_t *le, trace_t *tr ) {
 		return qfalse;
 	}
 	le->leMarkType = LEMT_NONE;		// one splat each
+	CG_GoreSpecies( le->goreSpecies );
 	r = 12 + random() * 16;
 	if ( le->goreKind == GK_MEATBALL ) {
 		r *= 2.5f;
-	} else if ( le->radius || le->goreKind ) {
+	} else if ( le->radius || ( le->goreKind && le->goreKind != GK_BODY ) ) {
 		r *= 0.6f;
 	}
 	CG_GoreDecal( tr->endpos, tr->plane.normal, NULL, r, r, 0, qfalse );
 	CG_GoreSpray( le->refEntity.origin, tr->plane.normal, 0.9f, 40, 160, 4 );
 
 	if ( ( tr->surfaceFlags & SURF_NOIMPACT ) || tr->plane.normal[2] > 0.3f
-		|| ( !( le->leFlags & LEF_PINNED ) && ( random() > 0.6f || le->goreKind == GK_MEATBALL
+		|| ( !( le->leFlags & LEF_PINNED ) && ( random() > 0.6f || le->goreKind == GK_MEATBALL || le->goreKind == GK_BODY
 			|| ( le->goreKind && le->goreKind <= GK_SKULLSPINE ) ) ) ) {	// bones don't stick
 		return qfalse;
 	}
@@ -1035,6 +1345,11 @@ static localEntity_t *CG_GoreBit( const vec3_t org, const vec3_t vel, int kind, 
 	le->goreKind = kind;
 	le->refEntity.hModel = kindModel[kind];
 	le->refEntity.customShader = burnt ? burntBoneShader : 0;
+	if ( !burnt && kind <= GK_SKULLSPINE ) {
+		le->refEntity.customShader = species[speciesNow].bone;
+	} else if ( !burnt && ( kind == GK_HEART || kind == GK_MEATBALL ) ) {
+		le->refEntity.customShader = species[speciesNow].flesh;
+	}
 	le->endTime = cg.time + BONE_TIME + rand() % 6000;
 	if ( kind >= GK_SHARD1 ) {
 		le->leMarkType = LEMT_NONE;
@@ -1049,6 +1364,9 @@ static localEntity_t *CG_GoreBit( const vec3_t org, const vec3_t vel, int kind, 
 static void CG_GoreLoose( const vec3_t org, const vec3_t push, int kind, int count, float speed ) {
 	vec3_t	v;
 
+	if ( ( kind > GK_SKULLSPINE && CG_GoreIs( SPF_NOFLESH ) ) || ( kind <= GK_SKULLSPINE && CG_GoreIs( SPF_NOSKELETON ) ) ) {
+		return;		// they don't have those
+	}
 	while ( count-- > 0 ) {
 		VectorSet( v, push[0] + crandom() * speed, push[1] + crandom() * speed, push[2] + 120 + random() * speed );
 		CG_GoreBit( org, v, kind, qfalse );
@@ -1192,7 +1510,7 @@ static void CG_DrawSkeleton( skelPart_t *parts, const vec3_t light, qhandle_t sh
 	for ( i = 0 ; i < SKEL_PARTS ; i++, parts++ ) {
 		memset( &re, 0, sizeof( re ) );
 		re.hModel = kindModel[parts->kind];
-		re.customShader = shader;
+		re.customShader = shader ? shader : species[speciesNow].bone;
 		re.renderfx = renderfx | RF_LIGHTING_ORIGIN;
 		VectorCopy( light, re.lightingOrigin );
 		VectorCopy( parts->origin, re.origin );
@@ -1207,32 +1525,83 @@ static void CG_DrawSkeleton( skelPart_t *parts, const vec3_t light, qhandle_t sh
 	}
 }
 
-// it comes apart: every bone flies (or just falls) on its own
-static void CG_BreakSkeleton( skelPart_t *parts, const vec3_t middle, const vec3_t push, float speed, float up, qboolean burnt ) {
-	int				i, j;
-	vec3_t			v, angles, f, r, u;
+// keep turning from how it was
+static void CG_GoreSpin( localEntity_t *le, vec3_t axis[3], float speed ) {
+	int		j;
+	vec3_t	angles, f, r, u;
+
+	vectoangles( axis[0], angles );
+	angles[2] = 0;
+	AngleVectors( angles, f, r, u );
+	angles[2] = atan2( DotProduct( axis[1], u ), -DotProduct( axis[1], r ) ) * 180 / M_PI;
+	VectorCopy( angles, le->angles.trBase );
+	for ( j = 0 ; j < 3 ; j++ ) {
+		le->angles.trDelta[j] = crandom() * speed;
+	}
+	AxisCopy( axis, le->refEntity.axis );
+}
+
+static void CG_GoreAway( const vec3_t org, const vec3_t middle, const vec3_t push, float speed, float up, vec3_t v ) {
+	VectorSubtract( org, middle, v );
+	VectorNormalize( v );
+	VectorScale( v, speed * ( 0.5f + random() ), v );
+	v[0] += push[0] + crandom() * speed * 0.4f;
+	v[1] += push[1] + crandom() * speed * 0.4f;
+	v[2] = push[2] + v[2] * 0.4f + up * ( 0.4f + random() );
+}
+
+// it comes apart: every bone flies (or just falls) on its own, but not those in `without`
+static void CG_BreakSkeleton( skelPart_t *parts, const vec3_t middle, const vec3_t push, float speed, float up,
+							 qboolean burnt, int without ) {
+	int				i;
+	vec3_t			v;
 	localEntity_t	*le;
 
 	for ( i = 0 ; i < SKEL_PARTS ; i++, parts++ ) {
-		VectorSubtract( parts->origin, middle, v );
-		VectorNormalize( v );
-		VectorScale( v, speed * ( 0.5f + random() ), v );
-		v[0] += push[0] + crandom() * speed * 0.4f;
-		v[1] += push[1] + crandom() * speed * 0.4f;
-		v[2] = push[2] + v[2] * 0.4f + up * ( 0.4f + random() );
-		le = CG_GoreBit( parts->origin, v, parts->kind, burnt );
-		// keep turning from how it was
-		vectoangles( parts->axis[0], angles );
-		angles[2] = 0;
-		AngleVectors( angles, f, r, u );
-		angles[2] = atan2( DotProduct( parts->axis[1], u ), -DotProduct( parts->axis[1], r ) ) * 180 / M_PI;
-	
-		VectorCopy( angles, le->angles.trBase );
-		for ( j = 0 ; j < 3 ; j++ ) {
-			le->angles.trDelta[j] = crandom() * ( 60 + speed * 1.5f );
+		if ( without & ( 1 << i ) ) {
+			continue;
 		}
-		AxisCopy( parts->axis, le->refEntity.axis );
+		CG_GoreAway( parts->origin, middle, push, speed, up, v );
+		le = CG_GoreBit( parts->origin, v, parts->kind, burnt );
+		CG_GoreSpin( le, parts->axis, 60 + speed * 1.5f );
 	}
+}
+
+// a piece of their own body, from where it was
+static void CG_GoreBodyPart( centity_t *cent, goreBody_t *body, int part, const vec3_t push, float speed, float up, qboolean burnt ) {
+	clientInfo_t	*ci;
+	orientation_t	home, rest;
+	vec3_t			angles, axis[3], own[3], org, v;
+	localEntity_t	*le;
+	trace_t			tr;
+	int				k;
+
+	ci = &cgs.clientinfo[cent->currentState.clientNum];
+	trap_R_LerpTag( &home, body->part[part], 0, 0, 0, "tag_home" );
+	trap_R_LerpTag( &rest, body->part[part], 0, 0, 0, "tag_rest" );
+	VectorSet( angles, 0, cent->lerpAngles[YAW], 0 );
+	AnglesToAxis( angles, axis );
+	VectorCopy( cent->lerpOrigin, org );
+	for ( k = 0 ; k < 3 ; k++ ) {
+		VectorMA( org, home.origin[k], axis[k], org );
+	}
+	CG_Trace( &tr, cent->lerpOrigin, NULL, NULL, org, -1, CONTENTS_SOLID );
+	VectorCopy( tr.endpos, org );		// not through a wall
+	MatrixMultiply( home.axis, axis, own );
+	CG_GoreAway( org, cent->lerpOrigin, push, speed, up, v );
+
+	le = CG_GoreGib( org, v, 0, burnt );
+	le->goreKind = GK_BODY;
+	le->goreRest = rest.origin[2];
+	le->goreCut = species[speciesNow].blood == BLOOD_DUST ? 0 : body->cut[part];
+	le->refEntity.hModel = body->part[part];
+	if ( !burnt ) {
+		le->refEntity.customShader = 0;
+		le->refEntity.customSkin = ( part == 0 || part == 4 || part == 5 || part == 8 || part == 9 ) ? ci->torsoSkin : ci->legsSkin;
+	}
+	le->endTime = cg.time + BONE_TIME + rand() % 6000;
+	le->bounceFactor = 0.35f;
+	CG_GoreSpin( le, own, 90 + speed );
 }
 
 // a skeleton standing where this player is. z = the floor
@@ -1250,15 +1619,39 @@ static void CG_StandingSkeleton( skelPart_t *parts, const vec3_t floor, float ya
 	CG_BuildSkeleton( parts, hips, axis, head, headAxis, floor[2], arms, jaw );
 }
 
-// the bones of somebody who was just blown up
-static void CG_GoreBones( centity_t *cent, const vec3_t push, float speed, float up, qboolean burnt ) {
+// Somebody was just blown up: pieces of their body, and the bones of the pieces
+// that aren't there any more. (Never both, so nobody has three arms.)
+static void CG_GoreBones( centity_t *cent, const vec3_t push, float speed, float up, qboolean burnt, qboolean head ) {
 	static skelPart_t	parts[SKEL_PARTS];
-	vec3_t				floor;
+	vec3_t				floor, dir;
+	goreBody_t			*body;
+	int					i, without;
+	qboolean			whole;
 
+	whole = CG_GoreIs( SPF_NOSKELETON );
+	without = head ? 0 : HEAD_BONES;
+	body = CG_GoreClientBody( cent->currentState.clientNum );
+	if ( body ) {
+		for ( i = 0 ; i < BODY_PARTS ; i++ ) {
+			if ( body->part[i] && ( whole || random() < ( i == 0 ? 0.35f : i == 1 ? 0.5f : 0.75f ) ) ) {
+				CG_GoreBodyPart( cent, body, i, push, speed, up, burnt );
+				without |= bodyPartBones[i];
+			}
+		}
+	}
+	if ( head && !burnt && ( whole || ( body && random() < 0.7f ) ) ) {
+		VectorCopy( push, dir );
+		VectorNormalize( dir );
+		CG_GoreHead( cent->lerpOrigin, dir, cent->currentState.clientNum );
+		without |= HEAD_BONES;
+	}
+	if ( whole ) {
+		return;
+	}
 	VectorCopy( cent->lerpOrigin, floor );
 	floor[2] -= 23;
 	CG_StandingSkeleton( parts, floor, cent->lerpAngles[YAW], 0, 0, 0, 0.4f, 20 );
-	CG_BreakSkeleton( parts, cent->lerpOrigin, push, speed, up, burnt );
+	CG_BreakSkeleton( parts, cent->lerpOrigin, push, speed, up, burnt, without );
 }
 
 // all the flesh is gone, but the skeleton is still standing there. qfalse = there's no floor
@@ -1279,6 +1672,7 @@ static qboolean CG_GoreStand( centity_t *cent ) {
 	st->yaw = cent->lerpAngles[YAW];
 	st->startTime = cg.time;
 	st->looked = qfalse;
+	st->species = speciesNow;
 	return qtrue;
 }
 
@@ -1293,6 +1687,7 @@ static void CG_RunStanders( void ) {
 		if ( !st->startTime ) {
 			continue;
 		}
+		CG_GoreSpecies( st->species );
 		age = cg.time - st->startTime;
 		// looks down at itself, then up at you, and then its jaw drops
 		VectorSubtract( cg.refdef.vieworg, st->org, angles );
@@ -1322,7 +1717,7 @@ static void CG_RunStanders( void ) {
 		light[2] += 28;
 		if ( age >= STAND_TIME ) {
 			VectorClear( zero );
-			CG_BreakSkeleton( parts, light, zero, 28, 20, qfalse );
+			CG_BreakSkeleton( parts, light, zero, 28, 20, qfalse, 0 );
 			CG_GorePool( light, POOL_RADIUS * 0.6f, 1500 );
 			st->startTime = 0;
 			continue;
@@ -1412,6 +1807,7 @@ static void CG_GoreIdle( void ) {
 				VectorNormalize( le->refEntity.axis[i] );
 			}
 			CG_GoreGibScale( le );
+			CG_GoreSpecies( le->goreSpecies );
 			if ( f > 0.9f && age < 12000 && cg.frametime > 0 && !( rand() % 3 ) ) {
 				VectorSet( dir, crandom() * 50, crandom() * 50, 90 + random() * 80 );
 				CG_GoreDrop( le->refEntity.origin, dir, 0.6f + random() * 0.6f, 0 );
@@ -1431,8 +1827,13 @@ static void CG_GoreRope( const vec3_t org, float speed ) {
 	vec3_t		dir, side;
 	float		f;
 
+	if ( bloodNow == BLOOD_DUST ) {
+		return;
+	}
 	r = &ropes[nextRope];
 	nextRope = ( nextRope + 1 ) % MAX_ROPES;
+	// machines have cables in there too
+	r->blood = ( CG_GoreIs( SPF_MACHINE ) && ( CG_GoreIs( SPF_NOFLESH ) || ( rand() & 1 ) ) ) ? BLOOD_OIL : bloodNow;
 	r->startTime = cg.time;
 	r->endTime = cg.time + ROPE_TIME;
 	r->still = qfalse;
@@ -1510,6 +1911,8 @@ static void CG_RunRopes( float dt ) {
 			CG_MoveRope( r, dt > 0.05f ? 0.05f : dt );
 			if ( cg.time - r->startTime < 900 ) {
 				VectorScale( r->v[ROPE_POINTS - 1], 0.4f, dir );
+				speciesNow = SP_HUMAN;
+				bloodNow = r->blood;
 				CG_GoreDrop( r->p[rand() % ROPE_POINTS], dir, 0.5f + random() * 0.7f, 0 );
 			}
 		}
@@ -1547,10 +1950,13 @@ static void CG_RunRopes( float dt ) {
 				v[1].st[1] = v[2].st[1] = 0.97f;
 				v[0].modulate[0] = v[0].modulate[1] = v[0].modulate[2] = shade;
 				v[0].modulate[3] = 255 * alpha;
+				if ( r->blood != BLOOD_RED ) {
+					CG_BloodModulate( &v[0], r->blood, shade * ( r->blood == BLOOD_OIL ? 2.5f : 1.1f ), 255 * alpha );
+				}
 				memcpy( v[1].modulate, v[0].modulate, 4 );
 				memcpy( v[2].modulate, v[0].modulate, 4 );
 				memcpy( v[3].modulate, v[0].modulate, 4 );
-				trap_R_AddPolyToScene( gutShader, 4, v );
+				trap_R_AddPolyToScene( r->blood == BLOOD_RED ? gutShader : gutGreyShader, 4, v );
 			}
 			VectorCopy( side, prevSide );
 		}
@@ -1588,7 +1994,7 @@ static void CG_GoreShatter( centity_t *cent, const vec3_t dir ) {
 		le->radius = 0.4f + random() * 0.9f;
 		le->bounceFactor = 0.6f;
 	}
-	CG_GoreBones( cent, push, 150, 130, qfalse );
+	CG_GoreBones( cent, push, 150, 130, qfalse, qtrue );
 	CG_GoreLoose( cent->lerpOrigin, push, GK_HEART, 1, 90 );
 	CG_GoreLoose( cent->lerpOrigin, push, GK_EYEBALL, 2, 120 );
 	// frost
@@ -1650,6 +2056,10 @@ static void CG_GoreKick( void ) {
 		} else if ( le->pos.trType == TR_STATIONARY && le->goreKind && ( le->leFlags & LEF_TUMBLE ) ) {
 			le->leFlags &= ~LEF_TUMBLE;
 			VectorSet( angles, kindInfo[le->goreKind].pitch, random() * 360, 0 );
+			if ( le->goreKind == GK_BODY ) {
+				angles[YAW] = le->angles.trBase[YAW];
+				le->refEntity.origin[2] += le->goreRest;
+			}
 			AnglesToAxis( angles, le->refEntity.axis );
 			CG_GoreGibScale( le );
 			le->refEntity.origin[2] += kindInfo[le->goreKind].height * ( le->radius ? le->radius : 1 );
@@ -1664,6 +2074,7 @@ static void CG_GoreKick( void ) {
 			}
 			if ( le->goreKind == GK_EYEBALL && le->endTime > cg.time ) {
 				// squish
+				CG_GoreSpecies( le->goreSpecies );
 				CG_GoreSpray( le->refEntity.origin, NULL, 0, 80, 260, 5 );
 				CG_GoreDecal2Floor( le->refEntity.origin, 13, 0 );
 				trap_S_StartSound( le->refEntity.origin, ENTITYNUM_WORLD, CHAN_AUTO, cgs.media.gibBounce1Sound );
@@ -1683,6 +2094,10 @@ static void CG_GoreKick( void ) {
 			le->leFlags |= LEF_TUMBLE;
 			le->angles.trTime = cg.time;
 			if ( le->goreKind >= GK_SHARD1 ) {
+				break;
+			}
+			CG_GoreSpecies( le->goreSpecies );
+			if ( bloodNow == BLOOD_DUST ) {
 				break;
 			}
 			le->leBounceSoundType = LEBS_BLOOD;
@@ -1770,7 +2185,7 @@ stretching as it goes, and what doesn't fit bursts back out
 ======================================================================
 */
 
-static void CG_GoreImplode( const vec3_t org ) {
+static void CG_GoreImplode( const vec3_t org, int clientNum ) {
 	goreImplosion_t	*im;
 	int				i;
 
@@ -1778,6 +2193,7 @@ static void CG_GoreImplode( const vec3_t org ) {
 	nextImplosion = ( nextImplosion + 1 ) % MAX_IMPLOSIONS;
 	VectorCopy( org, im->org );
 	im->org[2] += 16;
+	im->clientNum = clientNum;
 	im->startTime = cg.time;
 	im->nextDrops = cg.time;
 	for ( i = 0 ; i < IMPLODE_PIECES ; i++ ) {
@@ -1793,11 +2209,15 @@ static void CG_RunImplosions( void ) {
 	refEntity_t		re;
 	float			f, in, angle, s, c, stretch, squeeze;
 	vec3_t			vel, zero;
+	goreBody_t		*body;
+	int				part;
 
 	for ( k = 0, im = implosions ; k < MAX_IMPLOSIONS ; k++, im++ ) {
 		if ( !im->startTime ) {
 			continue;
 		}
+		CG_GoreSpecies( CG_GoreClientSpecies( im->clientNum ) );
+		body = CG_GoreClientBody( im->clientNum );
 		f = (float)( cg.time - im->startTime ) / IMPLODE_TIME;
 		if ( f >= 1 ) {
 			im->startTime = 0;
@@ -1809,7 +2229,7 @@ static void CG_RunImplosions( void ) {
 				VectorSet( vel, cos( angle ) * 800, sin( angle ) * 800, 90 );
 				CG_GoreDrop( im->org, vel, 1 + random() * 0.6f, 0 );
 			}
-			CG_GoreGibs( im->org, zero, 350, 300, 2, 0 );
+			CG_GoreGibs( im->org, zero, 350, 300, 2, 0, body != NULL );
 			// what's left of them, pressed into a ball
 			VectorSet( vel, crandom() * 60, crandom() * 60, 120 );
 			CG_GoreBit( im->org, vel, GK_MEATBALL, qfalse );
@@ -1826,6 +2246,14 @@ static void CG_RunImplosions( void ) {
 			s = sin( angle );
 			memset( &re, 0, sizeof( re ) );
 			re.hModel = CG_GibModel( i );
+			re.customShader = species[speciesNow].flesh;
+			part = i % BODY_PARTS;
+			if ( body && body->part[part] ) {		// pieces of themselves
+				re.hModel = body->part[part];
+				re.customShader = 0;
+				re.customSkin = ( part == 0 || part == 4 || part == 5 || part == 8 || part == 9 )
+					? cgs.clientinfo[im->clientNum].torsoSkin : cgs.clientinfo[im->clientNum].legsSkin;
+			}
 			VectorSet( re.origin, im->org[0] + c * im->dist[i] * in,
 				im->org[1] + s * im->dist[i] * in, im->org[2] + im->height[i] * in );
 			VectorCopy( im->org, re.lightingOrigin );
@@ -1883,6 +2311,7 @@ static goreStyle_t CG_GoreStyle( int mod ) {
 	case MOD_GRENADE_SPLASH:
 	case MOD_ROCKET:
 	case MOD_ROCKET_SPLASH:
+	case MOD_SPIDER:
 		return GORE_BLAST;
 	case MOD_LIGHTNING:
 		return GORE_CHAR;
@@ -1980,6 +2409,9 @@ static void CG_GoreOrgans( const vec3_t origin, int style, const vec3_t dir ) {
 	org[2] += 10;
 	switch ( style ) {
 	case GORE_RAIL:
+		if ( CG_GoreIs( SPF_NOFLESH ) ) {
+			break;
+		}
 		// shot right through the heart: it's on that wall now, still beating
 		VectorScale( dir, 750, v );
 		v[2] += 60;
@@ -1990,8 +2422,7 @@ static void CG_GoreOrgans( const vec3_t origin, int style, const vec3_t dir ) {
 	case GORE_SHOT:
 		VectorScale( dir, 220, v );
 		CG_GoreLoose( org, v, GK_HEART, 1, 60 );
-		CG_GoreLoose( org, v, GK_FOREARM, 1, 110 );
-		CG_GoreLoose( org, v, GK_HAND, 1, 110 );
+		// (no arm: the body still has both of them)
 		CG_GoreRope( org, 220 );
 		CG_GoreRope( org, 220 );
 		break;
@@ -2031,6 +2462,7 @@ void CG_GoreDeath( centity_t *cent, int killer ) {
 	if ( !CG_GoreOn() ) {
 		return;
 	}
+	CG_GoreVictim( cent );
 	CG_GoreShotDir( cent->lerpOrigin, es->number, killer, dir );
 	if ( CG_GoreFrozen( es->clientNum ) ) {
 		clientShattered[es->clientNum] = qtrue;
@@ -2052,6 +2484,7 @@ void CG_GoreDeath( centity_t *cent, int killer ) {
 	nextBleeder = ( nextBleeder + 1 ) % MAX_BLEEDERS;
 	memset( b, 0, sizeof( *b ) );
 	b->entityNum = es->number;
+	b->species = speciesNow;
 	b->mod = es->generic1;
 	b->startTime = cg.time;
 	b->nextSpurt = cg.time + 150;
@@ -2059,10 +2492,22 @@ void CG_GoreDeath( centity_t *cent, int killer ) {
 	VectorCopy( cent->lerpOrigin, b->org );
 }
 
+static void CG_GoreSparks( const vec3_t org, int count ) {
+	int		sp;
+
+	sp = speciesNow;
+	speciesNow = SP_HUMAN;		// (nothing mixed in)
+	bloodNow = BLOOD_SPARK;
+	CG_GoreSpray( org, NULL, 0, 120, 420, count );
+	CG_GoreSpecies( sp );
+}
+
 // EV_GIB_PLAYER. qfalse = do the normal Quake 3 gibs
 qboolean CG_GoreGibPlayer( centity_t *cent, int killer ) {
-	vec3_t	dir, push, org;
-	int		i, style;
+	vec3_t		dir, push, org;
+	int			i, style;
+	goreBody_t	*body;
+	qboolean	head;
 
 	if ( !CG_GoreOn() || !cg_gibs.integer ) {
 		return qfalse;
@@ -2075,6 +2520,8 @@ qboolean CG_GoreGibPlayer( centity_t *cent, int killer ) {
 	if ( cent->currentState.number < MAX_CLIENTS ) {
 		woundedUntil[cent->currentState.number] = 0;
 	}
+	CG_GoreVictim( cent );
+	body = CG_GoreClientBody( cent->currentState.clientNum );
 	style = CG_GoreStyle( cent->currentState.generic1 );
 	VectorCopy( cent->lerpOrigin, org );
 	CG_GoreShotDir( org, cent->currentState.number, killer, dir );
@@ -2088,16 +2535,21 @@ qboolean CG_GoreGibPlayer( centity_t *cent, int killer ) {
 	}
 
 	if ( style == GORE_HOLE ) {
-		CG_GoreImplode( org );
+		CG_GoreImplode( org, cent->currentState.clientNum );
 		return qtrue;
 	}
+	// the gauntlet took their head before
+	head = !( style == GORE_SAW && corpseSeenFrame[i] >= cg.clientFrame - 2 );
 	CG_GoreWound( org, style, dir );
 	CG_GoreScreen( org, 220, 6 );
+	if ( CG_GoreIs( SPF_MACHINE ) ) {
+		CG_GoreSparks( org, 25 );
+	}
 	VectorClear( push );
 
 	switch ( style ) {
 	case GORE_BLAST:		// twice the pieces, some still burning
-		CG_GoreGibs( org, push, 420, 420, NUM_GIB_MODELS * 2, 3 );
+		CG_GoreGibs( org, push, 420, 420, NUM_GIB_MODELS * 2, 3, body != NULL );
 		CG_GorePool( org, POOL_RADIUS * 1.4f, 400 );
 		CG_GoreStreaks( org, 5, 70 );
 		CG_GoreLoose( org, push, GK_EYEBALL, 2, 260 );
@@ -2105,44 +2557,46 @@ qboolean CG_GoreGibPlayer( centity_t *cent, int killer ) {
 		CG_GoreRope( org, 260 );
 		CG_GoreRope( org, 260 );
 		// sometimes only the flesh is blown off
-		if ( ( rand() & 1 ) || !CG_GoreStand( cent ) ) {
-			CG_GoreBones( cent, push, 330, 260, qfalse );
+		if ( ( rand() & 1 ) || CG_GoreIs( SPF_NOSKELETON ) || !CG_GoreStand( cent ) ) {
+			CG_GoreBones( cent, push, 330, 260, qfalse, qtrue );
 		}
 		break;
 	case GORE_RAIL:			// everything follows the beam
 		VectorScale( dir, 450, push );
-		CG_GoreGibs( org, push, 110, 180, NUM_GIB_MODELS, 0 );
+		CG_GoreGibs( org, push, 110, 180, NUM_GIB_MODELS, 0, body != NULL );
 		CG_GoreChunks( org, dir, 800, 90, 5, LEF_PINNED );
-		CG_GoreBones( cent, push, 90, 120, qfalse );
+		CG_GoreBones( cent, push, 90, 120, qfalse, CG_GoreIs( SPF_NOSKELETON ) );
 		// the spine is pulled out with the skull still on it
 		VectorScale( dir, 700, push );
 		push[2] += 60;
-		CG_GoreBit( org, push, GK_SKULLSPINE, qfalse )->leFlags |= LEF_PINNED;
+		if ( !CG_GoreIs( SPF_NOSKELETON ) ) {
+			CG_GoreBit( org, push, GK_SKULLSPINE, qfalse )->leFlags |= LEF_PINNED;
+		}
 		CG_GoreRope( org, 200 );
 		break;
 	case GORE_CHAR:			// falls apart like burnt wood
-		CG_GoreGibs( org, push, 130, 130, NUM_GIB_MODELS, 1 );
-		CG_GoreBones( cent, push, 110, 110, qtrue );
+		CG_GoreGibs( org, push, 130, 130, NUM_GIB_MODELS, 1, body != NULL );
+		CG_GoreBones( cent, push, 110, 110, qtrue, qtrue );
 		break;
 	case GORE_SPLAT:		// flat
-		CG_GoreGibs( org, push, 380, 60, NUM_GIB_MODELS, 0 );
+		CG_GoreGibs( org, push, 380, 60, NUM_GIB_MODELS, 0, body != NULL );
 		for ( i = 0 ; i < 60 * GORE_AMOUNT ; i++ ) {
 			VectorSet( dir, crandom() * 600, crandom() * 600, 20 + random() * 60 );
 			CG_GoreDrop( org, dir, 0.8f + random(), 0 );
 		}
 		CG_GorePool( org, POOL_RADIUS * 2, 250 );
 		CG_GoreStreaks( org, 9, 105 );
-		CG_GoreBones( cent, push, 300, 60, qfalse );
+		CG_GoreBones( cent, push, 300, 60, qfalse, qtrue );
 		CG_GoreLoose( org, push, GK_EYEBALL, 2, 300 );
 		CG_GoreRope( org, 260 );
 		CG_GoreRope( org, 260 );
 		break;
 	default:
 		VectorScale( dir, 150, push );
-		CG_GoreGibs( org, push, 250, 330, NUM_GIB_MODELS + 4, 0 );
+		CG_GoreGibs( org, push, 250, 330, NUM_GIB_MODELS + 4, 0, body != NULL );
 		CG_GoreSpray( org, NULL, 0, 150, 450, 30 );
 		CG_GorePool( org, POOL_RADIUS, 600 );
-		CG_GoreBones( cent, push, 200, 220, qfalse );
+		CG_GoreBones( cent, push, 200, 220, qfalse, head );
 		CG_GoreLoose( org, push, GK_EYEBALL, 1, 200 );
 		CG_GoreLoose( org, push, GK_HEART, 1, 150 );
 		CG_GoreRope( org, 200 );
@@ -2163,7 +2617,20 @@ void CG_GoreHit( const vec3_t origin, int entityNum ) {
 	if ( !CG_GoreOn() || ( entityNum == cg.snap->ps.clientNum && !cg.renderingThirdPerson ) ) {
 		return;
 	}
+	CG_GoreVictim( &cg_entities[entityNum] );
 	CG_GoreSpray( origin, NULL, 0, 60, 260, 4 );
+	if ( CG_GoreIs( SPF_MACHINE ) ) {
+		CG_GoreSparks( origin, 2 );
+	}
+}
+
+// may this one bleed Quake 3's normal red puffs?
+qboolean CG_GoreRed( int entityNum ) {
+	if ( !CG_GoreOn() || entityNum < 0 || entityNum >= MAX_GENTITIES ) {
+		return qtrue;
+	}
+	CG_GoreVictim( &cg_entities[entityNum] );
+	return bloodNow == BLOOD_RED;
 }
 
 /*
@@ -2221,6 +2688,16 @@ static void CG_RunBleeders( void ) {
 			VectorCopy( cent->lerpOrigin, b->org );		// still falling
 		}
 		style = CG_GoreStyle( b->mod );
+		CG_GoreSpecies( b->species );
+		if ( CG_GoreIs( SPF_MACHINE ) && style != GORE_CHAR && age < 5000 && rand() % 1000 < cg.frametime * 4 ) {
+			// short circuit
+			CG_GoreSpark( b->org );
+			CG_GoreSpark( b->org );
+			trap_R_AddLightToScene( b->org, 70 + random() * 60, 0.5f, 0.7f, 1 );
+			if ( cg.frametime > 0 && !( rand() & 3 ) ) {
+				CG_GoreSparks( b->org, 3 );
+			}
+		}
 
 		if ( age > 1300 && !b->pooled ) {
 			b->pooled = qtrue;
@@ -2257,7 +2734,7 @@ static void CG_RunBleeders( void ) {
 			}
 			continue;
 		}
-		if ( cg.time < b->nextSpurt ) {
+		if ( cg.time < b->nextSpurt || bloodNow == BLOOD_DUST ) {
 			continue;
 		}
 		if ( style == GORE_MELT ) {
@@ -2328,12 +2805,13 @@ qboolean CG_GoreCorpse( centity_t *cent, refEntity_t *legs, refEntity_t *torso, 
 		return qfalse;
 	}
 
+	CG_GoreVictim( cent );
 	age = cg.time - corpseDeathTime[num];
-	if ( style == GORE_CHAR && age < TWITCH_TIME && cg_gibs.integer && ( cg.time / 90 ) % 3 == 0 ) {
+	if ( style == GORE_CHAR && age < TWITCH_TIME && cg_gibs.integer && !CG_GoreIs( SPF_NOSKELETON ) && ( cg.time / 90 ) % 3 == 0 ) {
 		CG_GoreCorpseBones( cent, legs, torso, head, xrayShader, 0 );		// you can see right through them
 		return qtrue;
 	}
-	if ( cg_gibs.integer && age > ( style == GORE_CHAR ? ASH_START : MELT_START ) ) {
+	if ( cg_gibs.integer && !CG_GoreIs( SPF_NOSKELETON ) && age > ( style == GORE_CHAR ? ASH_START : MELT_START ) ) {
 		CG_GoreCorpseBones( cent, legs, torso, head, style == GORE_CHAR ? burntBoneShader : 0,
 			style == GORE_CHAR ? (float)( age - ASH_START ) / ASH_TIME : (float)( age - MELT_START ) / MELT_TIME );
 	}
@@ -2406,6 +2884,7 @@ static void CG_GoreWounded( centity_t *cent ) {
 	org[0] += crandom() * 9;
 	org[1] += crandom() * 9;
 	VectorSet( vel, crandom() * 25, crandom() * 25, 0 );
+	CG_GoreVictim( cent );
 	CG_GoreDrop( org, vel, 0.6f + random() * 0.8f, 0 );
 }
 
@@ -2442,6 +2921,7 @@ static void CG_GoreFootprint( centity_t *cent ) {
 			end[2] = 0;
 			if ( VectorLength( end ) < pools[i].radius + 8 ) {
 				sh->steps = FOOTPRINTS;
+				sh->blood = pools[i].blood;
 				return;		// no prints inside the pool itself
 			}
 		}
@@ -2455,6 +2935,7 @@ static void CG_GoreFootprint( centity_t *cent ) {
 	end[2] -= 40;
 	CG_Trace( &tr, spot, NULL, NULL, end, -1, CONTENTS_SOLID );
 	if ( tr.fraction < 1 && !tr.startsolid ) {
+		bloodNow = sh->blood;
 		size = 0.45f + 0.55f * sh->steps / FOOTPRINTS;		// less each step
 		CG_GoreDecal( tr.endpos, tr.plane.normal, move, 9 * size, 4.5f * size, 0, qfalse );	// sole
 		VectorMA( tr.endpos, -9, move, spot );

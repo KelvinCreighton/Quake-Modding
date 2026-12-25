@@ -277,6 +277,9 @@ typedef struct localEntity_s {
 	leMarkType_t		leMarkType;		// mark to leave on fragment impact
 	leBounceSoundType_t	leBounceSoundType;
 	int					goreKind;		// minimods: GK_* in cg_gore.c, 0 = a normal gib
+	int					goreSpecies;	// minimods: whose it is (SP_*)
+	qhandle_t			goreCut;		// minimods: the raw side of a piece of a body
+	float				goreRest;		// minimods: height of such a piece when it lies down
 
 	refEntity_t		refEntity;		
 } localEntity_t;
@@ -1721,6 +1724,12 @@ extern	localEntity_t	cg_activeLocalEntities;
 void		CG_FragmentBounceSound( localEntity_t *le, trace_t *trace );
 void		CG_GoreRegister( void );
 void		CG_AddGore( void );
+void		CG_SpiderRegister( void );		// minimods: cg_spider.c
+void		CG_Spider( centity_t *cent );
+void		CG_SpiderBits( const vec3_t origin );
+void		CG_GoreRegisterBody( const char *modelName );
+qboolean	CG_GoreRed( int entityNum );
+void		CG_GoreAddEntity( localEntity_t *le );
 void		CG_DrawGoreScreen( void );
 void		CG_GoreDeath( centity_t *cent, int killer );
 qboolean	CG_GoreGibPlayer( centity_t *cent, int killer );

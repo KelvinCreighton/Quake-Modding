@@ -996,15 +996,15 @@ void Weapon_HookFree (gentity_t *ent)
 ===============
 G_HookPullPlayer
 
-minimods: the hook holds a player. PM_SwingMove pulls the one who threw it, this
-does the same to the one who got caught. Returns qfalse if the rope has to go.
+minimods: the hook holds a player: they are reeled in to whoever threw it, who
+can walk and shoot as usual. Returns qfalse if the rope has to go.
 ===============
 */
 static qboolean G_HookPullPlayer( gentity_t *hook ) {
 	gentity_t	*caught = hook->enemy;
 	gclient_t	*client = caught->client;
 	vec3_t		point, dir;
-	float		over, in, want;
+	float		over, in, want, keep;
 
 	if ( !caught->inuse || !caught->r.linked || caught->health <= 0 || client->ps.pm_type != PM_NORMAL ) {
 		return qfalse;
@@ -1016,19 +1016,24 @@ static qboolean G_HookPullPlayer( gentity_t *hook ) {
 	G_SetOrigin( hook, point );
 
 	VectorSubtract( hook->parent->client->ps.origin, point, dir );
-	over = VectorNormalize( dir ) - hook->parent->client->ps.stats[STAT_ROPE];
+	over = VectorNormalize( dir ) - SWING_REEL_NEAR;
 	if ( over > 0 ) {
+		// straight to you: what they do sideways fades away
 		in = DotProduct( client->ps.velocity, dir );
-		want = over * 10;
-		if ( want > SWING_TUG ) {
-			want = SWING_TUG;
+		keep = 1 - 4 * ( level.time - level.previousTime ) * 0.001f;
+		VectorMA( client->ps.velocity, -in, dir, client->ps.velocity );
+		VectorScale( client->ps.velocity, keep > 0 ? keep : 0, client->ps.velocity );
+		want = over * 10;		// softly at the end
+		if ( want > SWING_REEL ) {
+			want = SWING_REEL;
 		}
-		if ( in < want ) {
-			VectorMA( client->ps.velocity, want - in, dir, client->ps.velocity );
-			if ( !client->ps.pm_time ) {		// slide: no floor friction for a moment
-				client->ps.pm_time = 100;
-				client->ps.pm_flags |= PMF_TIME_KNOCKBACK;
-			}
+		VectorMA( client->ps.velocity, in > want ? in : want, dir, client->ps.velocity );
+		if ( client->ps.groundEntityNum != ENTITYNUM_NONE && over > 60 && client->ps.velocity[2] < SWING_REEL_LIFT ) {
+			client->ps.velocity[2] = SWING_REEL_LIFT;		// over steps, and no running away
+		}
+		if ( client->ps.pm_time < 100 || !( client->ps.pm_flags & PMF_TIME_KNOCKBACK ) ) {	// no floor friction for a moment
+			client->ps.pm_time = 100;
+			client->ps.pm_flags |= PMF_TIME_KNOCKBACK;
 		}
 	}
 	return qtrue;

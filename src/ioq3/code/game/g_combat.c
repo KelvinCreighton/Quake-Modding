@@ -345,7 +345,8 @@ char	*modNames[] = {
 	"MOD_KAMIKAZE",
 	"MOD_JUICED",
 #endif
-	"MOD_GRAPPLE"
+	"MOD_GRAPPLE",
+	"MOD_SPIDER"
 };
 
 #ifdef MISSIONPACK
@@ -574,7 +575,7 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 			attacker->client->lastKillTime = level.time;
 
 		}
-	} else {
+	} else if ( meansOfDeath != MOD_SPIDER ) {		// minimods: a spider whose owner left
 		AddScore( self, self->r.currentOrigin, -1 );
 	}
 

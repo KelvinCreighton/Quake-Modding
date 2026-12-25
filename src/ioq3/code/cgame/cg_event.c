@@ -143,6 +143,9 @@ static void CG_Obituary( entityState_t *ent ) {
 	case MOD_TRIGGER_HURT:
 		message = "was in the wrong place";
 		break;
+	case MOD_SPIDER:		// minimods
+		message = ( attacker == ENTITYNUM_WORLD ) ? "was hugged by a stray spider" : NULL;
+		break;
 	default:
 		message = NULL;
 		break;
@@ -194,6 +197,9 @@ static void CG_Obituary( entityState_t *ent ) {
 			}
 			break;
 #endif
+		case MOD_SPIDER:	// minimods
+			message = "was found by the wrong spider";
+			break;
 		default:
 			if ( gender == GENDER_FEMALE )
 				message = "killed herself";
@@ -247,6 +253,10 @@ static void CG_Obituary( entityState_t *ent ) {
 
 	if ( attacker != ENTITYNUM_WORLD ) {
 		switch (mod) {
+		case MOD_SPIDER:	// minimods
+			message = "was hugged by";
+			message2 = "'s spider";
+			break;
 		case MOD_GRAPPLE:
 			message = "was caught by";
 			break;
@@ -970,6 +980,9 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_MISSILE_MISS:
 		DEBUGNAME("EV_MISSILE_MISS");
+		if ( es->eType == ET_SPIDER ) {
+			CG_SpiderBits( position );	// minimods
+		}
 		ByteToDir( es->eventParm, dir );
 		CG_MissileHitWall( es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT );
 		break;

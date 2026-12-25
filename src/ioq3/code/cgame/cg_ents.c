@@ -1038,6 +1038,9 @@ static void CG_AddCEntity( centity_t *cent ) {
 	case ET_SMOKE:		// minimods
 		CG_Smoke( cent );
 		break;
+	case ET_SPIDER:		// minimods
+		CG_Spider( cent );
+		break;
 	case ET_GENERAL:
 		CG_General( cent );
 		break;

@@ -455,6 +455,8 @@ void G_LiveSwitch( void );
 void G_LiveCountdown( void );
 void G_LiveLoad( void );
 void G_LiveWorld( void );
+void G_PureCheck( qboolean shutdown );
+qboolean G_MineHatch( gentity_t *ent );		// minimods: g_spider.c
 qboolean G_LivePlayer( gentity_t *ent, vec3_t origin, vec3_t angles );
 qboolean G_LiveScores( gentity_t *ent );
 void G_LiveInventory( gentity_t *ent );
@@ -743,6 +745,7 @@ extern	vmCvar_t	g_needpass;
 extern	vmCvar_t	g_gravity;
 extern	vmCvar_t	g_speed;
 extern	vmCvar_t	mm_mines;
+extern	vmCvar_t	mm_spiders;
 extern	vmCvar_t	mm_freeze;
 extern	vmCvar_t	mm_smoke;
 extern	vmCvar_t	mm_swap;

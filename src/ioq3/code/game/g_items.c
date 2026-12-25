@@ -367,7 +367,7 @@ int Pickup_Armor( gentity_t *ent, gentity_t *other ) {
 ===============
 G_NextSpotGun
 
-minimods: puts the next gun of its list on a gun spot. The list holds every
+minimods: puts the next gun (or other item) of its list on a spot. The list holds every
 gun GUN_SLOTS times in random order; when it's used up, it's shuffled again.
 So the order is random, but every gun gets its turn.
 ===============
@@ -754,7 +754,8 @@ void FinishSpawningItem( gentity_t *ent ) {
 	}
 
 	// powerups don't spawn in for a while
-	if ( ent->item->giType == IT_POWERUP ) {
+	// (minimods: but a spot that takes turns is never empty at the start)
+	if ( ent->item->giType == IT_POWERUP && !ent->numSpotGuns ) {
 		float	respawn;
 
 		respawn = 45 + crandom() * 15;
@@ -1002,8 +1003,9 @@ void G_SpawnItem (gentity_t *ent, gitem_t *item) {
 	G_SpawnFloat( "random", "0", &ent->random );
 	G_SpawnFloat( "wait", "0", &ent->wait );
 
-	// minimods: a gun spot that takes turns, "guns" "weapon_a weapon_b ..."
-	if ( item->giType == IT_WEAPON && G_SpawnString( "guns", "", &guns ) ) {
+	// minimods: a spot that takes turns, "guns" "weapon_a weapon_b ..." or, for
+	// anything else, "items" "item_a item_b ..."
+	if ( G_SpawnString( item->giType == IT_WEAPON ? "guns" : "items", "", &guns ) ) {
 		while ( ent->numSpotGuns < MAX_SPOT_GUNS ) {
 			name = COM_Parse( &guns );
 			if ( !name[0] ) {
@@ -1014,8 +1016,8 @@ void G_SpawnItem (gentity_t *ent, gitem_t *item) {
 					break;
 				}
 			}
-			if ( !gun->classname || gun->giType != IT_WEAPON ) {
-				G_Printf( "gun spot at %s: no gun called %s\n", vtos( ent->s.origin ), name );
+			if ( !gun->classname || gun->giType == IT_TEAM || ( item->giType == IT_WEAPON && gun->giType != IT_WEAPON ) ) {
+				G_Printf( "item spot at %s: no item called %s\n", vtos( ent->s.origin ), name );
 				continue;
 			}
 			if ( G_ItemDisabled( gun ) ) {
@@ -1023,6 +1025,9 @@ void G_SpawnItem (gentity_t *ent, gitem_t *item) {
 			}
 			RegisterItem( gun );
 			G_GunPlaced( gun );
+			if ( gun->giType == IT_POWERUP ) {
+				G_SoundIndex( "sound/items/poweruprespawn.wav" );
+			}
 			ent->spotGuns[ent->numSpotGuns++] = gun;
 		}
 		if ( !ent->numSpotGuns ) {

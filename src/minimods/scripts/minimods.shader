@@ -299,3 +299,212 @@ textures/minimods/slideroof
 		rgbGen identity
 	}
 }
+
+// Gore of those who don't bleed red (goreSpecies in cg_gore.c): white pictures,
+// coloured by the vertices
+minimods/stain
+{
+	nopicmip
+	cull none
+	polygonOffset
+	{
+		clampmap models/gore/stain.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+minimods/stainScreen
+{
+	nopicmip
+	{
+		clampmap models/gore/stain.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+minimods/gutGrey
+{
+	cull none
+	{
+		map models/gore/gutgrey.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+minimods/goreMetal
+{
+	{
+		map models/gore/metal.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/effects/tinfx.jpg
+		blendfunc GL_ONE GL_ONE
+		rgbGen const ( 0.3 0.3 0.33 )
+		tcGen environment
+	}
+}
+
+minimods/meatGreen
+{
+	{
+		map models/gore/meat.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map $whiteimage
+		blendfunc GL_DST_COLOR GL_ZERO
+		rgbGen const ( 0.42 0.85 0.18 )
+	}
+	{
+		map textures/effects/tinfx.jpg
+		blendfunc GL_ONE GL_ONE
+		rgbGen const ( 0.12 0.2 0.08 )
+		tcGen environment
+	}
+}
+
+minimods/meatAmber
+{
+	{
+		map models/gore/meat.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map $whiteimage
+		blendfunc GL_DST_COLOR GL_ZERO
+		rgbGen const ( 1.0 0.62 0.12 )
+	}
+	{
+		map textures/effects/tinfx.jpg
+		blendfunc GL_ONE GL_ONE
+		rgbGen const ( 0.22 0.16 0.06 )
+		tcGen environment
+	}
+}
+
+minimods/meatTar
+{
+	{
+		map models/gore/meat.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map $whiteimage
+		blendfunc GL_DST_COLOR GL_ZERO
+		rgbGen const ( 0.32 0.16 0.2 )
+	}
+	{
+		map textures/effects/tinfx.jpg
+		blendfunc GL_ONE GL_ONE
+		rgbGen const ( 0.2 0.14 0.16 )
+		tcGen environment
+	}
+}
+
+minimods/meatOld
+{
+	{
+		map models/gore/meat.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map $whiteimage
+		blendfunc GL_DST_COLOR GL_ZERO
+		rgbGen const ( 0.5 0.24 0.17 )
+	}
+}
+
+minimods/boneGreen
+{
+	{
+		map models/gore/bone.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map $whiteimage
+		blendfunc GL_DST_COLOR GL_ZERO
+		rgbGen const ( 0.7 0.95 0.6 )
+	}
+}
+
+minimods/boneAmber
+{
+	{
+		map models/gore/bone.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map $whiteimage
+		blendfunc GL_DST_COLOR GL_ZERO
+		rgbGen const ( 0.95 0.72 0.42 )
+	}
+}
+
+minimods/boneTar
+{
+	{
+		map models/gore/bone.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map $whiteimage
+		blendfunc GL_DST_COLOR GL_ZERO
+		rgbGen const ( 0.4 0.34 0.34 )
+	}
+}
+
+minimods/boneOld
+{
+	{
+		map models/gore/bone.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map $whiteimage
+		blendfunc GL_DST_COLOR GL_ZERO
+		rgbGen const ( 0.72 0.62 0.45 )
+	}
+}
+
+// Mechanical spider (src/tools/make_spider.py)
+minimods/spiderMetal
+{
+	{
+		map models/gore/metal.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/effects/tinfx.jpg
+		blendfunc GL_ONE GL_ONE
+		rgbGen const ( 0.28 0.26 0.26 )
+		tcGen environment
+	}
+}
+
+minimods/spiderEye
+{
+	{
+		map $whiteimage
+		rgbGen const ( 1.0 0.12 0.02 )
+	}
+}
+
+minimods/spiderLamp
+{
+	{
+		map $whiteimage
+		rgbGen wave square 0.6 0.4 0 5
+	}
+	{
+		map $whiteimage
+		blendfunc GL_DST_COLOR GL_ZERO
+		rgbGen const ( 1.0 0.1 0.05 )
+	}
+}

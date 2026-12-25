@@ -11,15 +11,16 @@ setting (a *cvar*) that you can change in the console (press `~`).
 
 | Mini mod        | Switch          | Default | What it does |
 |-----------------|-----------------|---------|--------------|
-| Mine launcher   | `mm_mines`      | 1 (on)  | A grenade launcher (weapon 11, key `g`) whose grenades become land mines. A mine sticks wherever it first hits: floor, wall or ceiling, no bouncing (it does bounce off players). 1 second later it arms (a blinking red light) and then explodes like a grenade when anyone, you included, comes within 96 units in sight of it. Shooting a mine with anything, or an explosion near it, sets it off too, so mines chain. You can have 10 out: firing an 11th removes your oldest. Mines disappear after 2 minutes. 10 shots per pickup. On maps where it's placed as a pickup (see `src/minimods/maps/`), that's the only way to get it. On other maps everyone spawns with it. |
+| Spiders         | `mm_spiders`    | 1 (on)  | A mine that has been lying there for 60 seconds unfolds into a mechanical spider, as big as the mine was. It crawls over floors, walls and ceilings to whoever is nearest (you included, like mines; in team games only the other team), a little slower than you run, then leaps and explodes like the mine. Keep moving and the leap misses. One shot, or an explosion close to it, blows it up. If it has not got anyone after 10 seconds, it explodes. Kills go to whoever fired the mine. With 0, mines stay mines. All numbers are `SPIDER_*` in `bg_public.h`; the code is `game/g_spider.c` and `cgame/cg_spider.c`, the model and sounds are made by `src/tools/make_spider.py`. |
+| Mine launcher   | `mm_mines`      | 1 (on)  | A grenade launcher (weapon 11, key `g`) whose grenades become land mines. A mine sticks wherever it first hits: floor, wall or ceiling, no bouncing (it does bounce off players). 1 second later it arms (a blinking red light) and then explodes like a grenade when anyone, you included, comes within 96 units in sight of it. Shooting a mine with anything, or an explosion near it, sets it off too, so mines chain. You can have 10 out: firing an 11th removes your oldest. After 60 seconds they turn into spiders (see below); without spiders they disappear after 2 minutes. 10 shots per pickup. On maps where it's placed as a pickup (see `src/minimods/maps/`), that's the only way to get it. On other maps everyone spawns with it. |
 | MIRV launcher   | `mm_mirv`       | 1 (on)  | A glowing orange rocket launcher (weapon 12, key `h`). Its rocket flies in a shallow arc and splits into 36 small rockets that pop up and rain down in steep arcs. You can have as many in the air as you like: each press of the **zoom key** splits your oldest one ("ZOOM TO SPLIT (3)" shows how many are waiting; zoom only zooms when none are in the air). They also split by themselves after 1.5 seconds or when they hit something. 5 shots per pickup. Same pickup/spawn rules as the mine launcher. |
 | Swap gun        | `mm_swap`       | 1 (on)  | A purple railgun (weapon 13, key `j`): like the railgun, but twice as fast (a shot every 0.75 seconds) and with a much thicker beam (`SWAP_BEAM_WIDTH` in `cg_weapons.c`). Instead of doing damage you completely swap with the first player you hit: position, view direction, speed, crouch and everything you carry (guns, ammo, personal teleporters, armor, power-ups; not health). So they get your swap gun, and you get what they had. Holds 50 shots, and picking up another never gives more than 50. It is a bit forgiving: a beam that passes within 10 units of a player still hits. It shoots through everything: walls, floors, doors, corpses. While you hold it, players glow purple right through walls, floors and smoke (not invisible ones). Its pickup is back after 2 seconds instead of 5. Same pickup/spawn rules as the mine launcher. |
 | Freeze gun      | `mm_freeze`     | 1 (on)  | An icy shotgun (weapon 14, key `k`): shotgun spread and fire rate, no damage. Every player a pellet hits is frozen in ice for 1 second: they keep sliding or flying with the speed they had (no friction, gravity still pulls) and can't move, jump, turn, shoot, switch weapons or use items. Their screen turns blue and ices over from the edges, then melts when they thaw (`CG_DrawFrost()` in `cgame/cg_draw.c`). While frozen nothing can hurt or push them: no damage, no knockback, no black-hole pull, no swapping, no refreezing, and they don't set off mines. Only the map itself still counts (falling into the void, lava, crushers). 10 shots per pickup. Same pickup/spawn rules as the mine launcher. |
 | Smoke launcher  | `mm_smoke`      | 1 (on)  | Like the grenade launcher (weapon 15, key `l`), but it fires 4 shots a second, and the grenades do no damage and don't push anyone. They go off on the first thing they touch instead of bouncing around, and leave a thick cloud of grey smoke that lasts 15 seconds and reaches about 200 units. It hides players, their crosshair names too, and hazes your view while you stand in it. Bots can't see through it either. 20 shots per pickup. Same pickup/spawn rules as the mine launcher. |
-| Swing grapple   | (always on)     |         | Quake's unused grappling hook (weapon 10, key `0`), turned into a swinging rope. Hold fire: a web strand shoots out and sticks to the wall, floor, ceiling or moving platform you aim at (up to 2000 units away; not to the sky). It tugs you off your feet and then you swing; the movement keys push you along. Let go of fire (or change weapon) and you fly on with the speed you had. It also sticks to players: you're tugged together, and then neither of you can get further from the other than the rope is long, until you let go, they die or they teleport (`G_HookPullPlayer()` in `game/g_weapon.c`). No ammo needed. Only as a pickup, on `mm_t6copy`. Tuning: `SWING_*` in `game/bg_public.h`, code: `PM_SwingMove()` in `game/bg_pmove.c`. |
+| Swing grapple   | (always on)     |         | Quake's unused grappling hook (weapon 10, key `0`), turned into a swinging rope. Hold fire: a web strand shoots out and sticks to the wall, floor, ceiling or moving platform you aim at (up to 2000 units away; not to the sky). It tugs you off your feet and then you swing; the movement keys push you along. Let go of fire (or change weapon) and you fly on with the speed you had. It also catches players, even if you miss by a bit (`SWING_CATCH`): they're jerked off their feet and reeled in until they're right in front of you, while you can walk about, and they can't get away until you let go, they die or they teleport (`SWING_REEL`, `G_HookPullPlayer()` in `game/g_weapon.c`). No ammo needed. Only as a pickup, on `mm_t6copy`. Tuning: `SWING_*` in `game/bg_public.h`, code: `PM_SwingMove()` in `game/bg_pmove.c`. |
 | Stacking teleporters | (always on) | | You can pick up more personal teleporters while holding one; each use ("use item" key, normally Enter) spends one ("x3" next to the icon shows how many). To make everyone spawn with some: `SPAWN_TELEPORTS` in `bg_public.h`. |
 | BFG recoil      | (always on)     |         | Every BFG shot pushes you backwards and jerks your view up (your aim doesn't move). In the air you fly back further, and shooting down lifts you a bit. Tuning: `BFG_RECOIL*` in `bg_public.h`. |
-| Slower rockets  | (always on)     |         | The rocket launcher fires at 3/4 of its normal rate (`ROCKET_FIRE_TIME` in `bg_public.h`). |
+| Fast rockets    | (always on)     |         | The rocket launcher fires a rocket every 0.27 seconds, 3 times as fast as in Quake 3 (`ROCKET_FIRE_TIME` in `bg_public.h`). |
 | Guided rockets  | `mm_guided`     | 1 (on)  | Your rocket launcher rockets steer to where you point the mouse, all of them at once. They turn gradually (at most 150 degrees per second), so they lag behind the mouse, then follow the line you are pointing along. They fly straight on while you are dead or frozen. MIRV rockets are not guided. Tuning: `GUIDED_*` in `game/bg_public.h`, code: `G_GuideRocket()` in `game/g_missile.c`. |
 | Black hole BFG  | `mm_blackhole`  | 1 (on)  | BFG balls fly at half speed (1000 instead of 2000) and pull every player towards them while they fly, by the inverse square law: twice as close = 4 times the pull (875 units/s² at 200 units, about normal gravity; capped at 3000 right next to it; nothing past 1200 units). Strong pulls switch off floor friction so you actually slide in. The shooter only gets pulled 0.6 s after firing. **Crouch** (`c`) to brace yourself: only half the pull, but you move at a quarter of running speed, turn slowly (`CROUCH_TURN` in `bg_public.h`, 35% mouse speed) and can't shoot (also when there's no black hole around). You can only crouch on the ground and while you're not shooting. It works in the air too. Falling and jumping stay normal, and bots don't use it. Setting: `BRACE_PULL`. Settings: `BLACKHOLE_*` in `bg_public.h`; code: `G_BlackHolePull()` in `g_missile.c`. |
 | Drop all        | `mm_dropall`    | 1 (on)  | When you die you drop every weapon you carry (not just the one in your hand), spread in a circle. Each keeps exactly the ammo you had, so an empty gun is still empty when picked up. Gauntlet and machine gun don't drop (everyone spawns with those). Your personal teleporters drop too, as one pickup carrying all of them. Off = normal Quake 3 (only the weapon in your hand, with default ammo). |
@@ -131,8 +132,18 @@ on the south one.
 | B4, E4         | smoke launcher / mine launcher  |
 | B2, B6, E2, E6 | swing grapple / freeze gun      |
 
-The moving platform on each side runs between two walls, open at the top, with a gap at
-each end where you get on. Halfway is a walled room with the mega health and the teleporter.
+Under each base is a lower level, half as big, as high as id's platforms with the
+jump pads in the middle. You can walk from one to the other, and the pads bring
+you up again (`lower_levels()` in the script).
+
+On each side two moving platforms run next to each other, always at opposite
+ends, so there's one to step on every 6 seconds. Landings at both ends reach
+both of them. (`narrow_platform()`, `second_platforms()` in the script.)
+
+They run between two walls, open at the top, with a gap at
+each end where you get on. Halfway is a walled room with the teleporter and a spot that takes
+turns between the mega health (next item 35 seconds after somebody takes it) and quad
+damage (120 seconds).
 Nobody can stand on the walls: you slide off (`textures/minimods/slideroof` and
 `PM_SlideTip()`). The bottom is open: miss the platform and you fall. It's built by
 `tunnel()` in the script.
@@ -141,10 +152,11 @@ There is also the BFG on the crusher. There is no ammo on the floor; A1, A7, F1 
 health. Spots with several guns take turns: each spot has its own shuffled list with
 every gun in it 3 times (`GUN_SLOTS` in `bg_public.h`), goes through it one respawn at
 a time, then shuffles a new list. Any map or `.add` file can do this: give a weapon
-the key `"guns" "weapon_a weapon_b ..."` (up to 8). Code: `G_NextSpotGun()` in
+the key `"guns" "weapon_a weapon_b ..."` (up to 8), or any other item the key
+`"items" "item_a item_b ..."`. Code: `G_NextSpotGun()` in
 `g_items.c`. `./src/build.sh` writes it to `mods/minimods/zz-t6copy.pk3`, which
 is not committed: copy that file to other computers yourself. To change which
-guns go where, edit `SPOTS` in the script.
+guns go where, edit `SPOTS` in the script (`MEGA` for the walled rooms).
 
 ## Swap gun: where the code is
 
@@ -204,6 +216,25 @@ keep beating and squirting, slower and slower. Loose eyes look at you; walk over
 one and it pops. Run into heads, bones and pieces on the floor to kick them around. Whoever loses health
 drips for 5 seconds, so you can follow the trail. Black hole BFG balls pull in
 pieces and blood that are lying around.
+
+### Everybody dies as what they are
+
+| Who | Blood | Inside |
+|---|---|---|
+| Humans (Sarge, Lucy, Doom, ...) | red | meat and bones |
+| Keel, Anarki, TankJr, Visor | red with oil, sparks | meat, metal bones, cables |
+| Orbb | eye jelly and oil, sparks | metal and cables, no skeleton |
+| Bones | none, only dust | he *is* the skeleton: falls apart |
+| Klesk | orange | orange meat |
+| Sorlag | green | green meat |
+| Uriel | black, with embers | dark meat |
+| Cadavre (a Biker skin) | old and brown | rotten meat |
+
+To change who is what: `speciesOf`, `species` and `bloodColor` in `cg_gore.c`.
+Whoever is blown up comes apart into pieces of their own body, in their own skin.
+`src/tools/make_body_parts.py` cuts those from id's player models, so they are only in
+`zz-t6copy.pk3` (never committed; players get it from the server). Without that file you
+see Quake 3's normal gibs, in the right colour.
 
 Too much, or too slow on an old computer? `GORE_AMOUNT` at the top of
 `cg_gore.c` is how much there is of everything (now 3; 1 = a third of that).

@@ -18,10 +18,18 @@ def lump(d, i):
     return d[o:o + l]
 
 
-def leafs(d):
-    """cluster, area and bounds of every leaf"""
-    l = lump(d, LEAFS)
-    return [l[k:k + 32] for k in range(0, len(l), 48)]
+def zones(d):
+    """areas and bounds of every cluster. (Detail brushes can cut a cluster into
+    more leaves; what can be seen from it stays the same.)"""
+    l, out = lump(d, LEAFS), {}
+    for k in range(0, len(l), 48):
+        cluster, area, *b = struct.unpack_from("<8i", l, k)
+        if cluster >= 0:
+            z = out.setdefault(cluster, [set(), b[:3], b[3:]])
+            z[0].add(area)
+            z[1] = [min(p) for p in zip(z[1], b[:3])]
+            z[2] = [max(p) for p in zip(z[2], b[3:])]
+    return out
 
 
 try:
@@ -29,7 +37,7 @@ try:
 except FileNotFoundError:
     sys.exit(1)
 vis = lump(old, VIS)
-if len(vis) <= 8 or old_prt != new_prt or leafs(old) != leafs(new):
+if len(vis) <= 8 or old_prt != new_prt or zones(old) != zones(new):
     sys.exit(1)
 new = bytearray(new)
 new += b"\0" * (-len(new) % 4)

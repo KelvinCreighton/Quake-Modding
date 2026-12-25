@@ -500,6 +500,9 @@ void CG_Bleed( vec3_t origin, int entityNum ) {
 		return;
 	}
 	CG_GoreHit( origin, entityNum );	// minimods
+	if ( !CG_GoreRed( entityNum ) ) {
+		return;		// minimods: that picture is of red blood
+	}
 
 	ex = CG_AllocLocalEntity();
 	ex->leType = LE_EXPLOSION;

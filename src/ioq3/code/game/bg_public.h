@@ -297,7 +297,7 @@ typedef enum {
 #define BRACE_PULL				0.5f		// how much of the pull is left
 #define CROUCH_TURN				0.35f		// mouse speed while crouched
 
-#define ROCKET_FIRE_TIME	1067	// minimods: ms between rockets: 3/4 of Quake 3's fire rate (800)
+#define ROCKET_FIRE_TIME	267		// minimods: ms between rockets: 3 times Quake 3's fire rate (800)
 
 #define SPAWN_TELEPORTS		0		// minimods: personal teleporters everyone spawns with (0 = none)
 
@@ -306,7 +306,21 @@ typedef enum {
 #define BFG_RECOIL_UP		0.25f	// how much of that lifts you when you aim down (0.32 or more: you can fly)
 #define BFG_RECOIL_VIEW		6		// degrees the view jerks up (your aim stays where it was)
 
-// minimods: gun spots that take turns between guns ("guns" key in the map)
+// minimods: mines turn into mechanical spiders (mm_spiders); they explode like the mine
+#define SPIDER_HATCH_TIME	60000	// ms after landing that a mine turns into one (less than MINE_LIFETIME)
+#define SPIDER_UNFOLD_TIME	700		// ms that takes
+#define SPIDER_MAX			30		// most at the same time; other mines wait
+#define SPIDER_SPEED		290		// a running player: 320
+#define SPIDER_LEAP_DIST	150		// they leap from this close
+#define SPIDER_LEAP_SPEED	480
+#define SPIDER_HEALTH		1		// like a mine: any hit
+#define SPIDER_LIFE			10000	// ms after that until it explodes if it has not got anyone
+#define SPIDER_SCALE		0.65f	// size of the model (1 = 27 units across; a mine: 17 long)
+#define SPIDER_WIDE			5		// half as wide as what you can hit
+#define SPIDER_FEET			4		// their middle is this high above the surface they're on
+enum { SPIDER_HATCHING, SPIDER_RUNNING, SPIDER_LEAPING, SPIDER_GONE };
+
+// minimods: spots that take turns between guns ("guns" key in the map) or other items ("items" key)
 #define MAX_SPOT_GUNS		8		// most guns one spot can have
 #define GUN_SLOTS			3		// how often each gun is in the spot's shuffled list
 
@@ -323,6 +337,10 @@ typedef enum {
 #define SWING_PLAYER_HEIGHT	8		// where the rope holds a player (above the middle)
 #define SWING_TELEPORTED	300		// a caught player who moves this far at once has teleported: let go
 #define SWING_ACCEL			700		// how hard they push (gravity: 800)
+#define SWING_CATCH			26		// the hook catches players it passes this close to (units, 0 = exact)
+#define SWING_REEL			700		// how fast a caught player is reeled in
+#define SWING_REEL_NEAR		90		// until they're this close to you
+#define SWING_REEL_LIFT		140		// the jerk that takes them off their feet
 
 // minimods: swap gun settings
 #define SWAP_FIRE_TIME		750		// ms between shots: twice as fast as the railgun (1500)
@@ -709,7 +727,8 @@ typedef enum {
 	MOD_KAMIKAZE,
 	MOD_JUICED,
 #endif
-	MOD_GRAPPLE
+	MOD_GRAPPLE,
+	MOD_SPIDER				// minimods
 } meansOfDeath_t;
 
 
@@ -795,6 +814,7 @@ typedef enum {
 	ET_GRAPPLE,				// grapple hooked on wall
 	ET_TEAM,
 	ET_SMOKE,				// minimods: smoke cloud, s.time = when it started
+	ET_SPIDER,				// minimods: g_spider.c, s.generic1 = SPIDER_*, s.time = when it hatched
 
 	ET_EVENTS				// any of the EV_* events can be added freestanding
 							// by setting eType to ET_EVENTS + eventNum

@@ -386,6 +386,7 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 
 		VectorMA( trace->endpos, 5, trace->plane.normal, spot );	// just off the surface (clear of its hitbox)
 		G_SetOrigin( ent, spot );
+		VectorCopy( trace->plane.normal, ent->pos1 );	// for G_MineHatch
 		ent->s.eFlags &= ~( EF_BOUNCE | EF_BOUNCE_HALF );
 		G_AddEvent( ent, EV_GRENADE_BOUNCE, 0 );
 		G_MineLand( ent );
@@ -507,11 +508,9 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 		ent->think = Weapon_HookThink;
 		ent->nextthink = level.time + 1;
 
-		client->ps.pm_flags |= PMF_GRAPPLE_PULL;
 		VectorCopy( v, client->ps.grapplePoint );
-		if ( ent->s.generic1 ) {
-			client->ps.stats[STAT_ROPE] = Distance( v, client->ps.origin ) * SWING_SHORTEN;
-		} else {
+		if ( !ent->s.generic1 ) {		// a caught player comes to you instead (G_HookPullPlayer)
+			client->ps.pm_flags |= PMF_GRAPPLE_PULL;
 			client->ps.stats[STAT_ROPE] = G_RopeLength( ent->parent, v );
 		}
 
@@ -712,6 +711,30 @@ void G_RunMissile( gentity_t *ent ) {
 	}
 	// trace a line from the previous position to the current position
 	trap_Trace( &tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, origin, passent, ent->clipmask );
+
+	// minimods: the hook also catches players it only just misses
+	if ( ent->s.weapon == WP_GRAPPLING_HOOK && SWING_CATCH > 0
+		&& !( tr.entityNum < MAX_CLIENTS && tr.fraction < 1 ) && !tr.startsolid ) {
+		trace_t	near, clear;
+		vec3_t	mins, maxs;
+
+		VectorSet( maxs, SWING_CATCH, SWING_CATCH, SWING_CATCH );
+		VectorNegate( maxs, mins );
+		trap_Trace( &near, ent->r.currentOrigin, mins, maxs, tr.endpos, passent, CONTENTS_BODY );
+		if ( ( near.fraction < 1 || near.startsolid ) && near.entityNum < MAX_CLIENTS
+			&& g_entities[near.entityNum].client && g_entities[near.entityNum].health > 0 ) {
+			// not through a wall
+			trap_Trace( &clear, near.endpos, NULL, NULL, g_entities[near.entityNum].r.currentOrigin, passent, MASK_SOLID );
+			if ( clear.fraction == 1 ) {
+				tr = near;
+				tr.surfaceFlags = 0;
+				tr.startsolid = tr.allsolid = qfalse;
+				if ( tr.fraction == 1 ) {
+					tr.fraction = 0;
+				}
+			}
+		}
+	}
 
 	if ( tr.startsolid || tr.allsolid ) {
 		// make sure the tr.entityNum is set to the entity we're stuck in
@@ -925,6 +948,9 @@ static void G_MineThink( gentity_t *ent ) {
 		return;
 	}
 	ent->s.generic1 = 1;			// armed
+	if ( mm_spiders.integer && level.time >= ent->timestamp && G_MineHatch( ent ) ) {
+		return;
+	}
 	for ( i = 0 ; i < level.maxclients ; i++ ) {
 		gentity_t	*p = &g_entities[i];
 
@@ -953,6 +979,7 @@ static void G_MineLand( gentity_t *ent ) {
 	ent->r.ownerNum = ENTITYNUM_NONE;	// so its owner can shoot it too (ent->parent still gets the kills)
 	ent->die = G_MineDie;
 	ent->think = G_MineThink;
+	ent->timestamp = level.time + SPIDER_HATCH_TIME;
 	ent->nextthink = level.time + MINE_ARM_TIME;
 }
 

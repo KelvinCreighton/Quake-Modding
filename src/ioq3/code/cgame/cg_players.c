@@ -703,6 +703,8 @@ static void CG_LoadClientInfo( int clientNum, clientInfo_t *ci ) {
 	}
 
 	// sounds
+	CG_GoreRegisterBody( ci->modelName );	// minimods
+
 	dir = ci->modelName;
 	fallback = (cgs.gametype >= GT_TEAM) ? DEFAULT_TEAM_MODEL : DEFAULT_MODEL;
 
