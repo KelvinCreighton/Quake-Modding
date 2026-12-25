@@ -246,10 +246,20 @@ BFG
 
 void BFG_Fire ( gentity_t *ent ) {
 	gentity_t	*m;
+	float		push;
 
 	m = fire_bfg (ent, muzzle, forward);
 	m->damage *= s_quadFactor;
 	m->splashDamage *= s_quadFactor;
+
+	// minimods: recoil
+	push = -BFG_RECOIL * forward[2];
+	if ( push > 0 ) {
+		push *= BFG_RECOIL_UP;
+	}
+	ent->client->ps.velocity[0] -= BFG_RECOIL * forward[0];
+	ent->client->ps.velocity[1] -= BFG_RECOIL * forward[1];
+	ent->client->ps.velocity[2] += push;
 
 //	VectorAdd( m->s.pos.trDelta, ent->client->ps.velocity, m->s.pos.trDelta );	// "real" physics
 }

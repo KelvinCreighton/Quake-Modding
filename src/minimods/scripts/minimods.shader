@@ -282,3 +282,20 @@ minimods/web
 		rgbGen vertex
 	}
 }
+
+// Steep roof you always slide off (mm_t6copy's tunnels; see PM_GroundTrace)
+textures/minimods/slideroof
+{
+	qer_editorimage textures/base_trim/dirty_pewter.jpg
+	surfaceparm slick
+	surfaceparm metalsteps
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/base_trim/dirty_pewter.jpg
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}

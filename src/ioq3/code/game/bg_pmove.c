@@ -1188,6 +1188,30 @@ static void PM_GroundTrace( void ) {
 		return;
 	}
 	
+	// minimods: balancing on the tip of a roof made to slide off (slick and too
+	// steep to walk on): act as if we're on the slope right below us
+	if ( trace.plane.normal[2] >= MIN_WALK_NORMAL ) {
+		trace_t		below;
+
+		point[2] = pm->ps->origin[2] - 80;
+		pm->trace( &below, pm->ps->origin, vec3_origin, vec3_origin, point, pm->ps->clientNum, pm->tracemask );
+		if ( below.fraction < 1.0f && !below.startsolid && ( below.surfaceFlags & SURF_SLICK )
+			&& below.plane.normal[2] > 0 && below.plane.normal[2] < MIN_WALK_NORMAL ) {
+			vec3_t	side;
+			float	speed;
+
+			trace.plane = below.plane;
+			pml.groundTrace = trace;
+			// the tip itself holds us up, so gravity alone doesn't get us off it
+			VectorSet( side, below.plane.normal[0], below.plane.normal[1], 0 );
+			VectorNormalize( side );
+			speed = DotProduct( pm->ps->velocity, side );
+			if ( speed < SLIDEROOF_SPEED ) {
+				VectorMA( pm->ps->velocity, SLIDEROOF_SPEED - speed, side, pm->ps->velocity );
+			}
+		}
+	}
+
 	// slopes that are too steep will not be considered onground
 	if ( trace.plane.normal[2] < MIN_WALK_NORMAL ) {
 		if ( pm->debugLevel ) {
@@ -1744,8 +1768,10 @@ static void PM_Weapon( void ) {
 		addTime = 100;
 		break;
 	case WP_GRENADE_LAUNCHER:
-	case WP_SMOKE:	// minimods
 		addTime = 800;
+		break;
+	case WP_SMOKE:	// minimods
+		addTime = SMOKE_FIRE_TIME;
 		break;
 	case WP_ROCKET_LAUNCHER:
 		addTime = ROCKET_FIRE_TIME;

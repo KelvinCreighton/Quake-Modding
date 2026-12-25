@@ -1917,6 +1917,13 @@ void CG_FireWeapon( centity_t *cent ) {
 		cent->pe.railFireTime = cg.time;
 	}
 
+	// minimods: BFG recoil jerks your view
+	if ( ent->weapon == WP_BFG && ent->number == cg.snap->ps.clientNum ) {
+		cg.v_dmg_pitch = -BFG_RECOIL_VIEW;
+		cg.v_dmg_roll = 0;
+		cg.v_dmg_time = cg.time + DAMAGE_TIME;
+	}
+
 	// play quad sound if needed
 	if ( cent->currentState.powerups & ( 1 << PW_QUAD ) ) {
 		trap_S_StartSound (NULL, cent->currentState.number, CHAN_ITEM, cgs.media.quadSound );

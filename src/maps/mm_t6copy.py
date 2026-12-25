@@ -1,7 +1,8 @@
 """mm_t6copy: q3tourney6 ("The Very End of You") rebuilt from your pak0, to mod.
 
 Changes so far: mirrored across the crusher, so there are 4 bases; guns and
-health are set in SPOTS and HEALTH below.
+health are set in SPOTS and HEALTH below; the moving platforms run in a tunnel
+(tunnel()).
 
 The map itself is id Software's and is NOT in this repo. This script takes
 q3tourney6 out of your own game/baseq3/pak0.pk3, turns it back into an
@@ -25,6 +26,15 @@ NAME = "mm_t6copy"
 SOURCE = "q3tourney6"
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAK0 = os.path.join(HERE, "..", "..", "game", "baseq3", "pak0.pk3")
+
+
+# The skull lamp hangs on the east side of the crusher in id's map, so mirroring
+# west to east misses it. Everything inside this box gets a twin on the west.
+LAMP_BOX = ((1000, 200, 460), (1110, 470, 720))
+
+
+def in_lamp_box(points):
+    return all(LAMP_BOX[0][k] <= p[k] <= LAMP_BOX[1][k] for p in points for k in range(3))
 
 
 def bake_models(bsp, text):
@@ -56,7 +66,7 @@ def bake_models(bsp, text):
     have = {(sh, len(vs), centre(vs)) for sh, vs, ix in surfaces}
     for sh, vs, ix in list(surfaces):
         mv = [(mx(v[0]),) + tuple(v[1:7]) + (-v[7],) + tuple(v[8:10]) for v in vs]
-        if max(v[0] for v in vs) <= MIRROR_X and (sh, len(mv), centre(mv)) not in have:
+        if (max(v[0] for v in vs) <= MIRROR_X or in_lamp_box(vs)) and (sh, len(mv), centre(mv)) not in have:
             surfaces.append((sh, mv, tuple(ix[k + j] for k in range(0, len(ix), 3) for j in (0, 2, 1))))
     for sh, verts, idx in surfaces:
         lines.append("usemtl " + sh)
@@ -277,6 +287,20 @@ def mirror_keys(keys, renamed):
     return out
 
 
+def brush_in_lamp_box(brush):
+    """Is a boxy brush inside LAMP_BOX? (from its planes that face along x, y, z)"""
+    lo, hi = [None] * 3, [None] * 3
+    for p in plane_key(brush):
+        if p[0] == "patch" or len(p) != 4:
+            return False
+        for k in range(3):
+            if p[k] > 0.99:
+                hi[k] = p[3]
+            elif p[k] < -0.99:
+                lo[k] = -p[3]
+    return None not in lo + hi and in_lamp_box([lo, hi])
+
+
 def mirror_map(text):
     ents = parse(text)
     world, rest = ents[0], ents[1:]
@@ -297,6 +321,9 @@ def mirror_map(text):
             new_world.append(stretch_brush(b, lo, hi))
         else:
             new_world.append(b)                        # the crusher area: stays single
+            # (3 points per face can lie outside the brush, so look at the box around it)
+            if brush_in_lamp_box(b):
+                new_world.append(mirror_brush(b))
     world["brushes"] = new_world
     # other entities
     def where(e):
@@ -320,6 +347,8 @@ def mirror_map(text):
                 e["brushes"] = [stretch_brush(b, lo, hi) for b in e["brushes"]]
         elif hi < MIRROR_X - 16:
             to_mirror.append(e)
+        elif in_lamp_box([[float(c) for c in dict(e["keys"])["origin"].split()]]):
+            to_mirror.append(e)                        # the skull lamp's light
     # skip point entities whose twin is already there (decorations round the crusher)
     def twin_exists(e):
         if e["brushes"]:
@@ -360,9 +389,97 @@ def mirror_map(text):
     return write([world] + rest + twins)
 
 
+# ---------------------------------------------------------------------------
+# Tunnel over the moving platform. The platform runs north-south in a lane next
+# to the bases (x -296 to -168) and passes a deck with a mega health and a
+# teleporter halfway. The lane is a tunnel with a door at each end, the deck is
+# a closed room. The bottom of the lane stays open, so if you miss the platform
+# you fall out of the map, as always. Built on the west side; mirror_map()
+# makes the east one.
+# ---------------------------------------------------------------------------
+T_WALL = "base_wall/metalfloor_wall_15"
+T_ROOF = "minimods/slideroof"      # nobody can stand on it (PM_GroundTrace)
+T_TRIM = "base_trim/dirty_pewter"
+DETAIL = 134217728
+ROOF_SLOPE = 1.5                   # rise per unit: 56 degrees, 46 is the most you can walk on
+
+
+def solid(inside, *faces):
+    """A brush: faces are (three points, texture), turned to face away from `inside`."""
+    out = ["{"]
+    for (p, q, r), tex in faces:
+        a = [p[k] - q[k] for k in range(3)]
+        b = [r[k] - q[k] for k in range(3)]
+        n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+        if sum(n[k] * (inside[k] - q[k]) for k in range(3)) > 0:
+            p, r = r, p
+        out.append("( %g %g %g ) ( %g %g %g ) ( %g %g %g ) " % (*p, *q, *r) + tex + " 0 0 0 0.5 0.5 %d 0 0" % DETAIL)
+    return "\n".join(out + ["}"])
+
+
+def block(x1, y1, z1, x2, y2, z2, tex=T_WALL):
+    mid = ((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2)
+    return solid(mid,
+                 (((x1, y1, z1), (x1, y2, z1), (x1, y1, z2)), tex), (((x2, y1, z1), (x2, y2, z1), (x2, y1, z2)), tex),
+                 (((x1, y1, z1), (x2, y1, z1), (x1, y1, z2)), tex), (((x1, y2, z1), (x2, y2, z1), (x1, y2, z2)), tex),
+                 (((x1, y1, z1), (x2, y1, z1), (x1, y2, z1)), tex), (((x1, y1, z2), (x2, y1, z2), (x1, y2, z2)), tex))
+
+
+def roof(x1, y1, x2, y2, z, hips="nsew"):
+    """Steep roof on a rectangle; sides not in `hips` are straight walls."""
+    top = z + ROOF_SLOPE * min(x2 - x1, y2 - y1) / 2
+    run = (top - z) / ROOF_SLOPE
+    faces = [(((x1, y1, z), (x2, y1, z), (x1, y2, z)), T_WALL)]
+    for side, a, b, dx, dy in (("w", (x1, y1), (x1, y2), run, 0), ("e", (x2, y1), (x2, y2), -run, 0),
+                               ("s", (x1, y1), (x2, y1), 0, run), ("n", (x1, y2), (x2, y2), 0, -run)):
+        if side not in hips:
+            dx = dy = 0
+        faces.append((((*a, z), (*b, z), (a[0] + dx, a[1] + dy, top)), T_ROOF if side in hips else T_WALL))
+    return solid(((x1 + x2) / 2, (y1 + y2) / 2, z + 1), *faces)
+
+
+def tunnel():
+    """-> (world brushes, light entities)"""
+    west, east = -304, -160                   # inner faces: 8 units from the platform
+    south, north = -1008, 1648                # inner ends: 8 units past the platform's stops
+    r_south, r_north, r_west = 192, 448, -604      # the room around the deck
+    low, floor, eave, r_eave = -64, 0, 128, 304
+    door, door_top = 248, 112
+    b = []
+    # lane, west wall and ends
+    b += [block(west - 8, south - 8, low, west, r_south - 16, eave), block(west - 8, r_north + 16, low, west, north + 8, eave)]
+    b += [block(west, south - 8, low, east + 8, south, eave), block(west, north, low, east + 8, north + 8, eave)]
+    # lane, east wall: stands on the edge of the bases (id's floor is there already), hangs down between them
+    for y1, y2, z in ((south + door, -448, floor), (-448, r_south - 16, low), (r_north + 16, 1152, low), (1152, north - door, floor)):
+        b.append(block(east, y1, z, east + 8, y2, eave))
+    for y1, y2 in ((south, south + door), (north - door, north)):
+        b.append(block(east, y1, door_top, east + 8, y2, eave, T_TRIM))      # above the doors
+    # room: walls, floor behind the deck, openings where the lane goes through
+    for y1, y2 in ((r_south - 16, r_south), (r_north, r_north + 16)):
+        b.append(block(r_west - 12, y1, low, west, y2, r_eave))
+        b.append(block(west, y1, eave, east, y2, r_eave))
+    b.append(block(r_west - 12, r_south, low, r_west, r_north, r_eave))
+    b.append(block(r_west, r_south, low, -308, r_north, -13, T_TRIM))
+    b.append(block(east, r_south - 16, low, east + 8, r_north + 16, r_eave))
+    # roofs
+    b += [roof(west - 8, south - 8, east + 8, r_south - 16, eave, "sew"),
+          roof(west - 8, r_north + 16, east + 8, north + 8, eave, "new"),
+          roof(r_west - 12, r_south - 16, east + 8, r_north + 16, r_eave)]
+    lights = [(-232, y, 104, 130) for y in range(-900, 100, 200)] + [(-232, y, 104, 130) for y in range(540, 1600, 200)]
+    lights += [(-232, 320, 270, 220), (-420, 320, 270, 220)]
+    return b, ['{\n"classname" "light"\n"origin" "%d %d %d"\n"light" "%d"\n"_color" "1 0.85 0.65"\n}' % l for l in lights]
+
+
+def add_tunnel(text):
+    ents = parse(text)
+    brushes, lights = tunnel()
+    ents[0]["brushes"] += parse("{\n" + "\n".join(brushes) + "\n}\n")[0]["brushes"]
+    return write(ents) + "\n".join(lights) + "\n"
+
+
 def edits(text):
     """Our changes to the map."""
-    text = mirror_map(text)
+    text = mirror_map(add_tunnel(text))
     for spot, guns in SPOTS.items():
         x, y = spot_xy(spot)
         text += '{\n"classname" "%s"\n"origin" "%d %d 24"\n' % (guns.split()[0], x, y)
