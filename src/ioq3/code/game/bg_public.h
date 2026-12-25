@@ -291,8 +291,10 @@ typedef enum {
 #define BLACKHOLE_RANGE			1200		// no pull further away than this
 #define BLACKHOLE_OWNER_DELAY	600			// ms before it pulls the shooter too
 
-// minimods: bracing (holding crouch): safer from black holes, but slow and can't shoot
+// minimods: crouching braces you: safer from black holes, but slow, slow to turn
+// and no shooting. Only on the ground, and not while shooting (PM_CrouchRules)
 #define BRACE_PULL				0.5f		// how much of the pull is left
+#define CROUCH_TURN				0.35f		// mouse speed while crouched
 
 #define ROCKET_FIRE_TIME	1067	// minimods: ms between rockets: 3/4 of Quake 3's fire rate (800)
 

@@ -1280,6 +1280,46 @@ static void PM_SetWaterLevel( void ) {
 
 /*
 ==============
+PM_CrouchRules
+
+minimods: you can crouch or shoot, never both: whichever you did first wins
+until you let go of it. And you can only crouch on the ground.
+==============
+*/
+static qboolean	pm_noDuck;		// not allowed to crouch right now
+
+static void PM_CrouchRules( void ) {
+	vec3_t		mins, maxs, down;
+	trace_t		trace;
+	qboolean	ducked, ground;
+
+	pm_noDuck = qfalse;
+	if ( pm->noBrace || pm->ps->pm_type != PM_NORMAL || pm->ps->stats[STAT_HEALTH] <= 0
+		|| pm->ps->powerups[PW_FROZEN] > pm->cmd.serverTime || pm->cmd.upmove >= 0 ) {
+		return;
+	}
+
+	ducked = ( pm->ps->pm_flags & PMF_DUCKED ) != 0;
+	ground = pm->ps->groundEntityNum != ENTITYNUM_NONE;
+	if ( ducked && !ground ) {
+		// going down stairs isn't being in the air
+		VectorSet( mins, -15, -15, MINS_Z );
+		VectorSet( maxs, 15, 15, 16 );
+		VectorCopy( pm->ps->origin, down );
+		down[2] -= STEPSIZE;
+		pm->trace( &trace, pm->ps->origin, mins, maxs, down, pm->ps->clientNum, pm->tracemask );
+		ground = trace.fraction < 1.0f && !trace.allsolid && trace.plane.normal[2] >= MIN_WALK_NORMAL;
+	}
+
+	if ( ground && ( ducked || !( pm->cmd.buttons & BUTTON_ATTACK ) ) ) {
+		pm->cmd.buttons &= ~BUTTON_ATTACK;		// crouched: no shooting
+	} else {
+		pm_noDuck = qtrue;
+	}
+}
+
+/*
+==============
 PM_CheckDuck
 
 Sets mins, maxs, and pm->ps->viewheight
@@ -1320,7 +1360,7 @@ static void PM_CheckDuck (void)
 		return;
 	}
 
-	if (pm->cmd.upmove < 0)
+	if (pm->cmd.upmove < 0 && !pm_noDuck)
 	{	// duck
 		pm->ps->pm_flags |= PMF_DUCKED;
 	}
@@ -1921,6 +1961,8 @@ void PmoveSingle (pmove_t *pmove) {
 		pm->ps->eFlags &= ~EF_TALK;
 	}
 
+	PM_CrouchRules();	// minimods
+
 	// set the firing flag for continuous beam weapons
 	if ( !(pm->ps->pm_flags & PMF_RESPAWNED) && pm->ps->pm_type != PM_INTERMISSION && pm->ps->pm_type != PM_NOCLIP
 		&& ( pm->cmd.buttons & BUTTON_ATTACK ) && pm->ps->ammo[ pm->ps->weapon ] ) {
@@ -2030,6 +2072,11 @@ void PmoveSingle (pmove_t *pmove) {
 	PM_SetWaterLevel();
 	pml.previous_waterlevel = pmove->waterlevel;
 
+	// minimods: the crouch key does nothing now (but it still swims and flies down)
+	if ( pm_noDuck && pm->waterlevel <= 1 && !pm->ps->powerups[PW_FLIGHT] ) {
+		pm->cmd.upmove = 0;
+	}
+
 	// set mins, maxs, and viewheight
 	PM_CheckDuck ();
 
@@ -2106,12 +2153,6 @@ void Pmove (pmove_t *pmove) {
 
 	if ( finalTime > pmove->ps->commandTime + 1000 ) {
 		pmove->ps->commandTime = finalTime - 1000;
-	}
-
-	// minimods: bracing against a black hole: no shooting while holding crouch
-	if ( pmove->cmd.upmove < 0 && !pmove->noBrace
-		&& pmove->ps->pm_type == PM_NORMAL && pmove->ps->stats[STAT_HEALTH] > 0 ) {
-		pmove->cmd.buttons &= ~BUTTON_ATTACK;
 	}
 
 	pmove->ps->pmove_framecount = (pmove->ps->pmove_framecount+1) & ((1<<PS_PMOVEFRAMECOUNTBITS)-1);

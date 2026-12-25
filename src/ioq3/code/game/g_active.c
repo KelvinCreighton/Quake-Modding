@@ -744,11 +744,13 @@ void SendPendingPredictableEvents( playerState_t *ps ) {
 ==============
 G_Bracing
 
-minimods: holding crouch: less pull from black holes, but slow and no shooting (see Pmove)
+minimods: crouched on the ground: less pull from black holes, but slow and no
+shooting (see PM_CrouchRules, which decides when you may crouch)
 ==============
 */
 qboolean G_Bracing( const gentity_t *ent ) {
-	return ent->client && !( ent->r.svFlags & SVF_BOT ) && ent->client->pers.cmd.upmove < 0;
+	return ent->client && !( ent->r.svFlags & SVF_BOT ) && ent->client->pers.cmd.upmove < 0
+		&& ( ent->client->ps.pm_flags & PMF_DUCKED );
 }
 
 /*
@@ -874,9 +876,9 @@ void ClientThink_real( gentity_t *ent ) {
 	}
 
 	// Let go of the hook if we aren't firing
-	// (minimods: or if we changed weapon or crouch)
+	// (minimods: or if we changed weapon)
 	if ( client->hook && ( client->ps.weapon != WP_GRAPPLING_HOOK ||
-		!( ucmd->buttons & BUTTON_ATTACK ) || G_Bracing( ent ) ) ) {
+		!( ucmd->buttons & BUTTON_ATTACK ) ) ) {
 		Weapon_HookFree(client->hook);
 	}
 

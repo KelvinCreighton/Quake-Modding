@@ -805,7 +805,9 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	}
 
 	// let the client system know what our weapon and zoom settings are
-	trap_SetUserCmdValue( cg.weaponSelect, cg.zoomSensitivity );
+	// (minimods: and turn slower while crouched)
+	trap_SetUserCmdValue( cg.weaponSelect, cg.zoomSensitivity *
+		( ( cg.predictedPlayerState.pm_flags & PMF_DUCKED ) && cg.predictedPlayerState.pm_type == PM_NORMAL ? CROUCH_TURN : 1 ) );
 
 	// this counter will be bumped for every valid scene we generate
 	cg.clientFrame++;
