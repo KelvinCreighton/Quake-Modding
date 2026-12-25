@@ -1088,6 +1088,8 @@ void UI_Init( void ) {
 		uis.bias = 0;
 	}
 
+	Controls_FirstBinds();	// minimods
+
 	// initialize the menu system
 	Menu_Cache();
 

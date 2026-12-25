@@ -40,7 +40,7 @@ fi
 VM=$(ls -d "$SRC"/build/release-*/baseq3/vm)
 STAGE="$SRC/build/minimods-stage"
 rm -rf "$STAGE" && mkdir -p "$STAGE/vm"
-for f in qagame cgame; do
+for f in qagame cgame ui; do
     [ -f "$VM/$f.qvm" ] || { echo "BUILD FAILED: $f.qvm missing. Full log: src/ioq3/build/build.log"; exit 1; }
     cp "$VM/$f.qvm" "$STAGE/vm/"
 done

@@ -359,6 +359,7 @@ extern void UI_DrawConnectScreen( qboolean overlay );
 // ui_controls2.c
 //
 extern void UI_ControlsMenu( void );
+extern void Controls_FirstBinds( void );	// minimods
 extern void Controls_Cache( void );
 
 //

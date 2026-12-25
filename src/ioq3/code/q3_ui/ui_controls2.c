@@ -67,6 +67,8 @@ typedef struct
 #define C_MISC			3
 #define C_MAX			4
 
+#define CONTROLS_BOTTOM	368		// the help text starts below this
+
 #define ID_MOVEMENT		100
 #define ID_LOOKING		101
 #define ID_WEAPONS		102
@@ -112,16 +114,23 @@ typedef struct
 #define ID_CHAT3		32
 #define ID_CHAT4		33
 #define ID_TOGGLEMENU	34
+// minimods guns (an id is also the index in g_bindings)
+#define ID_WEAPON11		35
+#define ID_WEAPON12		36
+#define ID_WEAPON13		37
+#define ID_WEAPON14		38
+#define ID_WEAPON15		39
+#define ID_WEAPON10		40
 
 // all others
-#define ID_FREELOOK		35
-#define ID_INVERTMOUSE	36
-#define ID_ALWAYSRUN	37
-#define ID_AUTOSWITCH	38
-#define ID_MOUSESPEED	39
-#define ID_JOYENABLE	40
-#define ID_JOYTHRESHOLD	41
-#define ID_SMOOTHMOUSE	42
+#define ID_FREELOOK		41
+#define ID_INVERTMOUSE	42
+#define ID_ALWAYSRUN	43
+#define ID_AUTOSWITCH	44
+#define ID_MOUSESPEED	45
+#define ID_JOYENABLE	46
+#define ID_JOYTHRESHOLD	47
+#define ID_SMOOTHMOUSE	48
 
 #define ANIM_IDLE		0
 #define ANIM_RUN		1
@@ -149,6 +158,11 @@ typedef struct
 #define ANIM_GESTURE	23
 #define ANIM_DIE		24
 #define ANIM_CHAT		25
+#define ANIM_WEAPON11	26
+#define ANIM_WEAPON12	27
+#define ANIM_WEAPON13	28
+#define ANIM_WEAPON14	29
+#define ANIM_WEAPON15	30
 
 typedef struct
 {
@@ -183,6 +197,12 @@ typedef struct
 	menuaction_s		railgun;
 	menuaction_s		plasma;
 	menuaction_s		bfg;
+	menuaction_s		mines;
+	menuaction_s		mirv;
+	menuaction_s		swapgun;
+	menuaction_s		freezegun;
+	menuaction_s		smokelauncher;
+	menuaction_s		grapple;
 	menuaction_s		attack;
 	menuaction_s		prevweapon;
 	menuaction_s		nextweapon;
@@ -264,6 +284,13 @@ static bind_t g_bindings[] =
 	{"messagemode3", 	"chat - target",	ID_CHAT3,		ANIM_CHAT,		-1,				-1,		-1, -1},
 	{"messagemode4", 	"chat - attacker",	ID_CHAT4,		ANIM_CHAT,		-1,				-1,		-1, -1},
 	{"togglemenu", 		"toggle menu",		ID_TOGGLEMENU,	ANIM_IDLE,		K_ESCAPE,		-1,		-1, -1},
+	// minimods
+	{"weapon 11",		"mine launcher",	ID_WEAPON11,	ANIM_WEAPON11,	'g',			-1,		-1, -1},
+	{"weapon 12",		"MIRV launcher",	ID_WEAPON12,	ANIM_WEAPON12,	'h',			-1,		-1, -1},
+	{"weapon 13",		"swap gun",	ID_WEAPON13,	ANIM_WEAPON13,	'j',			-1,		-1, -1},
+	{"weapon 14",		"freeze gun",	ID_WEAPON14,	ANIM_WEAPON14,	'k',			-1,		-1, -1},
+	{"weapon 15",		"smoke launcher",	ID_WEAPON15,	ANIM_WEAPON15,	'l',			-1,		-1, -1},
+	{"weapon 10",		"swing grapple",	ID_WEAPON10,	ANIM_WEAPON10,	'0',			-1,		-1, -1},
 	{(char*)NULL,		(char*)NULL,		0,				0,				-1,				-1,		-1,	-1},
 };
 
@@ -310,6 +337,12 @@ static menucommon_s *g_weapons_controls[] = {
 	(menucommon_s *)&s_controls.railgun,          
 	(menucommon_s *)&s_controls.plasma,           
 	(menucommon_s *)&s_controls.bfg,              
+	(menucommon_s *)&s_controls.mines,
+	(menucommon_s *)&s_controls.mirv,
+	(menucommon_s *)&s_controls.swapgun,
+	(menucommon_s *)&s_controls.freezegun,
+	(menucommon_s *)&s_controls.smokelauncher,
+	(menucommon_s *)&s_controls.grapple,
 	NULL,
 };
 
@@ -524,6 +557,26 @@ static void Controls_UpdateModel( int anim ) {
 		s_controls.playerWeapon = WP_GRAPPLING_HOOK;
 		break;
 
+	case ANIM_WEAPON11:
+		s_controls.playerWeapon = WP_MINES;
+		break;
+
+	case ANIM_WEAPON12:
+		s_controls.playerWeapon = WP_MIRV;
+		break;
+
+	case ANIM_WEAPON13:
+		s_controls.playerWeapon = WP_SWAP;
+		break;
+
+	case ANIM_WEAPON14:
+		s_controls.playerWeapon = WP_FREEZE;
+		break;
+
+	case ANIM_WEAPON15:
+		s_controls.playerWeapon = WP_SMOKE;
+		break;
+
 	case ANIM_ATTACK:
 		s_controls.playerTorso = TORSO_ATTACK;
 		break;
@@ -579,6 +632,9 @@ static void Controls_Update( void ) {
 
 	// position controls
 	y = ( SCREEN_HEIGHT - j * SMALLCHAR_HEIGHT ) / 2;
+	if ( y + j * SMALLCHAR_HEIGHT > CONTROLS_BOTTOM ) {
+		y = CONTROLS_BOTTOM - j * SMALLCHAR_HEIGHT;		// minimods: long gun list, stay above the help text
+	}
 	for( j = 0;	(control = controls[j]) ; j++, y += SMALLCHAR_HEIGHT ) {
 		control->x      = 320;
 		control->y      = y;
@@ -1396,6 +1452,42 @@ static void Controls_MenuInit( void )
 	s_controls.bfg.generic.ownerdraw = Controls_DrawKeyBinding;
 	s_controls.bfg.generic.id        = ID_WEAPON9;
 
+	s_controls.mines.generic.type      = MTYPE_ACTION;
+	s_controls.mines.generic.flags     = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS|QMF_GRAYED|QMF_HIDDEN;
+	s_controls.mines.generic.callback  = Controls_ActionEvent;
+	s_controls.mines.generic.ownerdraw = Controls_DrawKeyBinding;
+	s_controls.mines.generic.id        = ID_WEAPON11;
+
+	s_controls.mirv.generic.type      = MTYPE_ACTION;
+	s_controls.mirv.generic.flags     = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS|QMF_GRAYED|QMF_HIDDEN;
+	s_controls.mirv.generic.callback  = Controls_ActionEvent;
+	s_controls.mirv.generic.ownerdraw = Controls_DrawKeyBinding;
+	s_controls.mirv.generic.id        = ID_WEAPON12;
+
+	s_controls.swapgun.generic.type      = MTYPE_ACTION;
+	s_controls.swapgun.generic.flags     = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS|QMF_GRAYED|QMF_HIDDEN;
+	s_controls.swapgun.generic.callback  = Controls_ActionEvent;
+	s_controls.swapgun.generic.ownerdraw = Controls_DrawKeyBinding;
+	s_controls.swapgun.generic.id        = ID_WEAPON13;
+
+	s_controls.freezegun.generic.type      = MTYPE_ACTION;
+	s_controls.freezegun.generic.flags     = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS|QMF_GRAYED|QMF_HIDDEN;
+	s_controls.freezegun.generic.callback  = Controls_ActionEvent;
+	s_controls.freezegun.generic.ownerdraw = Controls_DrawKeyBinding;
+	s_controls.freezegun.generic.id        = ID_WEAPON14;
+
+	s_controls.smokelauncher.generic.type      = MTYPE_ACTION;
+	s_controls.smokelauncher.generic.flags     = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS|QMF_GRAYED|QMF_HIDDEN;
+	s_controls.smokelauncher.generic.callback  = Controls_ActionEvent;
+	s_controls.smokelauncher.generic.ownerdraw = Controls_DrawKeyBinding;
+	s_controls.smokelauncher.generic.id        = ID_WEAPON15;
+
+	s_controls.grapple.generic.type      = MTYPE_ACTION;
+	s_controls.grapple.generic.flags     = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS|QMF_GRAYED|QMF_HIDDEN;
+	s_controls.grapple.generic.callback  = Controls_ActionEvent;
+	s_controls.grapple.generic.ownerdraw = Controls_DrawKeyBinding;
+	s_controls.grapple.generic.id        = ID_WEAPON10;
+
 	s_controls.attack.generic.type	    = MTYPE_ACTION;
 	s_controls.attack.generic.flags     = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS|QMF_GRAYED|QMF_HIDDEN;
 	s_controls.attack.generic.callback  = Controls_ActionEvent;
@@ -1616,6 +1708,12 @@ static void Controls_MenuInit( void )
 	Menu_AddItem( &s_controls.menu, &s_controls.railgun );
 	Menu_AddItem( &s_controls.menu, &s_controls.plasma );
 	Menu_AddItem( &s_controls.menu, &s_controls.bfg );
+	Menu_AddItem( &s_controls.menu, &s_controls.mines );
+	Menu_AddItem( &s_controls.menu, &s_controls.mirv );
+	Menu_AddItem( &s_controls.menu, &s_controls.swapgun );
+	Menu_AddItem( &s_controls.menu, &s_controls.freezegun );
+	Menu_AddItem( &s_controls.menu, &s_controls.smokelauncher );
+	Menu_AddItem( &s_controls.menu, &s_controls.grapple );
 
 	Menu_AddItem( &s_controls.menu, &s_controls.showscores );
 	Menu_AddItem( &s_controls.menu, &s_controls.useitem );
@@ -1661,6 +1759,37 @@ void Controls_Cache( void ) {
 	trap_R_RegisterShaderNoMip( ART_BACK1 );
 	trap_R_RegisterShaderNoMip( ART_FRAMEL );
 	trap_R_RegisterShaderNoMip( ART_FRAMER );
+}
+
+
+/*
+=================
+Controls_FirstBinds
+
+minimods: give our guns their usual keys the first time the mod runs. Only
+once (mm_bindsset is saved with the settings), so the menu has the last word.
+=================
+*/
+void Controls_FirstBinds( void ) {
+	int		i;
+	int		twokeys[2];
+	char	b[256];
+
+	trap_Cvar_Register( NULL, "mm_bindsset", "0", CVAR_ARCHIVE );
+	if ( trap_Cvar_VariableValue( "mm_bindsset" ) ) {
+		return;
+	}
+	for ( i = ID_WEAPON11; i <= ID_WEAPON10; i++ ) {
+		Controls_GetKeyAssignment( g_bindings[i].command, twokeys );
+		if ( twokeys[0] != -1 ) {
+			continue;		// has a key already
+		}
+		trap_Key_GetBindingBuf( g_bindings[i].defaultbind1, b, sizeof( b ) );
+		if ( !b[0] ) {
+			trap_Key_SetBinding( g_bindings[i].defaultbind1, g_bindings[i].command );
+		}
+	}
+	trap_Cvar_Set( "mm_bindsset", "1" );
 }
 
 

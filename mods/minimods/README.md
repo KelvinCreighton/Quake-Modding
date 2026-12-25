@@ -38,7 +38,8 @@ The files you edit live in `src/`, and this folder only holds the result:
 | `src/minimods/scripts/minimods.shader` | materials for the mini mods' effects |
 | `src/minimods/maps/<map>.add` | extra items added to maps (see below) |
 | `mods/minimods/minimods.pk3` | **built** by `./src/build.sh`: the compiled code plus everything in `src/minimods/` |
-| `mods/minimods/autoexec.cfg` | key bindings run when the mod loads (must stay outside the .pk3) |
+| `mods/minimods/autoexec.cfg` | settings run when the mod loads (must stay outside the .pk3) |
+| `src/ioq3/code/q3_ui/ui_controls2.c` | the CONTROLS menu, with the keys of the new guns (SHOOT section). First-time keys: `Controls_FirstBinds()` |
 | `mods/minimods/description.txt` | name shown in the Mods menu |
 
 After changing anything in `src/`, run:
