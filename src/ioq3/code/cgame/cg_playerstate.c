@@ -514,6 +514,12 @@ void CG_TransitionPlayerState( playerState_t *ps, playerState_t *ops ) {
 		CG_Respawn();
 	}
 
+	// minimods: swapped inventories, so we hold another gun now
+	if ( ps->stats[STAT_SWAPS] != ops->stats[STAT_SWAPS] ) {
+		cg.weaponSelectTime = cg.time;
+		cg.weaponSelect = ps->weapon;
+	}
+
 	if ( cg.mapRestart ) {
 		CG_Respawn();
 		cg.mapRestart = qfalse;

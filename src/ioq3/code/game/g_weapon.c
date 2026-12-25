@@ -509,11 +509,54 @@ weapon_railgun_fire
 #define	MAX_RAIL_HITS	4
 /*
 =================
+G_SwapInventory
+
+minimods: everything they carry: guns, ammo, personal teleporters (or medkit),
+armor and power-ups. Not health, being frozen, or the flag.
+=================
+*/
+static void G_SwapInt( int *a, int *b ) {
+	int		t = *a;
+
+	*a = *b;
+	*b = t;
+}
+
+static void G_SwapInventory( playerState_t *a, playerState_t *b ) {
+	playerState_t	*ps[2];
+	int				i;
+
+	G_SwapInt( &a->stats[STAT_WEAPONS], &b->stats[STAT_WEAPONS] );
+	G_SwapInt( &a->stats[STAT_HOLDABLE_ITEM], &b->stats[STAT_HOLDABLE_ITEM] );
+	G_SwapInt( &a->stats[STAT_TELEPORTS], &b->stats[STAT_TELEPORTS] );
+	G_SwapInt( &a->stats[STAT_ARMOR], &b->stats[STAT_ARMOR] );
+	G_SwapInt( &a->weapon, &b->weapon );
+	for ( i = 0 ; i < MAX_WEAPONS ; i++ ) {
+		G_SwapInt( &a->ammo[i], &b->ammo[i] );
+	}
+	for ( i = PW_QUAD ; i <= PW_FLIGHT ; i++ ) {
+		G_SwapInt( &a->powerups[i], &b->powerups[i] );
+	}
+
+	ps[0] = a;
+	ps[1] = b;
+	for ( i = 0 ; i < 2 ; i++ ) {
+		ps[i]->weaponstate = WEAPON_FIRING;		// no changing guns until weaponTime is over
+		if ( ps[i]->weaponTime < SWAP_WEAPON_WAIT ) {
+			ps[i]->weaponTime = SWAP_WEAPON_WAIT;
+		}
+		ps[i]->stats[STAT_SWAPS] = ( ps[i]->stats[STAT_SWAPS] + 1 ) & 255;	// tell the client
+	}
+}
+
+/*
+=================
 G_SwapPlaces
 
 minimods: swap gun hit. The shooter and the target trade places, like a
 teleport for both (no telefrag). A complete swap: each takes the other's
-spot, view direction, speed and crouch (so nobody ends up stuck).
+spot, view direction, speed and crouch (so nobody ends up stuck), and
+everything the other carries.
 =================
 */
 static void G_SwapPlaces( gentity_t *a, gentity_t *b ) {
@@ -539,6 +582,7 @@ static void G_SwapPlaces( gentity_t *a, gentity_t *b ) {
 		tent = G_TempEntity( origins[i], EV_PLAYER_TELEPORT_OUT );
 		tent->s.clientNum = ents[i]->s.clientNum;
 	}
+	G_SwapInventory( &a->client->ps, &b->client->ps );
 	for ( i = 0 ; i < 2 ; i++ ) {
 		gclient_t *c = ents[i]->client;
 

@@ -443,27 +443,27 @@ def tunnel():
     west, east = -304, -160                   # inner faces: 8 units from the platform
     south, north = -1008, 1648                # inner ends: 8 units past the platform's stops
     r_south, r_north, r_west = 192, 448, -604      # the room around the deck
-    low, floor, top, r_top = -64, 0, 128, 304
+    low, floor, top = -64, 0, 128           # every wall is equally high
     door = 248
     ew, ns = "ns", "we"                       # which sides of a ridge slope: walls running east-west, north-south
     b = [
         # lane: west wall, ends
-        block(west - 8, south - 8, low, west, r_south - 16, top), block(west - 8, r_north + 16, low, west, north + 8, top),
+        block(west - 8, south - 8, low, west, r_south - 8, top), block(west - 8, r_north + 8, low, west, north + 8, top),
         block(west, south - 8, low, east + 8, south, top), block(west, north, low, east + 8, north + 8, top),
         # lane, east wall: stands on the edge of the bases (id's floor is there already), hangs down between them
-        block(east, south + door, floor, east + 8, -448, top), block(east, -448, low, east + 8, r_south - 16, top),
-        block(east, r_north + 16, low, east + 8, 1152, top), block(east, 1152, floor, east + 8, north - door, top),
+        block(east, south + door, floor, east + 8, -448, top), block(east, -448, low, east + 8, r_south - 8, top),
+        block(east, r_north + 8, low, east + 8, 1152, top), block(east, 1152, floor, east + 8, north - door, top),
         # room: walls, and floor behind the deck
-        block(r_west - 12, r_south - 16, low, west, r_south, r_top), block(r_west - 12, r_north, low, west, r_north + 16, r_top),
-        block(r_west - 12, r_south, low, r_west, r_north, r_top), block(east, r_south - 16, low, east + 8, r_north + 16, r_top),
+        block(r_west - 8, r_south - 8, low, west, r_south, top), block(r_west - 8, r_north, low, west, r_north + 8, top),
+        block(r_west - 8, r_south, low, r_west, r_north, top), block(east, r_south - 8, low, east + 8, r_north + 8, top),
         block(r_west, r_south, low, -308, r_north, -13, T_TRIM),
         # A sharp steep ridge on every wall, so nobody can stand there. One piece
         # per straight wall: you would get stuck in a dip between two.
-        roof(west - 8, south - 8, west, r_south - 16, top, ns), roof(west - 8, r_north + 16, west, north + 8, top, ns),
+        roof(west - 8, south - 8, west, r_south - 8, top, ns), roof(west - 8, r_north + 8, west, north + 8, top, ns),
         roof(west - 8, south - 8, east + 8, south, top, ew), roof(west - 8, north, east + 8, north + 8, top, ew),
-        roof(east, south + door, east + 8, r_south - 16, top, ns), roof(east, r_north + 16, east + 8, north - door, top, ns),
-        roof(r_west - 12, r_south - 16, west, r_south, r_top, ew), roof(r_west - 12, r_north, west, r_north + 16, r_top, ew),
-        roof(r_west - 12, r_south - 16, r_west, r_north + 16, r_top, ns), roof(east, r_south - 16, east + 8, r_north + 16, r_top, ns),
+        roof(east, south + door, east + 8, north - door, top, ns),
+        roof(r_west - 8, r_south - 8, west, r_south, top, ew), roof(r_west - 8, r_north, west, r_north + 8, top, ew),
+        roof(r_west - 8, r_south - 8, r_west, r_north + 8, top, ns),
     ]
     lights = [(-232, y, 104, 130) for y in range(-900, 100, 200)] + [(-232, y, 104, 130) for y in range(540, 1600, 200)]
     lights += [(-232, 320, 270, 220), (-420, 320, 270, 220)]

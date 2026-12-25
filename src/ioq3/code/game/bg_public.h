@@ -214,7 +214,8 @@ typedef enum {
 	STAT_MAX_HEALTH,				// health / armor limit, changeable by handicap
 	STAT_MIRV_ACTIVE,				// minimods: number of this player's MIRV rockets in the air
 	STAT_TELEPORTS,					// minimods: personal teleporters held (they stack)
-	STAT_ROPE						// minimods: length of the grapple's rope while it holds on
+	STAT_ROPE,						// minimods: length of the grapple's rope while it holds on
+	STAT_SWAPS						// minimods: changes when a swap gives you another inventory
 } statIndex_t;
 
 
@@ -325,6 +326,7 @@ typedef enum {
 
 // minimods: swap gun settings
 #define SWAP_FIRE_TIME		750		// ms between shots: twice as fast as the railgun (1500)
+#define SWAP_WEAPON_WAIT	250		// ms both can't shoot or change guns after a swap (their keys still mean the old gun)
 #define SWAP_AMMO			50		// shots it holds (never more)
 #define SWAP_RESPAWN		2		// seconds until its pickup is back (other guns: g_weaponrespawn, 5)
 #define SWAP_HIT_MARGIN		10		// a shot this close to a player still hits (units, 0 = exact)

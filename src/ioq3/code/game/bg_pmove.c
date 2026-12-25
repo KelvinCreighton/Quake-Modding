@@ -1148,19 +1148,22 @@ slide down. The tip can be thinner than we are, so also look near our edges.
 =============
 */
 static qboolean PM_SlideTip( cplane_t *plane ) {
-	static const int	dirs[8][2] = { {1,0}, {-1,0}, {0,1}, {0,-1}, {1,1}, {1,-1}, {-1,1}, {-1,-1} };
-	trace_t	below;
+	trace_t	below, blocked;
 	vec3_t	start, end, side;
 	float	speed, out;
 	float	x, y;
 	int		i;
 
-	for ( i = 0 ; i <= 56 ; i++ ) {
-		// under our middle first, then 2 ... 15.4 units away (we are 15 wide) in 8 directions
-		x = y = 0;
+	for ( i = 0 ; i <= 81 ; i++ ) {
+		// under our middle first (a bit off, or exactly on a tip it would look
+		// like ordinary floor), then a 9 x 9 grid that just covers us (we are 15
+		// wide to each side). On a wall 8 wide at least two rows hit, so one of
+		// them hits a slope and not exactly the tip
+		x = 1.37f;
+		y = 1.61f;
 		if ( i ) {
-			x = dirs[( i - 1 ) & 7][0] * ( ( ( i - 1 ) >> 3 ) + 1 ) * 2.2f;
-			y = dirs[( i - 1 ) & 7][1] * ( ( ( i - 1 ) >> 3 ) + 1 ) * 2.2f;
+			x = ( ( i - 1 ) % 9 - 4 ) * 3.85f;
+			y = ( ( i - 1 ) / 9 - 4 ) * 3.85f;
 		}
 		VectorCopy( pm->ps->origin, start );
 		start[0] += x;
@@ -1184,6 +1187,12 @@ static qboolean PM_SlideTip( cplane_t *plane ) {
 		if ( out > 0 ) {
 			// the far slope: we hang over on the other side of the tip
 			VectorNegate( side, side );
+		}
+		VectorMA( pm->ps->origin, 4, side, end );
+		end[2] += 1;
+		pm->trace( &blocked, pm->ps->origin, pm->mins, pm->maxs, end, pm->ps->clientNum, pm->tracemask );
+		if ( blocked.fraction < 1.0f ) {
+			VectorNegate( side, side );		// something in the way: off the other side
 		}
 		*plane = below.plane;
 		speed = sqrt( 1 - plane->normal[2] * plane->normal[2] );
