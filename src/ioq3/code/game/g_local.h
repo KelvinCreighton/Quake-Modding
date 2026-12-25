@@ -587,6 +587,13 @@ qboolean LogAccuracyHit( gentity_t *target, gentity_t *attacker );
 void CalcMuzzlePoint ( gentity_t *ent, vec3_t forward, vec3_t right, vec3_t up, vec3_t muzzlePoint );
 void SnapVectorTowards( vec3_t v, vec3_t to );
 qboolean CheckGauntletAttack( gentity_t *ent );
+// g_break.c (minimods: the breakable map)
+void G_BreakInit( void );
+void G_BreakFrame( void );
+void G_BreakShot( const vec3_t point, vec3_t dir, gentity_t *attacker, int power );
+void G_BreakSave( void (*put)( const char *text ) );
+void G_BreakLoad( int pieces, int chunk, const char *text );
+
 void Weapon_HookFree (gentity_t *ent);
 void Weapon_HookThink (gentity_t *ent);
 
@@ -746,6 +753,8 @@ extern	vmCvar_t	g_gravity;
 extern	vmCvar_t	g_speed;
 extern	vmCvar_t	mm_mines;
 extern	vmCvar_t	mm_spiders;
+extern	vmCvar_t	mm_break;
+extern	vmCvar_t	mm_breakheal;
 extern	vmCvar_t	mm_freeze;
 extern	vmCvar_t	mm_smoke;
 extern	vmCvar_t	mm_swap;
@@ -821,7 +830,9 @@ void	trap_SetUserinfo( int num, const char *buffer );
 void	trap_GetServerinfo( char *buffer, int bufferSize );
 void	trap_SetBrushModel( gentity_t *ent, const char *name );
 void	trap_Trace( trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, int contentmask );
+void	trap_EngineTrace( trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, int contentmask );
 int		trap_PointContents( const vec3_t point, int passEntityNum );
+int		trap_EnginePointContents( const vec3_t point, int passEntityNum );
 qboolean trap_InPVS( const vec3_t p1, const vec3_t p2 );
 qboolean trap_InPVSIgnorePortals( const vec3_t p1, const vec3_t p2 );
 void	trap_AdjustAreaPortalState( gentity_t *ent, qboolean open );

@@ -830,6 +830,7 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	// build the render lists
 	CG_SmokeNewFrame();		// minimods
 	if ( !cg.hyperspace ) {
+		CG_AddBreakable();				// minimods
 		CG_AddPacketEntities();			// adter calcViewValues, so predicted player state is correct
 		CG_AddMarks();
 		CG_AddParticles ();

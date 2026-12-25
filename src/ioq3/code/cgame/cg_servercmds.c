@@ -353,6 +353,9 @@ static void CG_ConfigStringModified( void ) {
 		}
 #endif
 	}
+	else if ( num >= CS_BREAK && num < CS_BREAK + 224 ) {		// minimods
+		CG_BreakConfig( num - CS_BREAK, str, qtrue );
+	}
 	else if ( num == CS_SHADERSTATE ) {
 		CG_ShaderStateChanged();
 	}

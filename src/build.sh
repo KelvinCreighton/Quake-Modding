@@ -57,6 +57,7 @@ mkdir -p "$MAPS" "$STAGE/maps" "$STAGE/levelshots" "$LOCAL_STAGE/maps" "$LOCAL_S
 for py in "$PWD"/maps/*.py; do
     [ -e "$py" ] || continue
     name=$(basename "$py" .py)
+    [ "$name" = breakable ] && continue         # not a map: used by mm_t6copy.py
     case " $LOCAL_MAPS " in *" $name "*)
         shot=jpg; dest="$LOCAL_STAGE"
         [ -f "$PWD/../game/baseq3/pak0.pk3" ] || { echo "Skipping $name: needs game/baseq3/pak0.pk3"; continue; } ;;
@@ -65,6 +66,8 @@ for py in "$PWD"/maps/*.py; do
     # (Local maps don't use our shaders. Leave them alone when only those change:
     # a rebuilt map is never exactly the same file, and then everybody needs it again.)
     if [ ! -f "$MAPS/$name.aas" ] || [ "$py" -nt "$MAPS/$name.aas" ] \
+            || { [ "$dest" = "$LOCAL_STAGE" ] && { [ "$PWD/maps/breakable.py" -nt "$MAPS/$name.aas" ] ||
+                 [ "$PWD/tools/shatter.cpp" -nt "$MAPS/$name.aas" ]; }; } \
             || { [ "$dest" = "$STAGE" ] && [ "$PWD/minimods/scripts/minimods.shader" -nt "$MAPS/$name.aas" ]; }; then
         "$PWD/tools/get-map-tools.sh"
         BIN="$PWD/tools/netradiant/usr/bin"
@@ -77,14 +80,35 @@ for py in "$PWD"/maps/*.py; do
         Q=("$BIN/q3map2.x86_64" -game quake3 -fs_basepath "$MAPS/fs" -fs_game minimods)
         Q3MAP2="$BIN/q3map2.x86_64" Q3FS="$MAPS/fs" \
             python3 -I "$py" "$MAPS/$name.map" "$MAPS/$name.$shot" > "$MAPS/$name.log"
+        # Navigation for the bots. A breakable map (src/maps/breakable.py) is only
+        # sky for the compiler; the bots need the map in one piece, NAME_whole.
+        # (The file says which .bsp it's for, bytes 8-11: take those from the real one.)
+        navigation() {
+            (cd "$MAPS" && "$BIN/mbspc.x86_64" -forcesidesvisible -bsp2aas "$name.bsp") || return 1
+            [ -f "$MAPS/${name}_whole.map" ] || return 0
+            cp "$MAPS/$name.aas" "$MAPS/$name.id"
+            "${Q[@]}" -meta "$MAPS/${name}_whole.map" &&
+            (cd "$MAPS" && "$BIN/mbspc.x86_64" -forcesidesvisible -bsp2aas "${name}_whole.bsp") &&
+            cp "$MAPS/${name}_whole.aas" "$MAPS/$name.aas" &&
+            dd if="$MAPS/$name.id" of="$MAPS/$name.aas" bs=1 skip=8 seek=8 count=4 conv=notrunc status=none
+        }
+        # What a breakable map falls apart into
+        pieces() {
+            [ -f "$MAPS/${name}_whole.map" ] || return 0
+            rm -rf "$MAPS/break/$name"
+            mkdir -p "$MAPS/break/$name"
+            g++ -O2 -std=c++17 -o "$MAPS/shatter" "$PWD/tools/shatter.cpp" &&
+            "$MAPS/shatter" "$MAPS/$name.bsp" "$MAPS/break/$name" &&
+            python3 -I "$PWD/tools/make_break_shaders.py" "$name" "$MAPS/break/$name/names.txt" \
+                "$PWD/../game/baseq3/pak0.pk3" "$PWD/minimods/scripts/minimods.shader" "$MAPS/break/$name.shader"
+        }
         # If only items/spawn points etc. changed (not brushes or lights), just
         # swap the entity list into the old .bsp instead of a full compile.
         geo=$(python3 -I "$PWD/tools/geometry_hash.py" "$MAPS/$name.map")
         if [ -f "$MAPS/$name.bsp" ] && [ "$(cat "$MAPS/$name.geo" 2>/dev/null)" = "$geo" ]; then
             echo "Updating items in map $name (log: src/ioq3/build/maps/$name.log)"
             # (bot navigation is tied to the exact .bsp, so it's rebuilt too)
-            { "${Q[@]}" -bsp -onlyents "$MAPS/$name.map" &&
-              (cd "$MAPS" && "$BIN/mbspc.x86_64" -forcesidesvisible -bsp2aas "$name.bsp"); } \
+            { "${Q[@]}" -bsp -onlyents "$MAPS/$name.map" && navigation && pieces; } \
                 >> "$MAPS/$name.log" 2>&1 || { echo "MAP BUILD FAILED, see the log"; exit 1; }
         else
         echo "Compiling map $name (log: src/ioq3/build/maps/$name.log)"
@@ -100,7 +124,7 @@ for py in "$PWD"/maps/*.py; do
             { python3 -I "$PWD/tools/reuse_vis.py" "$MAPS/$name.old.bsp" "$MAPS/$name.old.prt" "$MAPS/$name.bsp" "$MAPS/$name.prt" ||
               "${Q[@]}" -vis -saveprt "$MAPS/$name.map"; } &&
             "${Q[@]}" -light -fast -patchshadows -samples 2 -bounce 2 "$MAPS/$name.map" &&
-            (cd "$MAPS" && "$BIN/mbspc.x86_64" -forcesidesvisible -bsp2aas "$name.bsp")
+            navigation && pieces
         } >> "$MAPS/$name.log" 2>&1 || { echo "MAP BUILD FAILED, see the log"; exit 1; }
         if grep -q 'leaked' "$MAPS/$name.log"; then echo "MAP $name LEAKS, see the log"; exit 1; fi
         echo "$geo" > "$MAPS/$name.geo"
@@ -108,6 +132,11 @@ for py in "$PWD"/maps/*.py; do
     fi
     cp "$MAPS/$name.bsp" "$MAPS/$name.aas" "$dest/maps/"
     cp "$MAPS/$name.$shot" "$dest/levelshots/"
+    if [ -d "$MAPS/break/$name" ]; then
+        mkdir -p "$dest/break" "$dest/scripts"
+        cp -r "$MAPS/break/$name" "$dest/break/"
+        cp "$MAPS/break/$name.shader" "$dest/scripts/break_$name.shader"
+    fi
     [ -f "$PWD/maps/$name.arena" ] && mkdir -p "$dest/scripts" && cp "$PWD/maps/$name.arena" "$dest/scripts/"
 done
 

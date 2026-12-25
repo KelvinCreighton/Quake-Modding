@@ -1106,6 +1106,10 @@ void Weapon_LightningFire( gentity_t *ent ) {
 
 		traceEnt = &g_entities[ tr.entityNum ];
 
+		if ( tr.entityNum == ENTITYNUM_WORLD ) {
+			G_BreakShot( tr.endpos, forward, ent, s_quadFactor > 1 ? 2 : 1 );	// minimods: the map breaks
+		}
+
 		if ( traceEnt->takedamage) {
 #ifdef MISSIONPACK
 			if ( traceEnt->client && traceEnt->client->invulnerabilityTime > level.time ) {

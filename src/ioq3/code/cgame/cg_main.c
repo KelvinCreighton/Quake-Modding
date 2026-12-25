@@ -895,6 +895,7 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.bloodScreenShader = trap_R_RegisterShaderNoMip( "minimods/bloodScreen" );
 	cgs.media.charredShader = trap_R_RegisterShader( "minimods/charred" );
 	CG_SpiderRegister();	// minimods
+	CG_BreakLimits();
 	CG_GoreRegister();
 	cgs.media.hastePuffShader = trap_R_RegisterShader("hasteSmokePuff" );
 
@@ -1061,6 +1062,8 @@ static void CG_RegisterGraphics( void ) {
 			cgs.inlineModelMidpoints[i][j] = mins[j] + 0.5 * ( maxs[j] - mins[j] );
 		}
 	}
+
+	CG_BreakInit();		// minimods
 
 	// register all the server specified models
 	for (i=1 ; i<MAX_MODELS ; i++) {

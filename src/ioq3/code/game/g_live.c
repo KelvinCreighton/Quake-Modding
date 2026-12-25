@@ -221,6 +221,7 @@ void G_LiveSwitch( void ) {
 			Live_Put( "\n" );
 		}
 	}
+	G_BreakSave( Live_Put );
 	Live_Put( "end\n" );
 	trap_FS_FCloseFile( liveOut );
 
@@ -451,6 +452,10 @@ void G_LiveWorld( void ) {
 					break;
 				}
 			}
+		} else if ( !strcmp( token, "broken" ) ) {
+			a = Live_Int( &liveWorld );
+			b = Live_Int( &liveWorld );
+			G_BreakLoad( a, b, COM_Parse( &liveWorld ) );
 		} else if ( !strcmp( token, "mover" ) ) {
 			a = Live_Int( &liveWorld );
 			Q_strncpyz( name, COM_Parse( &liveWorld ), sizeof( name ) );

@@ -2036,6 +2036,7 @@ static qboolean CG_PlayerShadow( centity_t *cent, float *shadowPlane ) {
 	end[2] -= SHADOW_DISTANCE;
 
 	trap_CM_BoxTrace( &trace, cent->lerpOrigin, end, mins, maxs, 0, MASK_PLAYERSOLID );
+	CG_BreakTrace( &trace, cent->lerpOrigin, mins, maxs, end, MASK_PLAYERSOLID );	// minimods
 
 	// no shadow if too high
 	if ( trace.fraction == 1.0 || trace.startsolid || trace.allsolid ) {

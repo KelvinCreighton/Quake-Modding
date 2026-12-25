@@ -276,7 +276,7 @@ gitem_t	bg_itemlist[] =
 		NULL, NULL, NULL},
 /* icon */		"icons/iconw_lightning",
 /* pickup */	"Lightning Gun",
-		100,
+		200,
 		IT_WEAPON,
 		WP_LIGHTNING,
 /* precache */ "",

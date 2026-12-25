@@ -170,7 +170,7 @@ void CG_ImpactMark( qhandle_t markShader, const vec3_t origin, const vec3_t dir,
 
 	// get the fragments
 	VectorScale( dir, -20, projection );
-	numFragments = trap_CM_MarkFragments( 4, (void *)originalPoints,
+	numFragments = CG_MarkFragments( 4, (void *)originalPoints,
 					projection, MAX_MARK_POINTS, markPoints[0],
 					MAX_MARK_FRAGMENTS, markFragments );
 
@@ -219,6 +219,26 @@ void CG_ImpactMark( qhandle_t markShader, const vec3_t origin, const vec3_t dir,
 		memcpy( mark->verts, verts, mf->numPoints * sizeof( verts[0] ) );
 		markTotal++;
 	}
+}
+
+
+// minimods: pieces of the map went away, and what was on them
+void CG_BreakMarks( int chunk, const byte *lost, const vec3_t mins, const vec3_t maxs ) {
+	int			j;
+	markPoly_t	*mp, *next;
+	vec3_t		mid;
+
+	for ( mp = cg_activeMarkPolys.nextMark ; mp && mp != &cg_activeMarkPolys ; mp = next ) {
+		next = mp->nextMark;
+		VectorClear( mid );
+		for ( j = 0 ; j < mp->poly.numVerts ; j++ ) {
+			VectorMA( mid, 1.0f / mp->poly.numVerts, mp->verts[j].xyz, mid );
+		}
+		if ( BoundsIntersectPoint( mins, maxs, mid ) && CG_BreakOnLost( chunk, lost, mid ) ) {
+			CG_FreeMarkPoly( mp );
+		}
+	}
+	CG_GoreLost( chunk, lost );
 }
 
 

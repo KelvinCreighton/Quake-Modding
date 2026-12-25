@@ -1090,6 +1090,10 @@ void UI_Init( void ) {
 
 	Controls_FirstBinds();	// minimods
 
+	// minimods: room for the breakable map (cg_break.c), from the next map on
+	trap_Cvar_Set( "r_maxpolys", "26000" );
+	trap_Cvar_Set( "r_maxpolyverts", "130000" );
+
 	// initialize the menu system
 	Menu_Cache();
 

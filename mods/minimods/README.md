@@ -132,7 +132,7 @@ Every kind of gun has its own part of the map, and every gun its own fixed spot:
 | Explosives | ends of each base                  | rocket launcher (C7, D1), MIRV launcher (C1, D7)              |
 | Aiming     | middle of each base                | railgun (C3, C5, D3, D5)                                      |
 | Gadgets    | lower level under each base (G, H) | in a row, from one end to the other: swing grapple, freeze gun, swap gun, smoke launcher, mine launcher |
-| BFG        | on the crusher                     | BFG                                                           |
+| Special    | on the crusher                     | BFG / lightning gun (take turns, `CRUSHER` in the script)     |
 
 **Adding a gun:** put its name at the end of a theme in `THEMES` in the script. It
 gets the next free spot of that theme on both bases. When a theme is full, its last guns
@@ -156,7 +156,7 @@ Nobody can stand on the walls: you slide off (`textures/minimods/slideroof` and
 `tunnel()` in the script.
 
 There is also the BFG on the crusher. There is no ammo on the floor; A1, A7, F1 and F7 have
-health. A spot can also hold several guns that take turns (not used now): each spot has its own shuffled list with
+health. A spot can also hold several guns that take turns (the crusher does): each spot has its own shuffled list with
 every gun in it 3 times (`GUN_SLOTS` in `bg_public.h`), goes through it one respawn at
 a time, then shuffles a new list. Any map or `.add` file can do this: give a weapon
 the key `"guns" "weapon_a weapon_b ..."` (up to 8), or any other item the key
@@ -164,6 +164,35 @@ the key `"guns" "weapon_a weapon_b ..."` (up to 8), or any other item the key
 `g_items.c`. `./src/build.sh` writes it to `mods/minimods/zz-t6copy.pk3`, which
 is not committed: copy that file to other computers yourself. To change which
 guns go where, edit `THEMES` in the script (`MEGA` for the walled rooms).
+
+## Breakable map: the lightning gun
+
+On `mm_t6copy` the lightning gun breaks the map where it hits: pillars, floors, walls,
+railings, lamps. What isn't connected to the rest any more falls down (cut through a
+pillar and its top tips over), hurts whoever is under it and shatters. Moving platforms,
+the crusher, buttons and doors can't break. A part that nobody has hit for 2 minutes
+(`mm_breakheal`, in seconds, 0 = never) is whole again once nobody stands in it.
+`mm_break 0` turns it all off. At most 56 of the 185 sections can be broken at the same
+time; after that the one left alone for longest is repaired.
+
+How it works: Quake can't change a map, but it can hide a "brush entity".
+
+- `src/maps/breakable.py` cuts everything solid into sections, each a `func_breakchunk`.
+  (Only the sky is left for the map compiler, so that is much quicker too. The bots'
+  navigation is made from a second version in one piece, see `navigation()` in `src/build.sh`.)
+- `src/tools/shatter.cpp` divides the sections into 28000 irregular pieces, with
+  the light and textures from the finished map, and works out which ones touch.
+- `src/tools/make_break_shaders.py` makes the textures for them.
+- `game/bg_break.c`: loading the pieces and bumping into them (server and players).
+  `game/g_break.c`: what breaks and falls (`BREAK_...` settings). `trap_Trace()` is
+  there too: to the rest of the game, all of this is still just "the world".
+- `cgame/cg_break.c`: drawing it, flying shards, falling parts, and bullet holes and blood
+  on it (the engine only does those on the part of a map that can't break).
+- Sounds: `src/tools/make_break_sounds.py`.
+
+A section has a config string with its state (`CS_BREAK`), so players who join later, or a
+live update, see the same holes. Another map can use this too: call `breakable()`
+at the end of its script like `mm_t6copy.py` does.
 
 ## Swap gun: where the code is
 

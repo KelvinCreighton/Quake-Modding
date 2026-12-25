@@ -453,6 +453,29 @@ static goreDecal_t *CG_AllocDecal( qboolean big ) {
 	return d;
 }
 
+// pieces of the map went away, and the blood on them
+void CG_GoreLost( int chunk, const byte *lost ) {
+	int			i, j;
+	vec3_t		mid;
+
+	for ( i = 0 ; i < MAX_DECALS ; i++ ) {
+		if ( decals[i].endTime ) {
+			VectorClear( mid );
+			for ( j = 0 ; j < decals[i].numVerts ; j++ ) {
+				VectorMA( mid, 1.0f / decals[i].numVerts, decals[i].xyz[j], mid );
+			}
+			if ( CG_BreakOnLost( chunk, lost, mid ) ) {
+				decals[i].endTime = 0;
+			}
+		}
+	}
+	for ( i = 0 ; i < MAX_DRIPS ; i++ ) {
+		if ( drips[i].endTime && CG_BreakOnLost( chunk, lost, drips[i].start ) ) {
+			drips[i].endTime = 0;
+		}
+	}
+}
+
 static void CG_FinishDecal( goreDecal_t *d, int growTime ) {
 	d->startTime = cg.time;
 	d->endTime = cg.time + DECAL_TIME;
@@ -502,7 +525,7 @@ static void CG_GoreDecal( const vec3_t origin, const vec3_t normal, const vec3_t
 		VectorMA( corners[i], sy, ay, corners[i] );
 	}
 	VectorScale( n, -20, projection );
-	num = trap_CM_MarkFragments( 4, (void *)corners, projection, GORE_POINTS, points[0],
+	num = CG_MarkFragments( 4, (void *)corners, projection, GORE_POINTS, points[0],
 		GORE_FRAGMENTS, fragments );
 
 	for ( i = 0 ; i < num ; i++ ) {

@@ -25,6 +25,10 @@ import zipfile
 NAME = "mm_t6copy"
 SOURCE = "q3tourney6"
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+from breakable import breakable  # noqa: E402
+
 PAK0 = os.path.join(HERE, "..", "..", "game", "baseq3", "pak0.pk3")
 
 
@@ -132,7 +136,7 @@ THEMES = [
      "guns": "weapon_grapplinghook weapon_freezegun weapon_swapgun weapon_smokelauncher weapon_mines",
      "south": "G1 G2 G3 G4 G5 G6 G7 G8 G9 G10", "north": "H5 H4 H3 H2 H1 H10 H9 H8 H7 H6", "always": 0},
 ]
-# not in a theme: the BFG is on the crusher, the others aren't on this map
+# not in a theme: the BFG and lightning gun are on the crusher (CRUSHER), the others aren't on this map
 NO_THEME = """weapon_bfg weapon_gauntlet weapon_machinegun weapon_shotgun weapon_grenadelauncher
     weapon_lightning weapon_plasmagun weapon_nailgun weapon_prox_launcher weapon_chaingun""".split()
 
@@ -160,6 +164,7 @@ def deal_guns():
 
 
 SPOTS = deal_guns()
+CRUSHER = "weapon_bfg weapon_lightning"  # these take turns on the crusher
 MEGA = "item_health_mega item_quad"     # the walled rooms halfway take turns between these
 HEALTH = "A1 A7 F1 F7"             # two small healths each, like id's in A3
 # id's items that are taken out (the guns are put back by SPOTS)
@@ -632,6 +637,9 @@ def edits(text):
     text = mirror_map(add_tunnel(text))
     mega = '"classname" "item_health_mega"'
     text = text.replace(mega, mega + '\n"items" "%s"' % MEGA)
+    bfg = '"classname" "weapon_bfg"'
+    assert text.count(bfg) == 1
+    text = text.replace(bfg, bfg + '\n"guns" "%s"' % CRUSHER)
     for spot, guns in SPOTS.items():
         text += '{\n"classname" "%s"\n"origin" "%d %d %d"\n' % (guns.split()[0], *spot_xyz(spot))
         text += '"guns" "%s"\n}\n' % guns if " " in guns else "}\n"
@@ -658,4 +666,9 @@ try:
     text = bake_models(open(os.path.join(tmp, SOURCE + ".bsp"), "rb").read(), text)
 finally:
     shutil.rmtree(tmp)
-open(out_map, "w", encoding="latin1").write(edits(text))
+text = edits(text)
+# the bots' navigation is made from the map in one piece (see src/build.sh)
+open(out_map[:-4] + "_whole.map", "w", encoding="latin1").write(text)
+ents = parse(text)
+breakable(ents, os.path.join(os.environ["Q3FS"], "minimods", "models", NAME), NAME)
+open(out_map, "w", encoding="latin1").write(write(ents))

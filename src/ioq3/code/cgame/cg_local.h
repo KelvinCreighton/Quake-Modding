@@ -1725,6 +1725,19 @@ void		CG_FragmentBounceSound( localEntity_t *le, trace_t *trace );
 void		CG_GoreRegister( void );
 void		CG_AddGore( void );
 void		CG_SpiderRegister( void );		// minimods: cg_spider.c
+
+// minimods: cg_break.c, the breakable map
+void		CG_BreakInit( void );
+void		CG_BreakLimits( void );
+void		CG_BreakConfig( int chunk, const char *text, qboolean effects );
+void		CG_AddBreakable( void );
+void		CG_BreakTrace( trace_t *tr, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int mask );
+int			CG_BreakContents( const vec3_t point );
+int			CG_MarkFragments( int numPoints, const vec3_t *points, const vec3_t projection, int maxPoints,
+				vec3_t pointBuffer, int maxFragments, markFragment_t *fragments );
+qboolean	CG_BreakOnLost( int chunk, const byte *lost, const vec3_t point );
+void		CG_BreakMarks( int chunk, const byte *lost, const vec3_t mins, const vec3_t maxs );
+void		CG_GoreLost( int chunk, const byte *lost );
 void		CG_Spider( centity_t *cent );
 void		CG_SpiderBits( const vec3_t origin );
 void		CG_GoreRegisterBody( const char *modelName );
