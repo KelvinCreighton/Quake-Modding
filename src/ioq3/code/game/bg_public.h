@@ -293,6 +293,7 @@ typedef enum {
 #define SWAP_FIRE_TIME		200		// ms between shots (same as the BFG)
 #define SWAP_AMMO			50		// shots it holds (never more)
 #define SWAP_HIT_MARGIN		10		// a shot this close to a player still hits (units, 0 = exact)
+#define SWAP_FLOOR_DEPTH	1024	// shoots through floors and ceilings up to this thick (0 = not at all)
 
 // minimods: freeze gun settings (mm_freeze)
 #define FREEZE_TIME			1000	// ms a hit player stays frozen
@@ -305,6 +306,8 @@ typedef enum {
 #define SMOKE_FADE_TIME		800		// ms it takes to fade away at the end (part of SMOKE_TIME)
 #define SMOKE_RADIUS		200		// size of the cloud (the explosion itself reaches 150)
 #define SMOKE_AMMO			10		// shots per pickup
+#define SMOKE_DAMAGE		50		// a direct hit, and right next to the explosion (grenades: 100)
+#define SMOKE_FLY_TIME		10000	// ms before it goes off without touching anything
 
 // minimods: MIRV cluster rocket settings
 #define MIRV_FIRE_TIME		1200	// ms between shots (rocket launcher: 800)

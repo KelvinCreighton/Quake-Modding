@@ -891,6 +891,7 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.bloodDripShader = trap_R_RegisterShader( "minimods/bloodDrip" );
 	cgs.media.bloodScreenShader = trap_R_RegisterShaderNoMip( "minimods/bloodScreen" );
 	cgs.media.charredShader = trap_R_RegisterShader( "minimods/charred" );
+	CG_GoreRegister();
 	cgs.media.hastePuffShader = trap_R_RegisterShader("hasteSmokePuff" );
 
 #ifdef MISSIONPACK

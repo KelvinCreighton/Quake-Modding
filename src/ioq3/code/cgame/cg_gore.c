@@ -7,12 +7,12 @@
 
 #include "cg_local.h"
 
-#define GORE_AMOUNT			2		// how much of everything (1 = half as much)
+#define GORE_AMOUNT			3		// how much of everything (1 = a third of it)
 
-#define MAX_DROPS			2048	// blood in the air
-#define MAX_DECALS			2048	// polygons of blood on surfaces
-#define BIG_DECALS			320		// of those, kept for pools and big splats
-#define MAX_DRIPS			320		// blood running down walls
+#define MAX_DROPS			3072	// blood in the air
+#define MAX_DECALS			3072	// polygons of blood on surfaces
+#define BIG_DECALS			480		// of those, kept for pools and big splats
+#define MAX_DRIPS			480		// blood running down walls
 #define MAX_POOLS			64
 #define MAX_BLEEDERS		16		// fresh corpses
 #define MAX_IMPLOSIONS		8
@@ -33,6 +33,14 @@
 #define KICK_DIST			30		// this close to a loose piece kicks it
 #define FOOTPRINTS			16		// steps before shoes are clean
 #define SCREEN_BLOOD_TIME	3500
+#define BONE_TIME			18000	// ms bones and organs stay (up to 6 s more)
+#define MAX_ROPES			16		// intestines
+#define ROPE_POINTS			14
+#define ROPE_STEP			5.0f	// units between those points
+#define ROPE_TIME			20000
+#define MAX_STANDERS		8		// skeletons that haven't noticed yet
+#define STAND_TIME			1900	// ms until they do
+#define SHATTER_TIME		2500	// killed this soon after thawing (freeze gun) = shatters
 
 typedef struct {
 	vec3_t		org, vel;
@@ -118,6 +126,85 @@ static qboolean			decalAsh;		// what CG_GoreDecal is making
 static int				clientDeathTime[MAX_CLIENTS];
 static int				corpseDeathTime[MAX_GENTITIES];
 static int				corpseSeenFrame[MAX_GENTITIES];
+
+// our own models (made by src/tools/make_gore_models.py), and how they lie on the floor
+typedef enum {
+	GK_NONE,
+	GK_SKULL, GK_JAW, GK_RIBCAGE, GK_SPINE, GK_PELVIS, GK_LONGBONE, GK_FOREARM, GK_HAND, GK_FOOT,
+	GK_SKULLSPINE,		// the last of the bones
+	GK_HEART, GK_EYEBALL, GK_MEATBALL,
+	GK_SHARD1, GK_SHARD2,
+	GK_NUM
+} goreKind_t;
+
+typedef struct {
+	char		*model;
+	float		height;		// of its middle, at rest
+	float		pitch;
+} goreKindInfo_t;
+
+static goreKindInfo_t	kindInfo[GK_NUM] = {
+	{ "", 0, 0 },
+	{ "skull", 4.2f, 0 },
+	{ "jaw", 1.4f, 0 },
+	{ "ribcage", 4.4f, -90 },
+	{ "spine", 2, 90 },
+	{ "pelvis", 2.5f, -75 },
+	{ "longbone", 1.2f, 0 },
+	{ "forearm", 1, 0 },
+	{ "hand", 1.7f, 0 },
+	{ "foot", 1.3f, 0 },
+	{ "skullspine", 4.2f, -84 },
+	{ "heart", 1.8f, 90 },
+	{ "eyeball", 1.7f, 0 },
+	{ "meatball", 5.6f, 0 },
+	{ "shard1", 0.8f, 0 },
+	{ "shard2", 0.8f, 0 }
+};
+static qhandle_t		kindModel[GK_NUM];
+static qhandle_t		gutShader, burntBoneShader, xrayShader;
+
+#define SKEL_PARTS		17
+
+typedef struct {
+	int			kind;
+	vec3_t		origin;
+	vec3_t		axis[3];
+	float		stretch;	// along axis[0] (the spine: axis[2])
+} skelPart_t;
+
+typedef struct {
+	vec3_t		org;		// on the floor
+	float		yaw;
+	int			startTime;	// 0 = unused
+	qboolean	looked;
+} goreStander_t;
+
+typedef struct {
+	vec3_t		p[ROPE_POINTS], v[ROPE_POINTS];
+	int			startTime;
+	int			endTime;	// 0 = unused
+	qboolean	still;
+} goreRope_t;
+
+static goreStander_t	standers[MAX_STANDERS];
+static int				nextStander;
+static goreRope_t		ropes[MAX_ROPES];
+static int				nextRope;
+static int				lastFrozen[MAX_CLIENTS];
+static qboolean			clientShattered[MAX_CLIENTS];
+static qboolean			corpseShattered[MAX_GENTITIES];
+
+void CG_GoreRegister( void ) {
+	int		i;
+
+	for ( i = 1 ; i < GK_NUM ; i++ ) {
+		kindModel[i] = trap_R_RegisterModel( va( "models/gore/%s.md3", kindInfo[i].model ) );
+	}
+	gutShader = trap_R_RegisterShader( "minimods/gut" );
+	burntBoneShader = trap_R_RegisterShader( "minimods/burntBone" );
+	xrayShader = trap_R_RegisterShader( "minimods/xray" );
+}
 
 qboolean CG_GoreOn( void ) {
 	return cg_blood.integer && mm_gore.integer;
@@ -843,8 +930,8 @@ void CG_GoreGibTrail( localEntity_t *le ) {
 	int		step;
 
 	step = ( ( le->leFlags & LEF_BURNT ) ? 90 : 55 ) / GORE_AMOUNT;
-	if ( le->radius ) {
-		step *= 3;		// a small lump
+	if ( le->radius || le->goreKind ) {
+		step *= 3;		// a small lump, or a bone
 	}
 	if ( cg.time / step == ( cg.time - cg.frametime ) / step ) {
 		return;
@@ -872,14 +959,17 @@ qboolean CG_GoreGibHit( localEntity_t *le, trace_t *tr ) {
 	}
 	le->leMarkType = LEMT_NONE;		// one splat each
 	r = 12 + random() * 16;
-	if ( le->radius ) {
+	if ( le->goreKind == GK_MEATBALL ) {
+		r *= 2.5f;
+	} else if ( le->radius || le->goreKind ) {
 		r *= 0.6f;
 	}
 	CG_GoreDecal( tr->endpos, tr->plane.normal, NULL, r, r, 0, qfalse );
 	CG_GoreSpray( le->refEntity.origin, tr->plane.normal, 0.9f, 40, 160, 4 );
 
 	if ( ( tr->surfaceFlags & SURF_NOIMPACT ) || tr->plane.normal[2] > 0.3f
-		|| ( random() > 0.6f && !( le->leFlags & LEF_PINNED ) ) ) {
+		|| ( !( le->leFlags & LEF_PINNED ) && ( random() > 0.6f || le->goreKind == GK_MEATBALL
+			|| ( le->goreKind && le->goreKind <= GK_SKULLSPINE ) ) ) ) {	// bones don't stick
 		return qfalse;
 	}
 	// stuck to the wall or ceiling for a moment. It slides down slowly and
@@ -924,8 +1014,589 @@ qboolean CG_GoreGibStuck( localEntity_t *le ) {
 	le->pos.trTime = cg.time;
 	VectorCopy( le->refEntity.origin, le->pos.trBase );
 	VectorClear( le->pos.trDelta );
-	le->leFlags &= ~LEF_TUMBLE;
+	if ( !le->goreKind ) {
+		le->leFlags &= ~LEF_TUMBLE;
+	}
 	return qfalse;
+}
+
+/*
+======================================================================
+
+BONES AND ORGANS
+
+======================================================================
+*/
+
+static localEntity_t *CG_GoreBit( const vec3_t org, const vec3_t vel, int kind, qboolean burnt ) {
+	localEntity_t	*le;
+
+	le = CG_GoreGib( org, vel, 0, burnt );
+	le->goreKind = kind;
+	le->refEntity.hModel = kindModel[kind];
+	le->refEntity.customShader = burnt ? burntBoneShader : 0;
+	le->endTime = cg.time + BONE_TIME + rand() % 6000;
+	if ( kind >= GK_SHARD1 ) {
+		le->leMarkType = LEMT_NONE;
+		le->leBounceSoundType = LEBS_NONE;
+	} else if ( kind == GK_MEATBALL ) {
+		le->bounceFactor = 0.25f;
+	}
+	return le;
+}
+
+// a few of the same, in all directions
+static void CG_GoreLoose( const vec3_t org, const vec3_t push, int kind, int count, float speed ) {
+	vec3_t	v;
+
+	while ( count-- > 0 ) {
+		VectorSet( v, push[0] + crandom() * speed, push[1] + crandom() * speed, push[2] + 120 + random() * speed );
+		CG_GoreBit( org, v, kind, qfalse );
+	}
+}
+
+// a bone from a to b. "length" is how long its model is
+static void CG_SkelBone( skelPart_t *part, int kind, const vec3_t a, const vec3_t b, const vec3_t side, float length ) {
+	vec3_t	d;
+
+	part->kind = kind;
+	VectorSubtract( b, a, d );
+	VectorMA( a, 0.5f, d, part->origin );
+	part->stretch = VectorNormalize( d ) / length;
+	if ( part->stretch < 0.1f ) {
+		VectorSet( d, 0, 0, -1 );
+		part->stretch = 0.1f;
+	}
+	VectorCopy( d, part->axis[0] );
+	VectorMA( side, -DotProduct( side, d ), d, part->axis[1] );
+	if ( VectorNormalize( part->axis[1] ) < 0.05f ) {
+		PerpendicularVector( part->axis[1], d );
+	}
+	CrossProduct( part->axis[0], part->axis[1], part->axis[2] );
+}
+
+static void CG_SkelAbove( vec3_t p, float z ) {
+	if ( p[2] < z ) {
+		p[2] = z;
+	}
+}
+
+/*
+=================
+CG_BuildSkeleton
+
+All 17 parts of a skeleton with its pelvis at hips. "axis" is which way its
+body faces (forward, left, up): lying on its back, up is along the floor.
+Nothing goes below the floor. arms: 0 = hanging, 1 = spread out.
+=================
+*/
+static void CG_BuildSkeleton( skelPart_t *parts, const vec3_t hips, vec3_t axis[3], const vec3_t headOrg,
+							 vec3_t headAxis[3], float floorZ, float arms, float jaw ) {
+	vec3_t		pelvis, chest, a, b, c, d;
+	int			i;
+	float		s, f;
+	skelPart_t	*p;
+
+	VectorCopy( hips, pelvis );
+	CG_SkelAbove( pelvis, floorZ + 3.5f );
+	VectorMA( pelvis, 13.5f, axis[2], chest );
+	CG_SkelAbove( chest, floorZ + 4.5f );
+
+	p = parts;
+	p->kind = GK_PELVIS;
+	p->stretch = 1;
+	VectorCopy( pelvis, p->origin );
+	AxisCopy( axis, p->axis );
+	p++;
+	p->kind = GK_RIBCAGE;
+	p->stretch = 1;
+	VectorCopy( chest, p->origin );
+	AxisCopy( axis, p->axis );
+	p++;
+	p->kind = GK_SPINE;		// between those two
+	p->stretch = 0.6f;
+	VectorMA( pelvis, 5, axis[2], p->origin );
+	VectorMA( p->origin, -2.6f, axis[0], p->origin );
+	CG_SkelAbove( p->origin, floorZ + 1.5f );
+	AxisCopy( axis, p->axis );
+	p++;
+	p->kind = GK_SKULL;
+	p->stretch = 1;
+	VectorCopy( headOrg, p->origin );
+	CG_SkelAbove( p->origin, floorZ + 4.2f );
+	AxisCopy( headAxis, p->axis );
+	p++;
+	p->kind = GK_JAW;		// opens by jaw degrees
+	p->stretch = 1;
+	s = sin( DEG2RAD( jaw ) );
+	f = cos( DEG2RAD( jaw ) );
+	VectorMA( p[-1].origin, 0.6f - 1.5f * s, headAxis[0], p->origin );
+	VectorMA( p->origin, -5.4f - 2.6f * s, headAxis[2], p->origin );
+	VectorScale( headAxis[0], f, p->axis[0] );
+	VectorMA( p->axis[0], -s, headAxis[2], p->axis[0] );
+	VectorCopy( headAxis[1], p->axis[1] );
+	VectorScale( headAxis[2], f, p->axis[2] );
+	VectorMA( p->axis[2], s, headAxis[0], p->axis[2] );
+	p++;
+
+	for ( i = 0 ; i < 2 ; i++ ) {
+		s = i ? -1 : 1;
+		// leg: hip, knee, ankle, toes
+		VectorMA( pelvis, 3.7f * s, axis[1], a );
+		VectorMA( a, -1.5f, axis[2], a );
+		CG_SkelAbove( a, floorZ + 1.5f );
+		VectorMA( a, -12, axis[2], b );
+		VectorMA( b, ( 0.8f + 3 * arms ) * s, axis[1], b );
+		VectorMA( b, 0.8f, axis[0], b );
+		CG_SkelAbove( b, floorZ + 1.4f );
+		VectorMA( b, -12, axis[2], c );
+		VectorMA( c, 2 * arms * s, axis[1], c );
+		VectorMA( c, -0.8f, axis[0], c );
+		CG_SkelAbove( c, floorZ + 1.4f );
+		CG_SkelBone( p++, GK_LONGBONE, a, b, axis[1], 11.5f );
+		CG_SkelBone( p++, GK_LONGBONE, b, c, axis[1], 11.5f );
+		VectorMA( c, 5, axis[0], d );
+		VectorMA( d, 2 * s, axis[1], d );
+		CG_SkelAbove( d, floorZ + 1.1f );
+		CG_SkelBone( p, GK_FOOT, c, d, axis[1], 5 );
+		p->stretch = 1;
+		p++;
+
+		// arm: shoulder, elbow, wrist, fingers
+		VectorMA( chest, 6.8f * s, axis[1], a );
+		VectorMA( a, 5.8f, axis[2], a );
+		CG_SkelAbove( a, floorZ + 1.5f );
+		VectorMA( a, -10 * ( 1 - 0.7f * arms ), axis[2], b );
+		VectorMA( b, ( 1.5f + 8 * arms ) * s, axis[1], b );
+		CG_SkelAbove( b, floorZ + 1.2f );
+		VectorMA( b, -9 * ( 1 - 1.2f * arms ), axis[2], c );
+		VectorMA( c, ( 0.5f + 7 * arms ) * s, axis[1], c );
+		VectorMA( c, 4 * ( 1 - arms ), axis[0], c );
+		CG_SkelAbove( c, floorZ + 1.2f );
+		CG_SkelBone( p++, GK_LONGBONE, a, b, axis[0], 12.5f );
+		CG_SkelBone( p++, GK_FOREARM, b, c, axis[0], 11 );
+		VectorSubtract( c, b, d );
+		VectorNormalize( d );
+		VectorMA( c, 5, d, d );
+		CG_SkelAbove( d, floorZ + 1.5f );
+		CG_SkelBone( p, GK_HAND, c, d, axis[0], 5 );
+		p->stretch = 1;
+		p++;
+	}
+}
+
+static void CG_DrawSkeleton( skelPart_t *parts, const vec3_t light, qhandle_t shader, int renderfx ) {
+	int			i, long_axis;
+	refEntity_t	re;
+
+	for ( i = 0 ; i < SKEL_PARTS ; i++, parts++ ) {
+		memset( &re, 0, sizeof( re ) );
+		re.hModel = kindModel[parts->kind];
+		re.customShader = shader;
+		re.renderfx = renderfx | RF_LIGHTING_ORIGIN;
+		VectorCopy( light, re.lightingOrigin );
+		VectorCopy( parts->origin, re.origin );
+		VectorCopy( parts->origin, re.oldorigin );
+		AxisCopy( parts->axis, re.axis );
+		if ( parts->stretch != 1 ) {
+			long_axis = ( parts->kind == GK_SPINE ) ? 2 : 0;
+			VectorScale( re.axis[long_axis], parts->stretch, re.axis[long_axis] );
+			re.nonNormalizedAxes = qtrue;
+		}
+		trap_R_AddRefEntityToScene( &re );
+	}
+}
+
+// it comes apart: every bone flies (or just falls) on its own
+static void CG_BreakSkeleton( skelPart_t *parts, const vec3_t middle, const vec3_t push, float speed, float up, qboolean burnt ) {
+	int				i, j;
+	vec3_t			v, angles, f, r, u;
+	localEntity_t	*le;
+
+	for ( i = 0 ; i < SKEL_PARTS ; i++, parts++ ) {
+		VectorSubtract( parts->origin, middle, v );
+		VectorNormalize( v );
+		VectorScale( v, speed * ( 0.5f + random() ), v );
+		v[0] += push[0] + crandom() * speed * 0.4f;
+		v[1] += push[1] + crandom() * speed * 0.4f;
+		v[2] = push[2] + v[2] * 0.4f + up * ( 0.4f + random() );
+		le = CG_GoreBit( parts->origin, v, parts->kind, burnt );
+		// keep turning from how it was
+		vectoangles( parts->axis[0], angles );
+		angles[2] = 0;
+		AngleVectors( angles, f, r, u );
+		angles[2] = atan2( DotProduct( parts->axis[1], u ), -DotProduct( parts->axis[1], r ) ) * 180 / M_PI;
+	
+		VectorCopy( angles, le->angles.trBase );
+		for ( j = 0 ; j < 3 ; j++ ) {
+			le->angles.trDelta[j] = crandom() * ( 60 + speed * 1.5f );
+		}
+		AxisCopy( parts->axis, le->refEntity.axis );
+	}
+}
+
+// a skeleton standing where this player is. z = the floor
+static void CG_StandingSkeleton( skelPart_t *parts, const vec3_t floor, float yaw, float lookDown, float lookYaw,
+								float sway, float arms, float jaw ) {
+	vec3_t	angles, axis[3], headAxis[3], hips, head;
+
+	VectorSet( angles, 4 + sway, yaw, sway * 0.7f );
+	AnglesToAxis( angles, axis );
+	VectorSet( angles, lookDown, yaw + lookYaw, sway );
+	AnglesToAxis( angles, headAxis );
+	VectorCopy( floor, hips );
+	hips[2] += 27;
+	VectorMA( hips, 27.5f, axis[2], head );
+	CG_BuildSkeleton( parts, hips, axis, head, headAxis, floor[2], arms, jaw );
+}
+
+// the bones of somebody who was just blown up
+static void CG_GoreBones( centity_t *cent, const vec3_t push, float speed, float up, qboolean burnt ) {
+	static skelPart_t	parts[SKEL_PARTS];
+	vec3_t				floor;
+
+	VectorCopy( cent->lerpOrigin, floor );
+	floor[2] -= 23;
+	CG_StandingSkeleton( parts, floor, cent->lerpAngles[YAW], 0, 0, 0, 0.4f, 20 );
+	CG_BreakSkeleton( parts, cent->lerpOrigin, push, speed, up, burnt );
+}
+
+// all the flesh is gone, but the skeleton is still standing there. qfalse = there's no floor
+static qboolean CG_GoreStand( centity_t *cent ) {
+	trace_t			tr;
+	vec3_t			end;
+	goreStander_t	*st;
+
+	VectorCopy( cent->lerpOrigin, end );
+	end[2] -= 60;
+	CG_Trace( &tr, cent->lerpOrigin, NULL, NULL, end, -1, CONTENTS_SOLID );
+	if ( tr.startsolid || tr.fraction == 1 || tr.plane.normal[2] < 0.7f ) {
+		return qfalse;
+	}
+	st = &standers[nextStander];
+	nextStander = ( nextStander + 1 ) % MAX_STANDERS;
+	VectorCopy( tr.endpos, st->org );
+	st->yaw = cent->lerpAngles[YAW];
+	st->startTime = cg.time;
+	st->looked = qfalse;
+	return qtrue;
+}
+
+static void CG_RunStanders( void ) {
+	static skelPart_t	parts[SKEL_PARTS];
+	int					i, age;
+	goreStander_t		*st;
+	float				look, sway, jaw, turn;
+	vec3_t				light, zero, vel, angles;
+
+	for ( i = 0, st = standers ; i < MAX_STANDERS ; i++, st++ ) {
+		if ( !st->startTime ) {
+			continue;
+		}
+		age = cg.time - st->startTime;
+		// looks down at itself, then up at you, and then its jaw drops
+		VectorSubtract( cg.refdef.vieworg, st->org, angles );
+		vectoangles( angles, angles );
+		turn = AngleNormalize180( angles[YAW] - st->yaw );
+		if ( turn > 70 ) {
+			turn = 70;
+		} else if ( turn < -70 ) {
+			turn = -70;
+		}
+		if ( age < 900 ) {
+			look = 50 * sin( age * M_PI / 900 );
+			turn = 0;
+		} else {
+			look = 0;
+			if ( age < 1100 ) {
+				turn *= ( age - 900 ) / 200.0f;
+			}
+		}
+		jaw = ( age > 1200 ) ? ( age - 1200 ) * 0.3f : 4;
+		if ( jaw > 32 ) {
+			jaw = 32;
+		}
+		sway = sin( age * 0.007f ) * ( 1 + age * 0.003f );
+		CG_StandingSkeleton( parts, st->org, st->yaw, look, turn, sway, 0.12f, jaw );
+		VectorCopy( st->org, light );
+		light[2] += 28;
+		if ( age >= STAND_TIME ) {
+			VectorClear( zero );
+			CG_BreakSkeleton( parts, light, zero, 28, 20, qfalse );
+			CG_GorePool( light, POOL_RADIUS * 0.6f, 1500 );
+			st->startTime = 0;
+			continue;
+		}
+		CG_DrawSkeleton( parts, light, 0, 0 );
+		if ( cg.frametime > 0 && cg.time / 40 != ( cg.time - cg.frametime ) / 40 ) {
+			VectorSet( vel, crandom() * 20, crandom() * 20, 0 );
+			CG_GoreDrop( parts[rand() % SKEL_PARTS].origin, vel, 0.6f + random() * 0.7f, 0 );
+		}
+	}
+}
+
+/*
+=================
+CG_GoreCorpseBones
+
+The skeleton inside a corpse, wherever its death animation has got to. settle:
+0 = where it was in the body, 1 = the body is gone and it lies on the floor
+=================
+*/
+static void CG_GoreCorpseBones( centity_t *cent, const refEntity_t *legs, const refEntity_t *torso, const refEntity_t *head,
+							   qhandle_t shader, float settle ) {
+	static skelPart_t	parts[SKEL_PARTS];
+	refEntity_t			t, h;
+	clientInfo_t		*ci;
+	vec3_t				axis[3], skull, light;
+	float				floorZ;
+
+	ci = &cgs.clientinfo[cent->currentState.clientNum];
+	t = *torso;
+	h = *head;
+	t.hModel = ci->torsoModel;
+	CG_PositionRotatedEntityOnTag( &t, legs, ci->legsModel, "tag_torso" );
+	CG_PositionRotatedEntityOnTag( &h, &t, ci->torsoModel, "tag_head" );
+
+	floorZ = cent->lerpOrigin[2] - 24;
+	if ( settle > 1 ) {
+		settle = 1;
+	}
+	t.origin[2] -= ( t.origin[2] - floorZ - 3 ) * settle;
+	h.origin[2] -= ( h.origin[2] - floorZ - 3 ) * settle;
+
+	// up = from the waist to the neck
+	VectorSubtract( h.origin, t.origin, axis[2] );
+	if ( VectorNormalize( axis[2] ) < 1 ) {
+		VectorCopy( t.axis[2], axis[2] );
+	}
+	VectorMA( t.axis[0], -DotProduct( t.axis[0], axis[2] ), axis[2], axis[0] );
+	if ( VectorNormalize( axis[0] ) < 0.05f ) {
+		PerpendicularVector( axis[0], axis[2] );
+	}
+	CrossProduct( axis[2], axis[0], axis[1] );
+	VectorMA( h.origin, 4, h.axis[2], skull );
+	VectorMA( t.origin, 27, axis[2], light );
+	if ( Distance( skull, light ) > 9 ) {
+		VectorCopy( light, skull );		// a very short or very tall player model
+	}
+	CG_BuildSkeleton( parts, t.origin, axis, skull, h.axis, floorZ, 0.6f, 24 );
+	VectorCopy( cent->lerpOrigin, light );
+	CG_DrawSkeleton( parts, light, shader, legs->renderfx & RF_THIRD_PERSON );
+}
+
+// hearts keep beating for a while, and eyes watch you
+static void CG_GoreIdle( void ) {
+	localEntity_t	*le;
+	int				age, beat, i;
+	float			f;
+	vec3_t			dir;
+
+	for ( le = cg_activeLocalEntities.next ; le != &cg_activeLocalEntities ; le = le->next ) {
+		if ( le->leType != LE_FRAGMENT || !( le->leFlags & LEF_GORE ) ) {
+			continue;
+		}
+		if ( le->goreKind == GK_EYEBALL && le->pos.trType == TR_STATIONARY ) {
+			VectorSubtract( cg.refdef.vieworg, le->refEntity.origin, dir );
+			vectoangles( dir, dir );
+			dir[2] = 0;
+			AnglesToAxis( dir, le->refEntity.axis );
+		} else if ( le->goreKind == GK_HEART ) {
+			age = cg.time - le->startTime;
+			beat = 480 + age / 14;		// slower and slower
+			f = (float)( age % beat ) / beat;
+			// squeezes twice, then rests
+			f = ( f < 0.15f ) ? sin( f * M_PI / 0.15f ) : ( f > 0.22f && f < 0.4f ) ? 0.6f * sin( ( f - 0.22f ) * M_PI / 0.18f ) : 0;
+			le->radius = 1.35f + 0.3f * f * ( 1 - (float)age / ( BONE_TIME + 6000 ) );
+			for ( i = 0 ; i < 3 ; i++ ) {
+				VectorNormalize( le->refEntity.axis[i] );
+			}
+			CG_GoreGibScale( le );
+			if ( f > 0.9f && age < 12000 && cg.frametime > 0 && !( rand() % 3 ) ) {
+				VectorSet( dir, crandom() * 50, crandom() * 50, 90 + random() * 80 );
+				CG_GoreDrop( le->refEntity.origin, dir, 0.6f + random() * 0.6f, 0 );
+			}
+		}
+	}
+}
+
+/*
+=================
+Intestines: a string of points that fall, bump into things and keep their distance
+=================
+*/
+static void CG_GoreRope( const vec3_t org, float speed ) {
+	goreRope_t	*r;
+	int			i;
+	vec3_t		dir, side;
+	float		f;
+
+	r = &ropes[nextRope];
+	nextRope = ( nextRope + 1 ) % MAX_ROPES;
+	r->startTime = cg.time;
+	r->endTime = cg.time + ROPE_TIME;
+	r->still = qfalse;
+	VectorSet( dir, crandom(), crandom(), 0 );
+	VectorNormalize( dir );
+	VectorSet( side, -dir[1], dir[0], 0 );
+	for ( i = 0 ; i < ROPE_POINTS ; i++ ) {
+		// coiled up at first; the front end is thrown the hardest
+		f = (float)i / ( ROPE_POINTS - 1 );
+		VectorMA( org, 3 * cos( i * 1.3f ), dir, r->p[i] );
+		VectorMA( r->p[i], 3 * sin( i * 1.3f ), side, r->p[i] );
+		r->p[i][2] += 3 * f;
+		VectorScale( dir, speed * f, r->v[i] );
+		VectorMA( r->v[i], crandom() * 70, side, r->v[i] );
+		r->v[i][2] = 90 + 190 * f;
+	}
+}
+
+static void CG_MoveRope( goreRope_t *r, float dt ) {
+	vec3_t	old[ROPE_POINTS], d;
+	int		i, k;
+	float	len, moved;
+	trace_t	tr;
+
+	for ( i = 0 ; i < ROPE_POINTS ; i++ ) {
+		VectorCopy( r->p[i], old[i] );
+		r->v[i][2] -= DROP_GRAVITY * dt;
+		VectorMA( r->p[i], dt, r->v[i], r->p[i] );
+	}
+	for ( k = 0 ; k < 6 ; k++ ) {
+		for ( i = 0 ; i < ROPE_POINTS - 1 ; i++ ) {
+			VectorSubtract( r->p[i + 1], r->p[i], d );
+			len = VectorLength( d );
+			if ( len < 0.01f || ( len > ROPE_STEP * 0.6f && len < ROPE_STEP ) ) {
+				continue;		// may be a bit squashed, not stretched
+			}
+			len = 0.5f * ( len - ( len < ROPE_STEP ? ROPE_STEP * 0.6f : ROPE_STEP ) ) / len;
+			VectorMA( r->p[i], len, d, r->p[i] );
+			VectorMA( r->p[i + 1], -len, d, r->p[i + 1] );
+		}
+	}
+	moved = 0;
+	for ( i = 0 ; i < ROPE_POINTS ; i++ ) {
+		CG_Trace( &tr, old[i], NULL, NULL, r->p[i], -1, CONTENTS_SOLID );
+		if ( tr.startsolid ) {
+			VectorCopy( old[i], r->p[i] );
+		} else if ( tr.fraction < 1 ) {
+			VectorMA( tr.endpos, 1.2f, tr.plane.normal, r->p[i] );
+		}
+		VectorSubtract( r->p[i], old[i], d );
+		moved += VectorLength( d );
+		VectorScale( d, ( tr.fraction < 1 ? 0.55f : 0.995f ) / dt, r->v[i] );
+	}
+	if ( cg.time - r->startTime > 6000 || ( cg.time - r->startTime > 1500 && moved < 12 * ROPE_POINTS * dt ) ) {
+		r->still = qtrue;
+	}
+}
+
+static void CG_RunRopes( float dt ) {
+	int			i, j;
+	goreRope_t	*r;
+	polyVert_t	v[4];
+	vec3_t		ambient, directed, dir, view, side, prevSide;
+	float		shade, alpha;
+
+	for ( i = 0, r = ropes ; i < MAX_ROPES ; i++, r++ ) {
+		if ( !r->endTime ) {
+			continue;
+		}
+		if ( cg.time >= r->endTime ) {
+			r->endTime = 0;
+			continue;
+		}
+		if ( dt > 0 && !r->still ) {
+			CG_MoveRope( r, dt > 0.05f ? 0.05f : dt );
+			if ( cg.time - r->startTime < 900 ) {
+				VectorScale( r->v[ROPE_POINTS - 1], 0.4f, dir );
+				CG_GoreDrop( r->p[rand() % ROPE_POINTS], dir, 0.5f + random() * 0.7f, 0 );
+			}
+		}
+		VectorSubtract( r->p[ROPE_POINTS / 2], cg.refdef.vieworg, view );
+		if ( DotProduct( view, cg.refdef.viewaxis[0] ) < -80 ) {
+			continue;
+		}
+		trap_R_LightForPoint( r->p[ROPE_POINTS / 2], ambient, directed, dir );
+		shade = ( ambient[0] + ambient[1] + ambient[2] + ( directed[0] + directed[1] + directed[2] ) * 0.6f ) / 3;
+		if ( shade < 60 ) {
+			shade = 60;
+		} else if ( shade > 255 ) {
+			shade = 255;
+		}
+		alpha = 1;
+		if ( r->endTime - cg.time < DECAL_FADE ) {
+			alpha = (float)( r->endTime - cg.time ) / DECAL_FADE;
+		}
+		for ( j = 0 ; j < ROPE_POINTS ; j++ ) {
+			// a strip that always faces you
+			VectorSubtract( r->p[j < ROPE_POINTS - 1 ? j + 1 : j], r->p[j ? j - 1 : j], dir );
+			VectorSubtract( r->p[j], cg.refdef.vieworg, view );
+			CrossProduct( dir, view, side );
+			if ( VectorNormalize( side ) < 0.01f ) {
+				VectorCopy( cg.refdef.viewaxis[1], side );
+			}
+			if ( j ) {
+				VectorMA( r->p[j - 1], -1.7f, prevSide, v[0].xyz );
+				VectorMA( r->p[j - 1], 1.7f, prevSide, v[1].xyz );
+				VectorMA( r->p[j], 1.7f, side, v[2].xyz );
+				VectorMA( r->p[j], -1.7f, side, v[3].xyz );
+				v[0].st[0] = v[1].st[0] = ( j - 1 ) * 0.5f;
+				v[2].st[0] = v[3].st[0] = j * 0.5f;
+				v[0].st[1] = v[3].st[1] = 0.03f;
+				v[1].st[1] = v[2].st[1] = 0.97f;
+				v[0].modulate[0] = v[0].modulate[1] = v[0].modulate[2] = shade;
+				v[0].modulate[3] = 255 * alpha;
+				memcpy( v[1].modulate, v[0].modulate, 4 );
+				memcpy( v[2].modulate, v[0].modulate, 4 );
+				memcpy( v[3].modulate, v[0].modulate, 4 );
+				trap_R_AddPolyToScene( gutShader, 4, v );
+			}
+			VectorCopy( side, prevSide );
+		}
+	}
+}
+
+/*
+=================
+Freeze gun: whoever dies while it's still in their bones breaks like glass
+=================
+*/
+static void CG_GoreNoteFrozen( const entityState_t *es ) {
+	if ( es->eType == ET_PLAYER && es->number < MAX_CLIENTS && ( es->powerups & ( 1 << PW_FROZEN ) ) ) {
+		lastFrozen[es->number] = cg.time;
+	}
+}
+
+static qboolean CG_GoreFrozen( int clientNum ) {
+	return clientNum >= 0 && clientNum < MAX_CLIENTS && cg_gibs.integer && lastFrozen[clientNum]
+		&& cg.time >= lastFrozen[clientNum] && cg.time - lastFrozen[clientNum] < SHATTER_TIME;
+}
+
+static void CG_GoreShatter( centity_t *cent, const vec3_t dir ) {
+	int				i;
+	vec3_t			push, org, v;
+	localEntity_t	*le;
+
+	lastFrozen[cent->currentState.number < MAX_CLIENTS ? cent->currentState.number : 0] = 0;
+	VectorScale( dir, 130, push );
+	for ( i = 0 ; i < 22 * GORE_AMOUNT ; i++ ) {
+		VectorSet( org, cent->lerpOrigin[0] + crandom() * 11, cent->lerpOrigin[1] + crandom() * 11,
+			cent->lerpOrigin[2] - 20 + random() * 50 );
+		VectorSet( v, push[0] + crandom() * 230, push[1] + crandom() * 230, 40 + random() * 260 );
+		le = CG_GoreBit( org, v, ( i & 1 ) ? GK_SHARD1 : GK_SHARD2, qfalse );
+		le->radius = 0.4f + random() * 0.9f;
+		le->bounceFactor = 0.6f;
+	}
+	CG_GoreBones( cent, push, 150, 130, qfalse );
+	CG_GoreLoose( cent->lerpOrigin, push, GK_HEART, 1, 90 );
+	CG_GoreLoose( cent->lerpOrigin, push, GK_EYEBALL, 2, 120 );
+	// frost
+	for ( i = 0 ; i < 8 ; i++ ) {
+		VectorSet( org, cent->lerpOrigin[0] + crandom() * 18, cent->lerpOrigin[1] + crandom() * 18, cent->lerpOrigin[2] + crandom() * 22 );
+		VectorSet( v, crandom() * 40, crandom() * 40, random() * 25 );
+		CG_SmokePuff( org, v, 24, 0.75f, 0.9f, 1, 0.4f, 1300, cg.time, 0, 0, cgs.media.smokePuffShader );
+	}
 }
 
 /*
@@ -976,6 +1647,12 @@ static void CG_GoreKick( void ) {
 			VectorSet( angles, 0, random() * 360, 0 );
 			AnglesToAxis( angles, le->refEntity.axis );
 			le->refEntity.origin[2] += 2;
+		} else if ( le->pos.trType == TR_STATIONARY && le->goreKind && ( le->leFlags & LEF_TUMBLE ) ) {
+			le->leFlags &= ~LEF_TUMBLE;
+			VectorSet( angles, kindInfo[le->goreKind].pitch, random() * 360, 0 );
+			AnglesToAxis( angles, le->refEntity.axis );
+			CG_GoreGibScale( le );
+			le->refEntity.origin[2] += kindInfo[le->goreKind].height * ( le->radius ? le->radius : 1 );
 		}
 		if ( le->pos.trType != TR_STATIONARY && cg.time - le->angles.trTime < 600 ) {
 			continue;		// just came off somebody, or just got kicked
@@ -984,6 +1661,16 @@ static void CG_GoreKick( void ) {
 			if ( fabs( le->refEntity.origin[2] - org[i][2] ) > 24
 				|| Distance( le->refEntity.origin, org[i] ) > KICK_DIST ) {
 				continue;
+			}
+			if ( le->goreKind == GK_EYEBALL && le->endTime > cg.time ) {
+				// squish
+				CG_GoreSpray( le->refEntity.origin, NULL, 0, 80, 260, 5 );
+				CG_GoreDecal2Floor( le->refEntity.origin, 13, 0 );
+				trap_S_StartSound( le->refEntity.origin, ENTITYNUM_WORLD, CHAN_AUTO, cgs.media.gibBounce1Sound );
+				le->refEntity.hModel = 0;
+				le->leType = LE_MARK;		// (does nothing until its time is up)
+				le->endTime = cg.time;
+				break;
 			}
 			le->refEntity.origin[2] += 2;
 			VectorCopy( le->refEntity.origin, le->pos.trBase );
@@ -995,6 +1682,9 @@ static void CG_GoreKick( void ) {
 			le->pos.trTime = cg.time;
 			le->leFlags |= LEF_TUMBLE;
 			le->angles.trTime = cg.time;
+			if ( le->goreKind >= GK_SHARD1 ) {
+				break;
+			}
 			le->leBounceSoundType = LEBS_BLOOD;
 			if ( !( le->leFlags & LEF_BURNT ) ) {
 				CG_GoreSpray( le->refEntity.origin, NULL, 0, 40, 160, 2 );
@@ -1119,7 +1809,11 @@ static void CG_RunImplosions( void ) {
 				VectorSet( vel, cos( angle ) * 800, sin( angle ) * 800, 90 );
 				CG_GoreDrop( im->org, vel, 1 + random() * 0.6f, 0 );
 			}
-			CG_GoreGibs( im->org, zero, 350, 300, 4, 0 );
+			CG_GoreGibs( im->org, zero, 350, 300, 2, 0 );
+			// what's left of them, pressed into a ball
+			VectorSet( vel, crandom() * 60, crandom() * 60, 120 );
+			CG_GoreBit( im->org, vel, GK_MEATBALL, qfalse );
+			CG_GoreLoose( im->org, zero, GK_EYEBALL, 2, 220 );
 			CG_GoreScreen( im->org, 350, 6 );
 			trap_S_StartSound( im->org, ENTITYNUM_WORLD, CHAN_AUTO, cgs.media.gibSound );
 			continue;
@@ -1274,6 +1968,54 @@ static void CG_GoreWound( const vec3_t origin, int style, const vec3_t dir ) {
 	}
 }
 
+// what falls out of somebody whose body stays in one piece
+static void CG_GoreOrgans( const vec3_t origin, int style, const vec3_t dir ) {
+	vec3_t			org, v;
+	localEntity_t	*le;
+
+	if ( !cg_gibs.integer ) {
+		return;
+	}
+	VectorCopy( origin, org );
+	org[2] += 10;
+	switch ( style ) {
+	case GORE_RAIL:
+		// shot right through the heart: it's on that wall now, still beating
+		VectorScale( dir, 750, v );
+		v[2] += 60;
+		le = CG_GoreBit( org, v, GK_HEART, qfalse );
+		le->leFlags |= LEF_PINNED;
+		CG_GoreRope( org, 120 );
+		break;
+	case GORE_SHOT:
+		VectorScale( dir, 220, v );
+		CG_GoreLoose( org, v, GK_HEART, 1, 60 );
+		CG_GoreLoose( org, v, GK_FOREARM, 1, 110 );
+		CG_GoreLoose( org, v, GK_HAND, 1, 110 );
+		CG_GoreRope( org, 220 );
+		CG_GoreRope( org, 220 );
+		break;
+	case GORE_SAW:
+		VectorScale( dir, 60, v );
+		CG_GoreLoose( org, v, GK_SPINE, 1, 60 );
+		CG_GoreLoose( org, v, GK_EYEBALL, 1, 120 );
+		CG_GoreRope( org, 120 );
+		break;
+	case GORE_CHAR:
+	case GORE_MELT:
+	case GORE_HOLE:
+		break;
+	default:
+		VectorScale( dir, 90, v );
+		org[2] += 14;
+		CG_GoreLoose( org, v, GK_EYEBALL, 2, 100 );
+		CG_GoreLoose( org, v, GK_JAW, 1, 90 );
+		org[2] -= 14;
+		CG_GoreRope( org, 140 );
+		break;
+	}
+}
+
 // EV_DEATH*: they died and the body is still there
 void CG_GoreDeath( centity_t *cent, int killer ) {
 	entityState_t	*es;
@@ -1284,11 +2026,18 @@ void CG_GoreDeath( centity_t *cent, int killer ) {
 	if ( es->clientNum >= 0 && es->clientNum < MAX_CLIENTS ) {
 		clientDeathTime[es->clientNum] = cg.time;
 		woundedUntil[es->clientNum] = 0;
+		clientShattered[es->clientNum] = qfalse;
 	}
 	if ( !CG_GoreOn() ) {
 		return;
 	}
 	CG_GoreShotDir( cent->lerpOrigin, es->number, killer, dir );
+	if ( CG_GoreFrozen( es->clientNum ) ) {
+		clientShattered[es->clientNum] = qtrue;
+		CG_GoreShatter( cent, dir );
+		return;
+	}
+	CG_GoreOrgans( cent->lerpOrigin, CG_GoreStyle( es->generic1 ), dir );
 	CG_GoreWound( cent->lerpOrigin, CG_GoreStyle( es->generic1 ), dir );
 	if ( CG_GoreStyle( es->generic1 ) == GORE_SAW ) {
 		CG_GoreScreen( cent->lerpOrigin, 200, 7 );
@@ -1329,6 +2078,14 @@ qboolean CG_GoreGibPlayer( centity_t *cent, int killer ) {
 	style = CG_GoreStyle( cent->currentState.generic1 );
 	VectorCopy( cent->lerpOrigin, org );
 	CG_GoreShotDir( org, cent->currentState.number, killer, dir );
+	i = cent->currentState.number;
+	if ( corpseShattered[i] && corpseSeenFrame[i] >= cg.clientFrame - 2 ) {
+		return qtrue;		// nothing left of it
+	}
+	if ( CG_GoreFrozen( i ) ) {
+		CG_GoreShatter( cent, dir );
+		return qtrue;
+	}
 
 	if ( style == GORE_HOLE ) {
 		CG_GoreImplode( org );
@@ -1343,14 +2100,29 @@ qboolean CG_GoreGibPlayer( centity_t *cent, int killer ) {
 		CG_GoreGibs( org, push, 420, 420, NUM_GIB_MODELS * 2, 3 );
 		CG_GorePool( org, POOL_RADIUS * 1.4f, 400 );
 		CG_GoreStreaks( org, 5, 70 );
+		CG_GoreLoose( org, push, GK_EYEBALL, 2, 260 );
+		CG_GoreLoose( org, push, GK_HEART, 1, 200 );
+		CG_GoreRope( org, 260 );
+		CG_GoreRope( org, 260 );
+		// sometimes only the flesh is blown off
+		if ( ( rand() & 1 ) || !CG_GoreStand( cent ) ) {
+			CG_GoreBones( cent, push, 330, 260, qfalse );
+		}
 		break;
 	case GORE_RAIL:			// everything follows the beam
 		VectorScale( dir, 450, push );
 		CG_GoreGibs( org, push, 110, 180, NUM_GIB_MODELS, 0 );
 		CG_GoreChunks( org, dir, 800, 90, 5, LEF_PINNED );
+		CG_GoreBones( cent, push, 90, 120, qfalse );
+		// the spine is pulled out with the skull still on it
+		VectorScale( dir, 700, push );
+		push[2] += 60;
+		CG_GoreBit( org, push, GK_SKULLSPINE, qfalse )->leFlags |= LEF_PINNED;
+		CG_GoreRope( org, 200 );
 		break;
 	case GORE_CHAR:			// falls apart like burnt wood
 		CG_GoreGibs( org, push, 130, 130, NUM_GIB_MODELS, 1 );
+		CG_GoreBones( cent, push, 110, 110, qtrue );
 		break;
 	case GORE_SPLAT:		// flat
 		CG_GoreGibs( org, push, 380, 60, NUM_GIB_MODELS, 0 );
@@ -1360,12 +2132,20 @@ qboolean CG_GoreGibPlayer( centity_t *cent, int killer ) {
 		}
 		CG_GorePool( org, POOL_RADIUS * 2, 250 );
 		CG_GoreStreaks( org, 9, 105 );
+		CG_GoreBones( cent, push, 300, 60, qfalse );
+		CG_GoreLoose( org, push, GK_EYEBALL, 2, 300 );
+		CG_GoreRope( org, 260 );
+		CG_GoreRope( org, 260 );
 		break;
 	default:
 		VectorScale( dir, 150, push );
 		CG_GoreGibs( org, push, 250, 330, NUM_GIB_MODELS + 4, 0 );
 		CG_GoreSpray( org, NULL, 0, 150, 450, 30 );
 		CG_GorePool( org, POOL_RADIUS, 600 );
+		CG_GoreBones( cent, push, 200, 220, qfalse );
+		CG_GoreLoose( org, push, GK_EYEBALL, 1, 200 );
+		CG_GoreLoose( org, push, GK_HEART, 1, 150 );
+		CG_GoreRope( org, 200 );
 		break;
 	}
 	return qtrue;
@@ -1532,19 +2312,31 @@ qboolean CG_GoreCorpse( centity_t *cent, refEntity_t *legs, refEntity_t *torso, 
 	if ( !( es->eFlags & EF_DEAD ) || !CG_GoreOn() ) {
 		return qfalse;
 	}
-	style = CG_GoreStyle( es->generic1 );
-	if ( style != GORE_MELT && style != GORE_CHAR ) {
-		return qfalse;
-	}
-
 	// a corpse gets a new entity number when its player respawns: remember
 	// when it died from the moment we first see it
 	num = es->number;
 	if ( corpseSeenFrame[num] < cg.clientFrame - 1 || corpseSeenFrame[num] > cg.clientFrame || num < MAX_CLIENTS ) {
 		corpseDeathTime[num] = clientDeathTime[es->clientNum];
+		corpseShattered[num] = clientShattered[es->clientNum];
 	}
 	corpseSeenFrame[num] = cg.clientFrame;
+	if ( corpseShattered[num] ) {
+		return qtrue;
+	}
+	style = CG_GoreStyle( es->generic1 );
+	if ( style != GORE_MELT && style != GORE_CHAR ) {
+		return qfalse;
+	}
+
 	age = cg.time - corpseDeathTime[num];
+	if ( style == GORE_CHAR && age < TWITCH_TIME && cg_gibs.integer && ( cg.time / 90 ) % 3 == 0 ) {
+		CG_GoreCorpseBones( cent, legs, torso, head, xrayShader, 0 );		// you can see right through them
+		return qtrue;
+	}
+	if ( cg_gibs.integer && age > ( style == GORE_CHAR ? ASH_START : MELT_START ) ) {
+		CG_GoreCorpseBones( cent, legs, torso, head, style == GORE_CHAR ? burntBoneShader : 0,
+			style == GORE_CHAR ? (float)( age - ASH_START ) / ASH_TIME : (float)( age - MELT_START ) / MELT_TIME );
+	}
 	if ( style == GORE_CHAR ) {
 		legs->customShader = torso->customShader = head->customShader = cgs.media.charredShader;
 		if ( age < TWITCH_TIME ) {
@@ -1561,7 +2353,7 @@ qboolean CG_GoreCorpse( centity_t *cent, refEntity_t *legs, refEntity_t *torso, 
 		}
 		f = (float)( age - ASH_START ) / ASH_TIME;
 		if ( f >= 1 ) {
-			return qtrue;		// only the ash is left (CG_RunBleeders)
+			return qtrue;		// only bones and ash are left (CG_RunBleeders)
 		}
 		flat = 1 - 0.95f * f;
 		wide = 1 - 0.25f * f;
@@ -1685,6 +2477,12 @@ void CG_AddGore( void ) {
 	if ( !CG_GoreOn() ) {
 		return;
 	}
+	for ( i = 0 ; i < cg.snap->numEntities ; i++ ) {
+		CG_GoreNoteFrozen( &cg.snap->entities[i] );
+	}
+	if ( cg.snap->ps.powerups[PW_FROZEN] > cg.time ) {
+		lastFrozen[cg.snap->ps.clientNum] = cg.time;
+	}
 	dt = cg.frametime * 0.001f;
 	if ( dt > 0.1f ) {
 		dt = 0.1f;
@@ -1699,6 +2497,9 @@ void CG_AddGore( void ) {
 		CG_GoreWounded( &cg_entities[cg.snap->ps.clientNum] );
 		CG_GoreKick();
 	}
+	CG_GoreIdle();
+	CG_RunStanders();
+	CG_RunRopes( dt );
 	CG_RunBleeders();
 	CG_RunImplosions();
 	CG_RunDrops( dt );

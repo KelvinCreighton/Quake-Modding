@@ -13,9 +13,9 @@ or start the game normally and pick **Minimods** in the **Mods** menu.
 |-----------------|-----------------|---------|--------------|
 | Mine launcher   | `mm_mines`      | 1 (on)  | A grenade launcher (weapon 11, key `g`) whose grenades become land mines. A mine sticks wherever it first hits: floor, wall or ceiling, no bouncing (it does bounce off players). 1 second later it arms (a blinking red light) and then explodes like a grenade when anyone, you included, comes within 96 units in sight of it. Shooting a mine with anything, or an explosion near it, sets it off too, so mines chain. You can have 10 out: firing an 11th removes your oldest. Mines disappear after 2 minutes. 10 shots per pickup. On maps where it's placed as a pickup (see `src/minimods/maps/`), that's the only way to get it. On other maps everyone spawns with it. |
 | MIRV launcher   | `mm_mirv`       | 1 (on)  | A glowing orange rocket launcher (weapon 12, key `h`). Its rocket flies in a shallow arc and splits into 36 small rockets that pop up and rain down in steep arcs. You can have as many in the air as you like: each press of the **zoom key** splits your oldest one ("ZOOM TO SPLIT (3)" shows how many are waiting; zoom only zooms when none are in the air). They also split by themselves after 1.5 seconds or when they hit something. 5 shots per pickup. Same pickup/spawn rules as the mine launcher. |
-| Swap gun        | `mm_swap`       | 1 (on)  | A purple railgun (weapon 13, key `j`): railgun beam, but it fires as fast as the BFG (5 shots a second while you hold fire). Instead of doing damage you completely swap with the first player you hit: position, view direction, speed and crouch. Holds 50 shots, and picking up another never gives more than 50. It is a bit forgiving: a beam that passes within 10 units of a player still hits. Same pickup/spawn rules as the mine launcher. |
+| Swap gun        | `mm_swap`       | 1 (on)  | A purple railgun (weapon 13, key `j`): railgun beam, but it fires as fast as the BFG (5 shots a second while you hold fire). Instead of doing damage you completely swap with the first player you hit: position, view direction, speed and crouch. Holds 50 shots, and picking up another never gives more than 50. It is a bit forgiving: a beam that passes within 10 units of a player still hits. It shoots through floors and ceilings (up to 1024 units thick), but not through walls. Same pickup/spawn rules as the mine launcher. |
 | Freeze gun      | `mm_freeze`     | 1 (on)  | An icy shotgun (weapon 14, key `k`): shotgun spread and fire rate, no damage. Every player a pellet hits is frozen in ice for 1 second: they keep sliding or flying with the speed they had (no friction, gravity still pulls) and can't move, jump, turn, shoot, switch weapons or use items. While frozen nothing can hurt or push them: no damage, no knockback, no black-hole pull, no swapping, no refreezing, and they don't set off mines. Only the map itself still counts (falling into the void, lava, crushers). 10 shots per pickup. Same pickup/spawn rules as the mine launcher. |
-| Smoke launcher  | `mm_smoke`      | 1 (on)  | The grenade launcher (weapon 15, key `l`; same grenades, damage and fire rate), but every explosion also leaves a thick cloud of grey smoke that lasts 15 seconds and reaches about 200 units. It hides players, their crosshair names too, and hazes your view while you stand in it. Bots can't see through it either. 10 shots per pickup. Same pickup/spawn rules as the mine launcher. |
+| Smoke launcher  | `mm_smoke`      | 1 (on)  | Like the grenade launcher (weapon 15, key `l`; same fire rate), but the grenades do half the damage (50), go off on the first thing they touch instead of bouncing around, and leave a thick cloud of grey smoke that lasts 15 seconds and reaches about 200 units. It hides players, their crosshair names too, and hazes your view while you stand in it. Bots can't see through it either. 10 shots per pickup. Same pickup/spawn rules as the mine launcher. |
 | Stacking teleporters | (always on) | | You can pick up more personal teleporters while holding one; each use spends one ("x3" next to the icon shows how many). |
 | Guided rockets  | `mm_guided`     | 1 (on)  | Your rocket launcher rockets steer to where you point the mouse, all of them at once. They turn gradually (at most 150 degrees per second), so they lag behind the mouse, then follow the line you are pointing along. They fly straight on while you are dead or frozen. MIRV rockets are not guided. Tuning: `GUIDED_*` in `game/bg_public.h`, code: `G_GuideRocket()` in `game/g_missile.c`. |
 | Black hole BFG  | `mm_blackhole`  | 1 (on)  | BFG balls fly at half speed (1000 instead of 2000) and pull every player towards them while they fly, by the inverse square law: twice as close = 4 times the pull (875 units/s² at 200 units, about normal gravity; capped at 3000 right next to it; nothing past 1200 units). Strong pulls switch off floor friction so you actually slide in. The shooter only gets pulled 0.6 s after firing. Settings: `BLACKHOLE_*` in `bg_public.h`; code: `G_BlackHolePull()` in `g_missile.c`. |
@@ -135,6 +135,8 @@ guns go where, edit `GUNS` in the script.
 - `src/ioq3/code/game/g_weapon.c`: `G_SwapPlaces()` (the swap itself) and
   `Rail_Fire()` (shared by railgun and swap gun). `G_SwapNearMiss()` is the
   bigger hit box; its size is `SWAP_HIT_MARGIN` in `bg_public.h`.
+- `G_SwapThroughFloor()` lets it through floors; `SWAP_FLOOR_DEPTH` is how thick
+  they may be (0 = off).
 - `g_items.c` (`Pickup_Weapon`): caps it at 50 shots.
 - Client side (`cgame/`): purple color in `CG_RailColor()` in `cg_weapons.c`.
 
@@ -153,8 +155,8 @@ guns go where, edit `GUNS` in the script.
 
 | File (in `src/ioq3/code/`) | Part |
 |-----------------------------|------|
-| `game/bg_public.h`          | `WP_SMOKE`, `ET_SMOKE` and the settings `SMOKE_TIME`, `SMOKE_RADIUS`, `SMOKE_AMMO`, ... |
-| `game/g_weapon.c`           | `Weapon_Smoke_Fire()` (fires a normal grenade) |
+| `game/bg_public.h`          | `WP_SMOKE`, `ET_SMOKE` and the settings `SMOKE_TIME`, `SMOKE_RADIUS`, `SMOKE_AMMO`, `SMOKE_DAMAGE`, ... |
+| `game/g_weapon.c`           | `Weapon_Smoke_Fire()` (a grenade that doesn't bounce) |
 | `game/g_missile.c`          | `G_SpawnSmoke()` where it explodes; `G_SmokeBetween()` is what blocks the bots' sight |
 | `cgame/cg_smoke.c`          | draws the cloud and the haze |
 
@@ -168,28 +170,31 @@ replace one.
 
 | Killed by | What happens |
 |-----------|--------------|
-| Railgun | a spray out of the back, a big stain that runs down the wall behind, and bits of them nailed to that wall |
-| Shotgun | a wide spray of small drops and lumps of meat |
-| Gauntlet | cuts their head off (it's really their head); the body keeps spurting with the heartbeat |
-| Lightning gun | no blood: the body turns black, twitches with sparks, then crumbles to ash |
-| Plasma gun | the body steams, bubbles and melts flat into a puddle |
-| Rockets, grenades, mines, MIRV | pieces everywhere, some of them burning, a red mist, and then it rains blood |
-| BFG | the pieces are sucked back to one point, then burst in a flat ring |
+| Railgun | a spray out of the back, a big stain that runs down the wall behind, and their heart nailed to that wall, still beating. Hit hard enough, the spine is pulled out with the skull still on it |
+| Shotgun | a wide spray of small drops and lumps of meat; the heart, a hand and strings of guts fall out |
+| Gauntlet | cuts their head off (it's really their head); the body keeps spurting with the heartbeat, and a piece of spine comes along |
+| Lightning gun | no blood: you see their skeleton flash right through them, the body turns black and crumbles to ash, and burnt bones are left |
+| Plasma gun | the body steams, bubbles and melts off its skeleton into a puddle |
+| Rockets, grenades, mines, MIRV | pieces everywhere, some of them burning, a red mist, and then it rains blood. About half the time only the flesh is blown off: the skeleton stays standing, looks down at itself, looks at you, drops its jaw and falls apart |
+| BFG | the pieces are sucked back to one point, then burst in a flat ring, and a ball of meat and bones drops out |
 | Falling, crushing, telefrag | a huge star-shaped splat |
-| Anything else | spurts, then a growing pool |
+| Anything, within 2.5 seconds of being frozen by the freeze gun | shatters into splinters of ice, with the bones and organs between them |
+| Anything else | spurts, then a growing pool; the eyes and the jaw come off |
 
-Also: pieces that hit a wall can stick, then slide down and leave a smear. Run
-into heads and pieces on the floor to kick them around. Whoever loses health
+Also: pieces that hit a wall can stick, then slide down and leave a smear. Hearts
+keep beating and squirting, slower and slower. Loose eyes look at you; walk over
+one and it pops. Run into heads, bones and pieces on the floor to kick them around. Whoever loses health
 drips for 5 seconds, so you can follow the trail. Black hole BFG balls pull in
 pieces and blood that are lying around.
 
 Too much, or too slow on an old computer? `GORE_AMOUNT` at the top of
-`cg_gore.c` is how much there is of everything (1 = half as much).
+`cg_gore.c` is how much there is of everything (now 3; 1 = a third of that).
 
 | File (in `src/ioq3/code/`) | Part |
 |-----------------------------|------|
 | `cgame/cg_gore.c`           | everything you see; the settings are at the top |
 | `cgame/cg_event.c`, `cg_effects.c`, `cg_localents.c`, `cg_players.c` | call it for deaths, hits, flying pieces and corpses |
+| `src/tools/make_gore_models.py` (not in `code/`) | makes the skeleton, heart, eye, ... in `src/minimods/models/gore/`. Our own, nothing from id's files |
 | `game/g_combat.c`           | tells the players what killed someone (`generic1`) |
 
 It is only drawn on your own screen, so each player can switch it on or off.

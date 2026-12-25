@@ -139,3 +139,96 @@ minimods/charred
 		tcMod scale 2 2
 	}
 }
+
+// Gore models (src/tools/make_gore_models.py)
+minimods/bone
+{
+	{
+		map models/gore/bone.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+// wet: with a reflection
+minimods/flesh
+{
+	{
+		map models/gore/flesh.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/effects/tinfx.jpg
+		blendfunc GL_ONE GL_ONE
+		rgbGen const ( 0.22 0.16 0.16 )
+		tcGen environment
+	}
+}
+
+minimods/eye
+{
+	nopicmip
+	{
+		map models/gore/eye.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/effects/tinfx.jpg
+		blendfunc GL_ONE GL_ONE
+		rgbGen const ( 0.25 0.25 0.25 )
+		tcGen environment
+	}
+}
+
+minimods/gut
+{
+	cull none
+	{
+		map models/gore/gut.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+minimods/iceChunk
+{
+	{
+		map textures/effects/envmapblue.jpg
+		rgbGen const ( 0.75 0.9 1.0 )
+		tcGen environment
+	}
+	{
+		map $whiteimage
+		blendfunc GL_ONE GL_ONE
+		rgbGen const ( 0.10 0.20 0.26 )
+	}
+}
+
+// what the lightning gun leaves
+minimods/burntBone
+{
+	{
+		map models/gore/bone.tga
+		rgbGen const ( 0.21 0.18 0.16 )
+	}
+	{
+		map textures/liquids/kc_fogcloud3.tga
+		blendfunc GL_DST_COLOR GL_ONE
+		rgbGen wave sin 0.35 0.25 0 0.7
+		tcMod scale 2 2
+	}
+}
+
+// and how it shows them while it's killing somebody
+minimods/xray
+{
+	{
+		map $whiteimage
+		rgbGen const ( 0.55 0.85 1.0 )
+	}
+	{
+		map textures/effects/envmapblue.jpg
+		blendfunc GL_ONE GL_ONE
+		tcGen environment
+	}
+}

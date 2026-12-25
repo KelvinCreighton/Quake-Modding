@@ -276,6 +276,7 @@ typedef struct localEntity_s {
 
 	leMarkType_t		leMarkType;		// mark to leave on fragment impact
 	leBounceSoundType_t	leBounceSoundType;
+	int					goreKind;		// minimods: GK_* in cg_gore.c, 0 = a normal gib
 
 	refEntity_t		refEntity;		
 } localEntity_t;
@@ -1707,6 +1708,7 @@ int CG_NewParticleArea ( int num );
 // cg_gore.c (minimods gore)
 extern	localEntity_t	cg_activeLocalEntities;
 void		CG_FragmentBounceSound( localEntity_t *le, trace_t *trace );
+void		CG_GoreRegister( void );
 void		CG_AddGore( void );
 void		CG_DrawGoreScreen( void );
 void		CG_GoreDeath( centity_t *cent, int killer );
