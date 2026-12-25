@@ -2526,6 +2526,66 @@ void CG_DrawTimedMenus( void ) {
 #endif
 /*
 =================
+CG_DrawFrost
+
+minimods: hit by the freeze gun: the screen turns cold blue and ices over from
+the edges, then melts when you thaw. The middle stays clear enough to see.
+=================
+*/
+#define FROST_GROW		220		// ms
+#define FROST_MELT		800
+
+static void CG_DrawFrost( void ) {
+	static int	frozenUntil, frozenClient;
+	int			end, age;
+	float		f, melt, zoom, shiver;
+	vec4_t		color;
+
+	end = cg.snap->ps.powerups[PW_FROZEN];
+	if ( cg.snap->ps.stats[STAT_HEALTH] <= 0 || cg.snap->ps.clientNum != frozenClient ) {
+		frozenUntil = 0;		// dead, or now watching somebody else
+	}
+	frozenClient = cg.snap->ps.clientNum;
+	if ( end > cg.time && cg.snap->ps.stats[STAT_HEALTH] > 0 ) {
+		frozenUntil = end;
+	}
+	if ( !frozenUntil || cg.time > frozenUntil + FROST_MELT || cg.time < frozenUntil - FREEZE_TIME - 1000 ) {
+		frozenUntil = 0;
+		return;
+	}
+
+	age = cg.time - ( frozenUntil - FREEZE_TIME );
+	f = (float)age / FROST_GROW;
+	if ( f < 0 ) {
+		f = 0;
+	} else if ( f > 1 ) {
+		f = 1;
+	}
+	f = 1 - ( 1 - f ) * ( 1 - f );		// fast at first
+	melt = (float)( cg.time - frozenUntil ) / FROST_MELT;
+	if ( melt < 0 ) {
+		melt = 0;
+	}
+
+	// everything goes cold, with a white flash when it hits
+	color[0] = 0.35f + 0.6f * ( 1 - f );
+	color[1] = 0.65f + 0.35f * ( 1 - f );
+	color[2] = 1;
+	color[3] = ( 0.2f + 0.35f * ( 1 - f ) ) * ( 1 - melt );
+	CG_FillRect( 0, 0, 640, 480, color );
+
+	// the ice: bigger = further out, so it creeps in and later draws back
+	zoom = 1 + 0.55f * ( 1 - f ) + 0.3f * melt;
+	shiver = melt > 0 ? 0 : 0.8f * sin( cg.time * 0.09f );
+	color[0] = color[1] = color[2] = 1;
+	color[3] = f * ( 1 - melt );
+	trap_R_SetColor( color );
+	CG_DrawPic( 320 - 320 * zoom + shiver, 240 - 240 * zoom, 640 * zoom, 480 * zoom, cgs.media.frostShader );
+	trap_R_SetColor( NULL );
+}
+
+/*
+=================
 CG_DrawMinimods
 
 minimods: on-screen hints
@@ -2687,6 +2747,7 @@ void CG_DrawActive( stereoFrame_t stereoView ) {
 
 	CG_DrawSmokeView();		// minimods: haze when you stand in smoke
 	CG_DrawGoreScreen();	// minimods: blood in your face
+	CG_DrawFrost();			// minimods: hit by the freeze gun
 
 	// draw status bar and other floating elements
  	CG_Draw2D(stereoView);

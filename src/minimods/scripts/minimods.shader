@@ -232,3 +232,15 @@ minimods/xray
 		tcGen environment
 	}
 }
+
+// Freeze gun: ice on your screen while you're frozen (src/tools/make_frost.py)
+minimods/frost
+{
+	nopicmip
+	{
+		clampmap gfx/minimods/frost.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}

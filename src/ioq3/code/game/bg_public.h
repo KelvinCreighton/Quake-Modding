@@ -297,7 +297,7 @@ typedef enum {
 #define SWAP_FIRE_TIME		200		// ms between shots (same as the BFG)
 #define SWAP_AMMO			50		// shots it holds (never more)
 #define SWAP_HIT_MARGIN		10		// a shot this close to a player still hits (units, 0 = exact)
-#define SWAP_FLOOR_DEPTH	1024	// shoots through floors and ceilings up to this thick (0 = not at all)
+#define SWAP_WALL_DEPTH		8192	// shoots through walls and floors up to this thick (0 = not at all)
 
 // minimods: freeze gun settings (mm_freeze)
 #define FREEZE_TIME			1000	// ms a hit player stays frozen

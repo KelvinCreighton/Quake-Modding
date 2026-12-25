@@ -548,23 +548,20 @@ static void G_SwapPlaces( gentity_t *a, gentity_t *b ) {
 
 /*
 =================
-G_SwapThroughFloor
+G_SwapThroughWall
 
-minimods: the swap gun's beam goes through floors and ceilings (anything flat
-enough to stand on, seen from either side), but not through walls. If tr hit a
-floor, start becomes the place where the beam comes out on the other side.
+minimods: the swap gun's beam goes through walls, floors, doors, everything. tr
+is where it hit one; start becomes the place where it comes out on the other side.
 =================
 */
-#define MAX_SWAP_FLOORS		16		// for one shot
+#define MAX_SWAP_WALLS		64		// for one shot
+#define MAX_SWAP_HITS		32		// corpses, mines, ... in the way
 
-static qboolean G_SwapThroughFloor( const trace_t *tr, const vec3_t dir, vec3_t start ) {
+static qboolean G_SwapThroughWall( const trace_t *tr, const vec3_t dir, vec3_t start ) {
 	int		depth;
 	vec3_t	p;
 
-	if ( tr->startsolid || fabs( tr->plane.normal[2] ) < 0.7f || ( tr->surfaceFlags & ( SURF_NOIMPACT | SURF_SKY ) ) ) {
-		return qfalse;
-	}
-	for ( depth = 2 ; depth < SWAP_FLOOR_DEPTH ; depth += 4 ) {
+	for ( depth = 2 ; depth < SWAP_WALL_DEPTH ; depth += 4 ) {
 		VectorMA( tr->endpos, depth, dir, p );
 		if ( !( trap_PointContents( p, -1 ) & CONTENTS_SOLID ) ) {
 			VectorCopy( p, start );
@@ -574,7 +571,7 @@ static qboolean G_SwapThroughFloor( const trace_t *tr, const vec3_t dir, vec3_t 
 	return qfalse;
 }
 
-// is there a wall between the gun and this place?
+// is there too much wall between the gun and this place?
 static qboolean G_SwapBlocked( const vec3_t from, const vec3_t to, int passent ) {
 	trace_t	tr;
 	vec3_t	start, dir, left;
@@ -583,17 +580,17 @@ static qboolean G_SwapBlocked( const vec3_t from, const vec3_t to, int passent )
 	VectorCopy( from, start );
 	VectorSubtract( to, from, dir );
 	VectorNormalize( dir );
-	for ( i = 0 ; i <= MAX_SWAP_FLOORS ; i++ ) {
+	for ( i = 0 ; i <= MAX_SWAP_WALLS ; i++ ) {
 		trap_Trace( &tr, start, NULL, NULL, to, passent, CONTENTS_SOLID );
 		if ( tr.fraction == 1.0f && !tr.startsolid ) {
 			return qfalse;
 		}
-		if ( !G_SwapThroughFloor( &tr, dir, start ) ) {
+		if ( !G_SwapThroughWall( &tr, dir, start ) ) {
 			return qtrue;
 		}
 		VectorSubtract( to, start, left );
 		if ( DotProduct( left, dir ) <= 0 ) {
-			return qtrue;		// it's inside the floor
+			return qtrue;		// it's inside the wall
 		}
 	}
 	return qtrue;
@@ -656,7 +653,7 @@ static gentity_t *G_SwapNearMiss( gentity_t *ent, vec3_t beamEnd ) {
 		if ( j < 3 || enter > leave || enter >= bestFrac ) {
 			continue;
 		}
-		// no wall between the gun and the nearest part of the player
+		// can the beam get to the nearest part of the player?
 		VectorMA( muzzle, enter, beam, spot );
 		for ( j = 0 ; j < 3 ; j++ ) {
 			float	lo = p->r.currentOrigin[j] + p->r.mins[j] + 1;
@@ -683,7 +680,7 @@ Rail_Fire
 
 Railgun shot. minimods: the swap gun (WP_SWAP) fires the same shot, but
 instead of doing damage swaps places with the first player it hits, and goes
-through floors.
+through walls.
 =================
 */
 static void Rail_Fire (gentity_t *ent, int weapon) {
@@ -699,11 +696,12 @@ static void Rail_Fire (gentity_t *ent, int weapon) {
 	int			hits;
 	int			unlinked;
 	int			passent;
-	gentity_t	*unlinkedEntities[MAX_RAIL_HITS];
+	gentity_t	*unlinkedEntities[MAX_SWAP_HITS];
 	gentity_t	*swapWith = NULL;	// minimods: swap gun target
-	trace_t		floor;				// the last floor it went through
+	trace_t		wall;				// the last wall it went through
 	vec3_t		start;
-	int			floors = 0;
+	int			walls = 0;
+	int			maxHits = ( weapon == WP_SWAP ) ? MAX_SWAP_HITS : MAX_RAIL_HITS;
 
 	damage = 100 * s_quadFactor;
 
@@ -716,10 +714,10 @@ static void Rail_Fire (gentity_t *ent, int weapon) {
 	VectorCopy( muzzle, start );
 	do {
 		trap_Trace (&trace, start, NULL, NULL, end, passent, MASK_SHOT );
-		if ( weapon == WP_SWAP && floors < MAX_SWAP_FLOORS && trace.fraction < 1.0f
-			&& ( trace.contents & CONTENTS_SOLID ) && G_SwapThroughFloor( &trace, forward, start ) ) {
-			floor = trace;
-			floors++;
+		if ( weapon == WP_SWAP && walls < MAX_SWAP_WALLS && trace.fraction < 1.0f
+			&& ( trace.contents & CONTENTS_SOLID ) && G_SwapThroughWall( &trace, forward, start ) ) {
+			wall = trace;
+			walls++;
 			continue;
 		}
 		if ( trace.entityNum >= ENTITYNUM_MAX_NORMAL ) {
@@ -782,7 +780,7 @@ static void Rail_Fire (gentity_t *ent, int weapon) {
 		trap_UnlinkEntity( traceEnt );
 		unlinkedEntities[unlinked] = traceEnt;
 		unlinked++;
-	} while ( unlinked < MAX_RAIL_HITS );
+	} while ( unlinked < maxHits );
 
 	// link back in any entities we unlinked
 	for ( i = 0 ; i < unlinked ; i++ ) {
@@ -799,8 +797,8 @@ static void Rail_Fire (gentity_t *ent, int weapon) {
 	if ( swapWith ) {
 		G_SwapPlaces( ent, swapWith );
 	}
-	if ( floors && trace.fraction == 1.0f ) {
-		trace = floor;		// nothing below that floor: the beam ends on it
+	if ( walls && trace.fraction == 1.0f ) {
+		trace = wall;		// nothing behind that wall: the beam ends on it
 	}
 
 	// the final trace endpos will be the terminal point of the rail trail
@@ -814,7 +812,7 @@ static void Rail_Fire (gentity_t *ent, int weapon) {
 	// set player number for custom colors on the railtrail
 	tent->s.clientNum = ent->s.clientNum;
 	tent->s.weapon = weapon;	// minimods: purple trail for the swap gun
-	if ( floors ) {
+	if ( walls ) {
 		tent->r.svFlags |= SVF_BROADCAST;	// it ends in another room: still show the shooter
 	}
 
