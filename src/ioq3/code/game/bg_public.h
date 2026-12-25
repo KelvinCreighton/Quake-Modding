@@ -298,6 +298,10 @@ typedef enum {
 
 #define SPAWN_TELEPORTS		1		// minimods: personal teleporters everyone spawns with (0 = none)
 
+// minimods: gun spots that take turns between guns ("guns" key in the map)
+#define MAX_SPOT_GUNS		8		// most guns one spot can have
+#define GUN_SLOTS			3		// how often each gun is in the spot's shuffled list
+
 // minimods: swing grapple (the grappling hook)
 #define SWING_FIRE_TIME		250		// ms between throws
 #define SWING_HOOK_SPEED	4000	// how fast the hook flies

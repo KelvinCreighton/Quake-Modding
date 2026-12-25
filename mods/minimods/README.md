@@ -118,20 +118,25 @@ uses, so it works for any item or entity:
 id's q3tourney6, rebuilt from your own `game/baseq3/pak0.pk3` by
 `src/maps/mm_t6copy.py` (so id's map is never in this repo), mirrored across
 the crusher: 4 bases with the crusher in the middle, one crusher button on
-each side. Guns (each base has a railgun spot and a rocket launcher spot):
+each side. Positions are named by row and gap between pillars (1 = west):
+A (back wall), B, C (front) on the north platform; D (front), E, F (back wall)
+on the south one.
 
-| Base            | Railgun spot    | Rocket spot     |
-|-----------------|-----------------|-----------------|
-| Original north  | railgun         | rocket launcher |
-| Original south  | swap gun        | rocket launcher |
-| Mirrored north  | mine launcher   | MIRV            |
-| Mirrored south  | railgun         | freeze gun      |
+| Positions      | Guns                            |
+|----------------|---------------------------------|
+| C1, C7, D1, D7 | rocket launcher / MIRV launcher |
+| C3, C5, D3, D5 | swap gun / railgun              |
+| B4, E4         | smoke launcher / mine launcher  |
+| B2, B6, E2, E6 | swing grapple / freeze gun      |
 
-plus the BFG at the crusher. On the floor between the two middle front pillars there
-is also a smoke launcher (original north and mirrored south) or a second swap gun
-(mirrored north), so each side of the crusher has one of both. `./src/build.sh` writes it to `mods/minimods/zz-t6copy.pk3`, which
+plus the BFG on the crusher. There is no ammo on the floor; A1, A7, F1 and F7 have
+health. Spots with several guns take turns: each spot has its own shuffled list with
+every gun in it 3 times (`GUN_SLOTS` in `bg_public.h`), goes through it one respawn at
+a time, then shuffles a new list. Any map or `.add` file can do this: give a weapon
+the key `"guns" "weapon_a weapon_b ..."` (up to 8). Code: `G_NextSpotGun()` in
+`g_items.c`. `./src/build.sh` writes it to `mods/minimods/zz-t6copy.pk3`, which
 is not committed: copy that file to other computers yourself. To change which
-guns go where, edit `GUNS` in the script.
+guns go where, edit `SPOTS` in the script.
 
 ## Swap gun: where the code is
 

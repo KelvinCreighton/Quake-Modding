@@ -174,6 +174,12 @@ struct gentity_s {
 	float		random;
 
 	gitem_t		*item;			// for bonus items
+
+	// minimods: a gun spot with several guns (G_NextSpotGun)
+	gitem_t		*spotGuns[MAX_SPOT_GUNS];
+	int			numSpotGuns;	// 0 = a normal item
+	int			gunList[MAX_SPOT_GUNS * GUN_SLOTS];		// shuffled, indexes into spotGuns
+	int			gunListPos;		// next one to use
 };
 
 

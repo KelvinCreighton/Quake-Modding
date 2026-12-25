@@ -1,7 +1,7 @@
 """mm_t6copy: q3tourney6 ("The Very End of You") rebuilt from your pak0, to mod.
 
-Changes so far: mirrored across the crusher, so there are 4 bases; guns per
-base are set in GUNS below.
+Changes so far: mirrored across the crusher, so there are 4 bases; guns and
+health are set in SPOTS and HEALTH below.
 
 The map itself is id Software's and is NOT in this repo. This script takes
 q3tourney6 out of your own game/baseq3/pak0.pk3, turns it back into an
@@ -84,29 +84,36 @@ def bake_models(bsp, text):
 # ---------------------------------------------------------------------------
 MIRROR_X = 832.0
 SUFFIX = "_m"                      # added to target names/teams of the twins
-# Which gun goes in each base. Every base has a railgun spot and a rocket
-# launcher spot (id's originals, copied). Key: (id's gun, half, north/south).
-# Every gun of the original map plus every minimods gun is on the map.
-GUNS = {
-    ("weapon_railgun", "original", "north"): "weapon_railgun",
-    ("weapon_railgun", "original", "south"): "weapon_swapgun",
-    ("weapon_railgun", "mirrored", "north"): "weapon_mines",
-    ("weapon_railgun", "mirrored", "south"): "weapon_railgun",
-    ("weapon_rocketlauncher", "original", "north"): "weapon_rocketlauncher",
-    ("weapon_rocketlauncher", "original", "south"): "weapon_rocketlauncher",
-    ("weapon_rocketlauncher", "mirrored", "north"): "weapon_mirv",
-    ("weapon_rocketlauncher", "mirrored", "south"): "weapon_freezegun",
-}
-MID_Y = 352                        # north/south split (between the two bases)
+# ---------------------------------------------------------------------------
+# What is where. Each base has 3 rows of 8 pillars; a position is a row (letter)
+# and the gap between two pillars (number, 1 = west end):
+#   north base: A (back wall), B, C (front)    south base: D (front), E, F (back)
+# So C1 is straight across from D1. A4 and F4 are where the teleporters come out.
+# ---------------------------------------------------------------------------
+COLUMN_X = [80, 326, 576, 832, 1088, 1338, 1584]
+ROW_Y = {"A": 1856, "B": 1620, "C": 1392, "D": -688, "E": -908, "F": -1152}
+# id's own gun spots are a bit in front of or behind the middle of the row
+SPOT_Y = {"C1": 1296, "C7": 1296, "D1": -592, "D7": -592,
+          "C3": 1464, "C5": 1464, "D3": -760, "D5": -760}
+
+# Several guns in one spot take turns: the game makes a shuffled list with each
+# gun in it 3 times (GUN_SLOTS), goes through it one by one, then shuffles a new
+# list. Add a third gun to a line and it just works.
+SPOTS = {}
+for spots, guns in (
+        ("C1 C7 D1 D7", "weapon_rocketlauncher weapon_mirv"),
+        ("C3 C5 D3 D5", "weapon_swapgun weapon_railgun"),
+        ("B4 E4",       "weapon_smokelauncher weapon_mines"),
+        ("B2 B6 E2 E6", "weapon_grapplinghook weapon_freezegun")):
+    for spot in spots.split():
+        SPOTS[spot] = guns
+HEALTH = "A1 A7 F1 F7"             # two small healths each, like id's in A3
+# id's items that are taken out (the guns are put back by SPOTS)
+REMOVE = {"weapon_railgun", "weapon_rocketlauncher", "ammo_bfg", "ammo_rockets", "ammo_bullets"}
 
 
-def place_gun(keys, half):
-    k = dict(keys)
-    if "origin" not in k:
-        return keys
-    side = "north" if float(k["origin"].split()[1]) > MID_Y else "south"
-    new = GUNS.get((k["classname"], half, side), k["classname"])
-    return [(a, new if a == "classname" else b) for a, b in keys]
+def spot_xy(spot):
+    return COLUMN_X[int(spot[1]) - 1], SPOT_Y.get(spot, ROW_Y[spot[0]])
 
 
 def mx(x):
@@ -347,10 +354,8 @@ def mirror_map(text):
     renamed = {dict(e["keys"])["targetname"] for e in to_mirror if "targetname" in dict(e["keys"])}
     twins = [{"keys": mirror_keys(e["keys"], renamed), "brushes": [mirror_brush(b) for b in e["brushes"]]}
              for e in to_mirror]
-    for t in twins:
-        t["keys"] = place_gun(t["keys"], "mirrored")
-    for e in rest:
-        e["keys"] = place_gun(e["keys"], "original")
+    twins = [e for e in twins if dict(e["keys"])["classname"] not in REMOVE]
+    rest = [e for e in rest if dict(e["keys"])["classname"] not in REMOVE]
     print("mirror: %d world brushes, %d entities (%d mirrored)" % (len(new_world), len(rest) + len(twins), len(twins)))
     return write([world] + rest + twins)
 
@@ -358,13 +363,14 @@ def mirror_map(text):
 def edits(text):
     """Our changes to the map."""
     text = mirror_map(text)
-    # A smoke launcher on each side of the crusher and the swing grapple on the
-    # mirrored side, on the floor between the two middle pillars of the front
-    # row. (The original side has the swap gun instead, see GUNS above.)
-    for gun, x, y in (("weapon_smokelauncher", 326, 1392),          # original north
-                      ("weapon_smokelauncher", mx(326), -688),      # mirrored south
-                      ("weapon_grapplinghook", mx(326), 1392)):     # mirrored north
-        text += '{\n"classname" "%s"\n"origin" "%d %d 24"\n}\n' % (gun, x, y)
+    for spot, guns in SPOTS.items():
+        x, y = spot_xy(spot)
+        text += '{\n"classname" "%s"\n"origin" "%d %d 24"\n' % (guns.split()[0], x, y)
+        text += '"guns" "%s"\n}\n' % guns if " " in guns else "}\n"
+    for spot in HEALTH.split():
+        x, y = spot_xy(spot)
+        for dx in (-32, 32):
+            text += '{\n"classname" "item_health"\n"origin" "%d %d 24"\n}\n' % (x + dx, y)
     return text
 
 

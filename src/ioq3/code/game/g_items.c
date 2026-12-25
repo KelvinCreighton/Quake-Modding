@@ -365,6 +365,39 @@ int Pickup_Armor( gentity_t *ent, gentity_t *other ) {
 
 /*
 ===============
+G_NextSpotGun
+
+minimods: puts the next gun of its list on a gun spot. The list holds every
+gun GUN_SLOTS times in random order; when it's used up, it's shuffled again.
+So the order is random, but every gun gets its turn.
+===============
+*/
+static void G_NextSpotGun( gentity_t *ent ) {
+	int		i, j, n, swap;
+
+	if ( ent->numSpotGuns < 1 ) {
+		return;
+	}
+	n = ent->numSpotGuns * GUN_SLOTS;
+	if ( ent->gunListPos >= n ) {
+		for ( i = 0 ; i < n ; i++ ) {
+			ent->gunList[i] = i % ent->numSpotGuns;
+		}
+		for ( i = n - 1 ; i > 0 ; i-- ) {
+			j = rand() % ( i + 1 );
+			swap = ent->gunList[i];
+			ent->gunList[i] = ent->gunList[j];
+			ent->gunList[j] = swap;
+		}
+		ent->gunListPos = 0;
+	}
+	ent->item = ent->spotGuns[ent->gunList[ent->gunListPos++]];
+	ent->classname = ent->item->classname;
+	ent->s.modelindex = ent->item - bg_itemlist;
+}
+
+/*
+===============
 RespawnItem
 ===============
 */
@@ -396,6 +429,8 @@ void RespawnItem( gentity_t *ent ) {
 	if (!ent) {
 		return;
 	}
+
+	G_NextSpotGun( ent );	// minimods
 
 	ent->r.contents = CONTENTS_TRIGGER;
 	ent->s.eFlags &= ~EF_NODRAW;
@@ -931,24 +966,8 @@ int G_ItemDisabled( gitem_t *item ) {
 	return trap_Cvar_VariableIntegerValue( name );
 }
 
-/*
-============
-G_SpawnItem
-
-Sets the clipping size and plants the object on the floor.
-
-Items can't be immediately dropped to floor, because they might
-be on an entity that hasn't spawned yet.
-============
-*/
-void G_SpawnItem (gentity_t *ent, gitem_t *item) {
-	G_SpawnFloat( "random", "0", &ent->random );
-	G_SpawnFloat( "wait", "0", &ent->wait );
-
-	RegisterItem( item );
-	if ( G_ItemDisabled(item) )
-		return;
-
+// minimods: the map has this gun, so players don't spawn with it
+static void G_GunPlaced( gitem_t *item ) {
 	if ( item->giType == IT_WEAPON && item->giTag == WP_MINES ) {
 		level.minesPlaced = qtrue;		// minimods: pickup-only on this map
 	}
@@ -964,6 +983,60 @@ void G_SpawnItem (gentity_t *ent, gitem_t *item) {
 	if ( item->giType == IT_WEAPON && item->giTag == WP_SMOKE ) {
 		level.smokePlaced = qtrue;		// minimods: pickup-only on this map
 	}
+}
+
+/*
+============
+G_SpawnItem
+
+Sets the clipping size and plants the object on the floor.
+
+Items can't be immediately dropped to floor, because they might
+be on an entity that hasn't spawned yet.
+============
+*/
+void G_SpawnItem (gentity_t *ent, gitem_t *item) {
+	char	*guns, *name;
+	gitem_t	*gun;
+
+	G_SpawnFloat( "random", "0", &ent->random );
+	G_SpawnFloat( "wait", "0", &ent->wait );
+
+	// minimods: a gun spot that takes turns, "guns" "weapon_a weapon_b ..."
+	if ( item->giType == IT_WEAPON && G_SpawnString( "guns", "", &guns ) ) {
+		while ( ent->numSpotGuns < MAX_SPOT_GUNS ) {
+			name = COM_Parse( &guns );
+			if ( !name[0] ) {
+				break;
+			}
+			for ( gun = bg_itemlist + 1 ; gun->classname ; gun++ ) {
+				if ( !strcmp( gun->classname, name ) ) {
+					break;
+				}
+			}
+			if ( !gun->classname || gun->giType != IT_WEAPON ) {
+				G_Printf( "gun spot at %s: no gun called %s\n", vtos( ent->s.origin ), name );
+				continue;
+			}
+			if ( G_ItemDisabled( gun ) ) {
+				continue;
+			}
+			RegisterItem( gun );
+			G_GunPlaced( gun );
+			ent->spotGuns[ent->numSpotGuns++] = gun;
+		}
+		if ( !ent->numSpotGuns ) {
+			return;		// all switched off
+		}
+		ent->gunListPos = ent->numSpotGuns * GUN_SLOTS;		// shuffle first
+		G_NextSpotGun( ent );
+		item = ent->item;
+	}
+
+	RegisterItem( item );
+	if ( G_ItemDisabled(item) )
+		return;
+	G_GunPlaced( item );
 
 	ent->item = item;
 	// some movers spawn on the second frame, so delay item
