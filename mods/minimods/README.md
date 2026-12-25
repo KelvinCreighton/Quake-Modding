@@ -4,10 +4,10 @@ A collection of small mods that run together. Each one has its own on/off
 setting (a *cvar*) that you can change in the console (press `~`).
 
 ```
-./play.sh minimods
+./play.sh
 ```
 
-or start the game normally and pick **Minimods** in the **Mods** menu.
+(Windows: `play.bat`.) It starts in the main menu with the mod loaded.
 
 | Mini mod        | Switch          | Default | What it does |
 |-----------------|-----------------|---------|--------------|

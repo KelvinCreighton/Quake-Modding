@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Launch Quake III Arena (ioquake3) from this repo on Linux.
-#   ./play.sh                      play normal Quake 3
+#   ./play.sh                      play the Minimods mod
+#   ./play.sh baseq3               play normal Quake 3 (no mod)
 #   ./play.sh example              play the mod in mods/example
 #   ./play.sh example +map q3dm17  extra arguments are passed to the game
 set -euo pipefail
@@ -39,9 +40,12 @@ if ldd ./game/ioquake3.x86_64 2>/dev/null | grep -q 'libSDL2.*not found'; then
     exit 1
 fi
 
-# Optional first argument: name of a mod folder in mods/
-MOD_ARGS=()
-if [ $# -gt 0 ] && [[ "$1" != +* ]]; then
+# Optional first argument: name of a mod folder in mods/, or baseq3 for no mod
+MOD_ARGS=(+set fs_game minimods)
+if [ "${1:-}" = baseq3 ]; then
+    MOD_ARGS=()
+    shift
+elif [ $# -gt 0 ] && [[ "$1" != +* ]]; then
     if [ ! -d "mods/$1" ]; then
         echo "ERROR: no mod named '$1'. Mods in mods/:"
         ls -1 mods | grep -v '\.md$' | sed 's/^/    /'

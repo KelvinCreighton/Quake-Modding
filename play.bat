@@ -1,6 +1,7 @@
 @echo off
 rem Launch Quake III Arena (ioquake3) from this repo on Windows.
-rem   play.bat                      play normal Quake 3
+rem   play.bat                      play the Minimods mod
+rem   play.bat baseq3               play normal Quake 3 (no mod)
 rem   play.bat example              play the mod in mods\example
 rem   play.bat example +map q3dm17  extra arguments are passed to the game
 setlocal
@@ -30,11 +31,12 @@ pause
 exit /b 1
 
 :run
-rem Optional first argument: name of a mod folder in mods\
-set "MODARG="
+rem Optional first argument: name of a mod folder in mods\, or baseq3 for no mod
+set "MODARG=+set fs_game minimods"
 set "FIRST=%~1"
 if not defined FIRST goto launch
 if "%FIRST:~0,1%"=="+" goto launch
+if /i "%FIRST%"=="baseq3" goto nomod
 if not exist "mods\%FIRST%\" (
     echo ERROR: no mod named '%FIRST%'. Mods in mods\:
     dir /b /ad mods
@@ -42,6 +44,11 @@ if not exist "mods\%FIRST%\" (
     exit /b 1
 )
 set "MODARG=+set fs_game %FIRST%"
+shift
+goto launch
+
+:nomod
+set "MODARG="
 shift
 
 :launch

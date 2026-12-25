@@ -18,8 +18,9 @@ cd Quake-Modding
 | Linux    | `./play.sh`      |
 | Windows  | double-click `play.bat` |
 
-To play one of your mods, add its folder name from `mods/`: `./play.sh example`
-or `play.bat example`. See [mods/README.md](mods/README.md) for how to make one.
+This starts the Minimods mod. For normal Quake 3 without mods, use
+`./play.sh baseq3` or `play.bat baseq3`. To play another mod, add its folder name
+from `mods/`: `./play.sh example` or `play.bat example`. See [mods/README.md](mods/README.md) for how to make one.
 
 You can also start the game normally and load a mod from the **Mods** menu.
 
