@@ -2,51 +2,54 @@
 // Same format as entities in a map file. "origin" is x y z: put the item a
 // bit above the surface and it drops onto it when the map loads.
 // Find a spot's coordinates in-game with the "viewpos" console command.
+//
+// All guns are on the floor, in the gaps between the pillars. The pillars stand
+// in rows: A is the front row (nearest the other base), 1 is the far left.
 
-// Mine launcher on pillar A2 (front row, second from the left), south base
-{
-"classname" "weapon_mines"
-"origin" "214 -688 160"
-}
-
-// Mine launcher on pillar A2, north base
-{
-"classname" "weapon_mines"
-"origin" "214 1392 160"
-}
-
-// MIRV cluster rocket launcher on pillar A3 (front row, third from the left), south base
-{
-"classname" "weapon_mirv"
-"origin" "438 -688 160"
-}
-
-// MIRV launcher on pillar A3, north base
-{
-"classname" "weapon_mirv"
-"origin" "438 1392 160"
-}
-
-// Freeze gun on pillar A1 (front row, far left), south base
+// Freeze gun between pillars A1 and A2, south base
 {
 "classname" "weapon_freezegun"
-"origin" "-10 -688 160"
+"origin" "102 -688 24"
 }
 
-// Freeze gun on pillar A1, north base
+// Freeze gun between pillars A1 and A2, north base
 {
 "classname" "weapon_freezegun"
-"origin" "-10 1392 160"
+"origin" "102 1392 24"
 }
 
-// Smoke launcher on pillar A4 (front row, far right), south base
+// Mine launcher between pillars A2 and A3, south base
 {
-"classname" "weapon_smokelauncher"
-"origin" "720 -688 160"
+"classname" "weapon_mines"
+"origin" "326 -688 24"
 }
 
-// Smoke launcher on pillar A4, north base
+// Mine launcher between pillars A2 and A3, north base
+{
+"classname" "weapon_mines"
+"origin" "326 1392 24"
+}
+
+// MIRV cluster rocket launcher between pillars B2 and B3, south base
+{
+"classname" "weapon_mirv"
+"origin" "326 -920 24"
+}
+
+// MIRV cluster rocket launcher between pillars B2 and B3, north base
+{
+"classname" "weapon_mirv"
+"origin" "326 1624 24"
+}
+
+// Smoke launcher between pillars B3 and B4, south base
 {
 "classname" "weapon_smokelauncher"
-"origin" "720 1392 160"
+"origin" "580 -920 24"
+}
+
+// Smoke launcher between pillars B3 and B4, north base
+{
+"classname" "weapon_smokelauncher"
+"origin" "580 1624 24"
 }

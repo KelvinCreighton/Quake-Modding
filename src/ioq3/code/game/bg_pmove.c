@@ -1676,7 +1676,7 @@ static void PM_Weapon( void ) {
 		addTime = 800;
 		break;
 	case WP_ROCKET_LAUNCHER:
-		addTime = 800;
+		addTime = ROCKET_FIRE_TIME;
 		break;
 	case WP_PLASMAGUN:
 		addTime = 100;

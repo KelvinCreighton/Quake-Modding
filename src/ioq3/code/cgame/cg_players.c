@@ -2152,6 +2152,29 @@ static void CG_PlayerSplash( centity_t *cent ) {
 
 /*
 ===============
+CG_AddSwapSight
+
+minimods: while you hold the swap gun, living players glow purple right through
+walls, floors and smoke. RF_DEPTHHACK draws them in front of everything.
+===============
+*/
+static void CG_AddSwapSight( const refEntity_t *ent, const entityState_t *state ) {
+	refEntity_t	glow;
+
+	if ( cg.snap->ps.weapon != WP_SWAP || cg.snap->ps.stats[STAT_HEALTH] <= 0
+		|| cg.snap->ps.pm_type == PM_INTERMISSION || cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR
+		|| state->eType != ET_PLAYER || state->number == cg.snap->ps.clientNum
+		|| ( state->eFlags & EF_DEAD ) ) {
+		return;
+	}
+	glow = *ent;
+	glow.customShader = cgs.media.swapSightShader;
+	glow.renderfx |= RF_DEPTHHACK;
+	trap_R_AddRefEntityToScene( &glow );
+}
+
+/*
+===============
 CG_AddRefEntityWithPowerups
 
 Adds a piece with modifications or duplications for powerups
@@ -2159,6 +2182,10 @@ Also called by CG_Missile for quad rockets, but nobody can tell...
 ===============
 */
 void CG_AddRefEntityWithPowerups( refEntity_t *ent, entityState_t *state, int team ) {
+
+	if ( !( state->powerups & ( 1 << PW_INVIS ) ) ) {
+		CG_AddSwapSight( ent, state );	// minimods
+	}
 
 	if ( state->powerups & ( 1 << PW_INVIS ) ) {
 		ent->customShader = cgs.media.invisShader;

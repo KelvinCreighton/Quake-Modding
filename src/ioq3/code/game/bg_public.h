@@ -293,9 +293,12 @@ typedef enum {
 // minimods: bracing (holding crouch): safer from black holes, but slow and can't shoot
 #define BRACE_PULL				0.5f		// how much of the pull is left
 
+#define ROCKET_FIRE_TIME	1067	// minimods: ms between rockets: 3/4 of Quake 3's fire rate (800)
+
 // minimods: swap gun settings
 #define SWAP_FIRE_TIME		200		// ms between shots (same as the BFG)
 #define SWAP_AMMO			50		// shots it holds (never more)
+#define SWAP_RESPAWN		2		// seconds until its pickup is back (other guns: g_weaponrespawn, 5)
 #define SWAP_HIT_MARGIN		10		// a shot this close to a player still hits (units, 0 = exact)
 #define SWAP_WALL_DEPTH		8192	// shoots through walls and floors up to this thick (0 = not at all)
 

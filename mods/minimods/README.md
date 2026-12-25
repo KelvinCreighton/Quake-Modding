@@ -13,10 +13,11 @@ or start the game normally and pick **Minimods** in the **Mods** menu.
 |-----------------|-----------------|---------|--------------|
 | Mine launcher   | `mm_mines`      | 1 (on)  | A grenade launcher (weapon 11, key `g`) whose grenades become land mines. A mine sticks wherever it first hits: floor, wall or ceiling, no bouncing (it does bounce off players). 1 second later it arms (a blinking red light) and then explodes like a grenade when anyone, you included, comes within 96 units in sight of it. Shooting a mine with anything, or an explosion near it, sets it off too, so mines chain. You can have 10 out: firing an 11th removes your oldest. Mines disappear after 2 minutes. 10 shots per pickup. On maps where it's placed as a pickup (see `src/minimods/maps/`), that's the only way to get it. On other maps everyone spawns with it. |
 | MIRV launcher   | `mm_mirv`       | 1 (on)  | A glowing orange rocket launcher (weapon 12, key `h`). Its rocket flies in a shallow arc and splits into 36 small rockets that pop up and rain down in steep arcs. You can have as many in the air as you like: each press of the **zoom key** splits your oldest one ("ZOOM TO SPLIT (3)" shows how many are waiting; zoom only zooms when none are in the air). They also split by themselves after 1.5 seconds or when they hit something. 5 shots per pickup. Same pickup/spawn rules as the mine launcher. |
-| Swap gun        | `mm_swap`       | 1 (on)  | A purple railgun (weapon 13, key `j`): railgun beam, but it fires as fast as the BFG (5 shots a second while you hold fire). Instead of doing damage you completely swap with the first player you hit: position, view direction, speed and crouch. Holds 50 shots, and picking up another never gives more than 50. It is a bit forgiving: a beam that passes within 10 units of a player still hits. It shoots through everything: walls, floors, doors, corpses. Same pickup/spawn rules as the mine launcher. |
+| Swap gun        | `mm_swap`       | 1 (on)  | A purple railgun (weapon 13, key `j`): railgun beam, but it fires as fast as the BFG (5 shots a second while you hold fire). Instead of doing damage you completely swap with the first player you hit: position, view direction, speed and crouch. Holds 50 shots, and picking up another never gives more than 50. It is a bit forgiving: a beam that passes within 10 units of a player still hits. It shoots through everything: walls, floors, doors, corpses. While you hold it, players glow purple right through walls, floors and smoke (not invisible ones). Its pickup is back after 2 seconds instead of 5. Same pickup/spawn rules as the mine launcher. |
 | Freeze gun      | `mm_freeze`     | 1 (on)  | An icy shotgun (weapon 14, key `k`): shotgun spread and fire rate, no damage. Every player a pellet hits is frozen in ice for 1 second: they keep sliding or flying with the speed they had (no friction, gravity still pulls) and can't move, jump, turn, shoot, switch weapons or use items. Their screen turns blue and ices over from the edges, then melts when they thaw (`CG_DrawFrost()` in `cgame/cg_draw.c`). While frozen nothing can hurt or push them: no damage, no knockback, no black-hole pull, no swapping, no refreezing, and they don't set off mines. Only the map itself still counts (falling into the void, lava, crushers). 10 shots per pickup. Same pickup/spawn rules as the mine launcher. |
 | Smoke launcher  | `mm_smoke`      | 1 (on)  | Like the grenade launcher (weapon 15, key `l`; same fire rate), but the grenades do half the damage (50), go off on the first thing they touch instead of bouncing around, and leave a thick cloud of grey smoke that lasts 15 seconds and reaches about 200 units. It hides players, their crosshair names too, and hazes your view while you stand in it. Bots can't see through it either. 10 shots per pickup. Same pickup/spawn rules as the mine launcher. |
 | Stacking teleporters | (always on) | | You can pick up more personal teleporters while holding one; each use spends one ("x3" next to the icon shows how many). |
+| Slower rockets  | (always on)     |         | The rocket launcher fires at 3/4 of its normal rate (`ROCKET_FIRE_TIME` in `bg_public.h`). |
 | Guided rockets  | `mm_guided`     | 1 (on)  | Your rocket launcher rockets steer to where you point the mouse, all of them at once. They turn gradually (at most 150 degrees per second), so they lag behind the mouse, then follow the line you are pointing along. They fly straight on while you are dead or frozen. MIRV rockets are not guided. Tuning: `GUIDED_*` in `game/bg_public.h`, code: `G_GuideRocket()` in `game/g_missile.c`. |
 | Black hole BFG  | `mm_blackhole`  | 1 (on)  | BFG balls fly at half speed (1000 instead of 2000) and pull every player towards them while they fly, by the inverse square law: twice as close = 4 times the pull (875 units/s² at 200 units, about normal gravity; capped at 3000 right next to it; nothing past 1200 units). Strong pulls switch off floor friction so you actually slide in. The shooter only gets pulled 0.6 s after firing. Hold **crouch** (`c`) to brace yourself: only half the pull, but you move at a quarter of running speed and can't shoot (also when there's no black hole around). It works in the air too. Falling and jumping stay normal, and bots don't use it. Setting: `BRACE_PULL`. Settings: `BLACKHOLE_*` in `bg_public.h`; code: `G_BlackHolePull()` in `g_missile.c`. |
 | Drop all        | `mm_dropall`    | 1 (on)  | When you die you drop every weapon you carry (not just the one in your hand), spread in a circle. Each keeps exactly the ammo you had, so an empty gun is still empty when picked up. Gauntlet, machine gun and grappling hook don't drop (everyone spawns with those). Your personal teleporters drop too, as one pickup carrying all of them. Off = normal Quake 3 (only the weapon in your hand, with default ammo). |
@@ -52,7 +53,7 @@ Linux is enough. Commit the new `minimods.pk3` so others get the change.
 An original 4-base map built on the idea of q3tourney6. Pick it under
 Multiplayer -> Create Server once the mod is loaded.
 
-- 4 bases in the corners, each with the mine launcher, MIRV, freeze gun and smoke launcher on pillars.
+- 4 bases in the corners, each with the mine launcher, MIRV, freeze gun and smoke launcher on the floor between the pillars.
 - 4 lower jump-pad platforms between the bases. Their pads go up to both
   neighbouring bases and to the crusher.
 - The crusher is in the centre: shoot the red button above it. The item
@@ -70,14 +71,14 @@ texture `minimods/nofalldamage`.
 
 ## Adding items to maps (`maps/<map>.add`)
 
-`src/minimods/maps/q3tourney6.add` puts a freeze gun on pillar A1, a mine launcher on pillar A2, a
-MIRV launcher on pillar A3 and a smoke launcher on pillar A4 in each base of q3tourney6. A `.add` file lists extra entities in the same format a map file
+`src/minimods/maps/q3tourney6.add` puts a freeze gun, mine launcher, MIRV launcher and smoke launcher
+on the floor between the pillars in each base of q3tourney6. A `.add` file lists extra entities in the same format a map file
 uses, so it works for any item or entity:
 
 ```
 {
 "classname" "weapon_mines"
-"origin" "214 -688 160"
+"origin" "326 -688 24"
 }
 ```
 
@@ -125,8 +126,9 @@ each side. Guns (each base has a railgun spot and a rocket launcher spot):
 | Mirrored north  | mine launcher   | MIRV            |
 | Mirrored south  | railgun         | freeze gun      |
 
-plus the BFG at the crusher, and a smoke launcher on the pillar nearest the
-crusher (A4) in every base. `./src/build.sh` writes it to `mods/minimods/zz-t6copy.pk3`, which
+plus the BFG at the crusher. On the floor between the two middle front pillars there
+is also a smoke launcher (original north and mirrored south) or a second swap gun
+(mirrored north), so each side of the crusher has one of both. `./src/build.sh` writes it to `mods/minimods/zz-t6copy.pk3`, which
 is not committed: copy that file to other computers yourself. To change which
 guns go where, edit `GUNS` in the script.
 
@@ -137,7 +139,9 @@ guns go where, edit `GUNS` in the script.
   bigger hit box; its size is `SWAP_HIT_MARGIN` in `bg_public.h`.
 - `G_SwapThroughWall()` lets it through walls and floors; `SWAP_WALL_DEPTH` is how thick
   they may be (0 = off).
-- `g_items.c` (`Pickup_Weapon`): caps it at 50 shots.
+- `g_items.c` (`Pickup_Weapon`): caps it at 50 shots, and `SWAP_RESPAWN` seconds until it's back.
+- Seeing through walls: `CG_AddSwapSight()` in `cg_players.c` draws the glow, `G_SwapSight()` in
+  `g_main.c` makes the server send players who are out of sight.
 - Client side (`cgame/`): purple color in `CG_RailColor()` in `cg_weapons.c`.
 
 ## Freeze gun: where the code is

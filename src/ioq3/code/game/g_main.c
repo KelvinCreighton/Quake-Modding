@@ -1801,6 +1801,35 @@ void G_RunThink (gentity_t *ent) {
 
 /*
 ================
+G_SwapSight
+
+minimods: whoever holds the swap gun sees players through walls
+(CG_AddSwapSight). Normally the server doesn't even send players who are out of
+sight, so send them all while somebody is holding one.
+================
+*/
+static void G_SwapSight( void ) {
+	int			i;
+	gentity_t	*ent;
+	qboolean	held = qfalse;
+
+	for ( i = 0, ent = g_entities ; i < level.maxclients ; i++, ent++ ) {
+		if ( ent->inuse && ent->client && ent->client->ps.weapon == WP_SWAP && ent->health > 0
+			&& ent->client->sess.sessionTeam != TEAM_SPECTATOR && !( ent->r.svFlags & SVF_BOT ) ) {
+			held = qtrue;
+		}
+	}
+	for ( i = 0, ent = g_entities ; i < level.maxclients ; i++, ent++ ) {
+		if ( held ) {
+			ent->r.svFlags |= SVF_BROADCAST;
+		} else {
+			ent->r.svFlags &= ~SVF_BROADCAST;
+		}
+	}
+}
+
+/*
+================
 G_RunFrame
 
 Advances the non-player objects in the world
@@ -1884,6 +1913,8 @@ void G_RunFrame( int levelTime ) {
 
 		G_RunThink( ent );
 	}
+
+	G_SwapSight();		// minimods
 
 	// perform final fixups on the players
 	ent = &g_entities[0];

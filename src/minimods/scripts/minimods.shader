@@ -244,3 +244,19 @@ minimods/frost
 		alphaGen vertex
 	}
 }
+
+// Swap gun: players seen through walls while you hold it
+minimods/swapSight
+{
+	{
+		map $whiteimage
+		blendfunc GL_ONE GL_ONE
+		rgbGen const ( 0.30 0.08 0.42 )
+	}
+	{
+		map textures/effects/envmappurp.jpg
+		blendfunc GL_ONE GL_ONE
+		tcGen environment
+		tcMod scroll 0.1 0.2
+	}
+}

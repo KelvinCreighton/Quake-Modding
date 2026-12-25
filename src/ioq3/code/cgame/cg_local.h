@@ -776,6 +776,7 @@ typedef struct {
 	qhandle_t	bloodDripShader;
 	qhandle_t	bloodScreenShader;
 	qhandle_t	frostShader;			// minimods: on your screen while frozen
+	qhandle_t	swapSightShader;		// minimods: players seen through walls
 	qhandle_t	charredShader;
 	qhandle_t	battleSuitShader;
 	qhandle_t	battleWeaponShader;

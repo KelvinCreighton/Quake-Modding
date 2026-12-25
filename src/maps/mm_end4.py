@@ -194,11 +194,11 @@ for name, (sx, sy) in CORNERS.items():
     ent("item_health", origin=vec(bx + inx * PILLAR_OFF, by, 24))
     ent("item_armor_shard", origin=vec(bx + inx * 300, by - iny * 300, 24))
     ent("item_armor_shard", origin=vec(bx - inx * 300, by + iny * 300, 24))
-    # the minimods guns on the two side pillars (like A2/A3 on q3tourney6)
-    ent("weapon_mines", origin=vec(bx + inx * PILLAR_OFF, by - iny * PILLAR_OFF, PILLAR_TOP + 32))
-    ent("weapon_mirv", origin=vec(bx - inx * PILLAR_OFF, by + iny * PILLAR_OFF, PILLAR_TOP + 32))
-    ent("weapon_freezegun", origin=vec(bx + inx * PILLAR_OFF, by + iny * PILLAR_OFF, PILLAR_TOP + 32))
-    ent("weapon_smokelauncher", origin=vec(bx - inx * PILLAR_OFF, by - iny * PILLAR_OFF, PILLAR_TOP + 32))
+    # the minimods guns: on the floor between the pillars, one on each side of the base
+    ent("weapon_mines", origin=vec(bx + inx * 95, by - iny * PILLAR_OFF, 24))
+    ent("weapon_mirv", origin=vec(bx - inx * PILLAR_OFF, by + iny * 95, 24))
+    ent("weapon_freezegun", origin=vec(bx - inx * 95, by + iny * PILLAR_OFF, 24))
+    ent("weapon_smokelauncher", origin=vec(bx + inx * PILLAR_OFF, by - iny * 95, 24))
     # spawn points facing the centre, teleporter arrival in the outer corner
     yaw_in = math.degrees(math.atan2(iny, inx))
     ent("info_player_deathmatch", origin=vec(bx - inx * 320, by, 24), angle=int(yaw_in))

@@ -358,10 +358,13 @@ def mirror_map(text):
 def edits(text):
     """Our changes to the map."""
     text = mirror_map(text)
-    # smoke launcher on the pillar nearest the crusher (A4) in every base
-    for x in (720, mx(720)):
-        for y in (-688, 1392):
-            text += '{\n"classname" "weapon_smokelauncher"\n"origin" "%d %d 160"\n}\n' % (x, y)
+    # One smoke launcher and one swap gun on each side of the crusher, on the
+    # floor between the two middle pillars of the front row. (The original
+    # side's swap gun is in GUNS above.)
+    for gun, x, y in (("weapon_smokelauncher", 326, 1392),          # original north
+                      ("weapon_smokelauncher", mx(326), -688),      # mirrored south
+                      ("weapon_swapgun", mx(326), 1392)):           # mirrored north
+        text += '{\n"classname" "%s"\n"origin" "%d %d 24"\n}\n' % (gun, x, y)
     return text
 
 

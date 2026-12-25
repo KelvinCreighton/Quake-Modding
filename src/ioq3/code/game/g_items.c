@@ -281,6 +281,10 @@ int Pickup_Weapon (gentity_t *ent, gentity_t *other) {
 	if ( ent->item->giTag == WP_SWAP && other->client->ps.ammo[WP_SWAP] > SWAP_AMMO )
 		other->client->ps.ammo[WP_SWAP] = SWAP_AMMO;
 
+	if ( ent->item->giTag == WP_SWAP ) {
+		return SWAP_RESPAWN;	// minimods
+	}
+
 	// team deathmatch has slow weapon respawns
 	if ( g_gametype.integer == GT_TEAM ) {
 		return g_weaponTeamRespawn.integer;
