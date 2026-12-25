@@ -53,6 +53,21 @@ fi
 
 # Keep configs, screenshots and logs inside the repo (home/, ignored by git)
 mkdir -p home
+# The game can download mod files into home/ when you join someone, and copies
+# there win over the ones in mods/. Set them aside, so that what "git pull" put
+# in mods/ is always what you play.
+for pk3 in mods/*/*.pk3; do
+    [ -f "$pk3" ] || continue
+    mod="$(basename "$(dirname "$pk3")")"
+    name="$(basename "$pk3" .pk3)"
+    for old in "home/$mod/$name.pk3" "home/$mod/$name".*.pk3; do
+        [ -f "$old" ] || continue
+        mkdir -p "home/$mod/old-downloads"
+        mv -f "$old" "home/$mod/old-downloads/"
+        echo "Moved an extra copy out of the way: $old (now in home/$mod/old-downloads/)"
+    done
+done
+
 # fs_steampath is the engine's extra search path; we point it at mods/ so the
 # game finds your mods there (and lists them in the Mods menu).
 exec ./game/ioquake3.x86_64 \

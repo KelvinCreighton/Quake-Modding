@@ -87,6 +87,10 @@ The game switches to the host's mod by itself. Servers are *pure*: if someone's
 `minimods.pk3` differs from the host's, they're refused with an error about
 invalid pk3 files, so run `git pull` and try again.
 
+Always start the game with `play.sh` / `play.bat`: they also move mod files the
+game downloaded earlier (`home/<mod>/*.pk3`) out of the way. Those would
+otherwise be used instead of the ones you just pulled.
+
 The host's firewall must allow UDP port 27960 (Linux: `sudo ufw allow 27960/udp`;
 Windows asks the first time). A game hosted this way isn't visible on the
 internet unless you forward that port on your router.

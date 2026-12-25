@@ -56,6 +56,20 @@ goto argloop
 
 rem Keep configs, screenshots and logs inside the repo (home\, ignored by git)
 if not exist home mkdir home
+rem The game can download mod files into home\ when you join someone, and copies
+rem there win over the ones in mods\. Set them aside, so that what "git pull" put
+rem in mods\ is always what you play.
+for /d %%M in (mods\*) do for %%P in ("%%M\*.pk3") do call :setaside "%%~nxM" "%%~nP"
+
 rem fs_steampath is the engine's extra search path; we point it at mods\ so the
 rem game finds your mods there (and lists them in the Mods menu).
 start "" "game\ioquake3.x86_64.exe" +set fs_basepath "%~dp0game" +set fs_homepath "%~dp0home" +set fs_steampath "%~dp0mods" %MODARG%%ARGS%
+exit /b 0
+
+:setaside
+for %%F in ("home\%~1\%~2.pk3" "home\%~1\%~2.*.pk3") do if exist "%%~F" (
+    if not exist "home\%~1\old-downloads" mkdir "home\%~1\old-downloads"
+    echo Moved an extra copy out of the way: %%~F
+    move /y "%%~F" "home\%~1\old-downloads\" >nul
+)
+exit /b 0
