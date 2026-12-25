@@ -1181,6 +1181,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		} else {
 			trap_S_StartSound(NULL, es->number, CHAN_VOICE, CG_CustomSound(es->number, va("*death%i.wav", event - EV_DEATH1 + 1)));
 		}
+		CG_GoreDeath( cent, es->eventParm );	// minimods
 
 		break;
 
@@ -1226,7 +1227,9 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		if ( !(es->eFlags & EF_KAMIKAZE) ) {
 			trap_S_StartSound( NULL, es->number, CHAN_BODY, cgs.media.gibSound );
 		}
-		CG_GibPlayer( cent->lerpOrigin );
+		if ( !CG_GoreGibPlayer( cent, es->eventParm ) ) {	// minimods
+			CG_GibPlayer( cent->lerpOrigin );
+		}
 		break;
 
 	case EV_STOPLOOPINGSOUND:

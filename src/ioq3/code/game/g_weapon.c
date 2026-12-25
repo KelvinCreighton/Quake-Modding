@@ -548,6 +548,85 @@ static void G_SwapPlaces( gentity_t *a, gentity_t *b ) {
 
 /*
 =================
+G_SwapNearMiss
+
+minimods: the swap gun is a bit forgiving. When the beam hit nobody, find the
+nearest player it passed within SWAP_HIT_MARGIN units of (their hit box made
+that much bigger on every side). Not through walls: the beam has to get that
+far, and the player has to be in sight.
+=================
+*/
+static gentity_t *G_SwapNearMiss( gentity_t *ent, vec3_t beamEnd ) {
+	gentity_t	*best = NULL;
+	float		bestFrac = 1.0f;	// how far along the beam
+	vec3_t		beam;
+	int			i, j;
+
+	VectorSubtract( beamEnd, muzzle, beam );
+	for ( i = 0 ; i < level.maxclients ; i++ ) {
+		gentity_t	*p = &g_entities[i];
+		float		enter = 0, leave = 1;
+		vec3_t		spot;
+		trace_t		tr;
+
+		if ( p == ent || !p->inuse || !p->r.linked || !p->takedamage || !p->client
+			|| p->client->ps.stats[STAT_HEALTH] <= 0
+			|| p->client->ps.powerups[PW_FROZEN] > level.time ) {
+			continue;
+		}
+		// where does the beam go into and out of the bigger box?
+		for ( j = 0 ; j < 3 ; j++ ) {
+			float	lo = p->r.currentOrigin[j] + p->r.mins[j] - SWAP_HIT_MARGIN - muzzle[j];
+			float	hi = p->r.currentOrigin[j] + p->r.maxs[j] + SWAP_HIT_MARGIN - muzzle[j];
+			float	a, b;
+
+			if ( beam[j] > -0.001f && beam[j] < 0.001f ) {
+				if ( lo > 0 || hi < 0 ) {
+					break;		// runs alongside the box
+				}
+				continue;
+			}
+			a = lo / beam[j];
+			b = hi / beam[j];
+			if ( a > b ) {
+				float	t = a;
+				a = b;
+				b = t;
+			}
+			if ( a > enter ) {
+				enter = a;
+			}
+			if ( b < leave ) {
+				leave = b;
+			}
+		}
+		if ( j < 3 || enter > leave || enter >= bestFrac ) {
+			continue;
+		}
+		// nothing solid between the gun and the nearest part of the player
+		VectorMA( muzzle, enter, beam, spot );
+		for ( j = 0 ; j < 3 ; j++ ) {
+			float	lo = p->r.currentOrigin[j] + p->r.mins[j] + 1;
+			float	hi = p->r.currentOrigin[j] + p->r.maxs[j] - 1;
+
+			if ( spot[j] < lo ) {
+				spot[j] = lo;
+			} else if ( spot[j] > hi ) {
+				spot[j] = hi;
+			}
+		}
+		trap_Trace( &tr, muzzle, NULL, NULL, spot, ent->s.number, CONTENTS_SOLID );
+		if ( tr.fraction < 1.0f ) {
+			continue;
+		}
+		best = p;
+		bestFrac = enter;
+	}
+	return best;
+}
+
+/*
+=================
 Rail_Fire
 
 Railgun shot. minimods: the swap gun (WP_SWAP) fires the same shot, but
@@ -648,6 +727,12 @@ static void Rail_Fire (gentity_t *ent, int weapon) {
 	}
 
 	// minimods: swap gun, now that everyone is linked back in
+	if ( weapon == WP_SWAP && !swapWith ) {
+		swapWith = G_SwapNearMiss( ent, trace.endpos );
+		if ( swapWith && LogAccuracyHit( swapWith, ent ) ) {
+			hits++;
+		}
+	}
 	if ( swapWith ) {
 		G_SwapPlaces( ent, swapWith );
 	}
@@ -717,6 +802,20 @@ void Weapon_Mines_Fire (gentity_t *ent) {
 	VectorNormalize( forward );
 
 	m = fire_mine( ent, muzzle, forward );
+	m->splashDamage *= s_quadFactor;
+}
+
+// minimods: smoke launcher: a normal grenade that also leaves smoke (G_SpawnSmoke in g_missile.c)
+void Weapon_Smoke_Fire (gentity_t *ent) {
+	gentity_t	*m;
+
+	// extra vertical velocity, like the grenade launcher
+	forward[2] += 0.2f;
+	VectorNormalize( forward );
+
+	m = fire_grenade( ent, muzzle, forward );
+	m->s.weapon = WP_SMOKE;
+	m->damage *= s_quadFactor;
 	m->splashDamage *= s_quadFactor;
 }
 
@@ -1051,6 +1150,9 @@ void FireWeapon( gentity_t *ent ) {
 		break;
 	case WP_MINES:
 		Weapon_Mines_Fire( ent );
+		break;
+	case WP_SMOKE:
+		Weapon_Smoke_Fire( ent );
 		break;
 	case WP_FREEZE:
 		Weapon_Freeze_Fire( ent );

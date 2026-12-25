@@ -842,6 +842,9 @@ void ClearRegisteredItems( void ) {
 	if ( mm_freeze.integer ) {
 		RegisterItem( BG_FindItemForWeapon( WP_FREEZE ) );
 	}
+	if ( mm_smoke.integer ) {
+		RegisterItem( BG_FindItemForWeapon( WP_SMOKE ) );
+	}
 #ifdef MISSIONPACK
 	if( g_gametype.integer == GT_HARVESTER ) {
 		RegisterItem( BG_FindItem( "Red Cube" ) );
@@ -915,6 +918,9 @@ int G_ItemDisabled( gitem_t *item ) {
 	if ( item->giType == IT_WEAPON && item->giTag == WP_FREEZE && !mm_freeze.integer ) {
 		return 1;
 	}
+	if ( item->giType == IT_WEAPON && item->giTag == WP_SMOKE && !mm_smoke.integer ) {
+		return 1;
+	}
 
 	Com_sprintf(name, sizeof(name), "disable_%s", item->classname);
 	return trap_Cvar_VariableIntegerValue( name );
@@ -949,6 +955,9 @@ void G_SpawnItem (gentity_t *ent, gitem_t *item) {
 	}
 	if ( item->giType == IT_WEAPON && item->giTag == WP_FREEZE ) {
 		level.freezePlaced = qtrue;		// minimods: pickup-only on this map
+	}
+	if ( item->giType == IT_WEAPON && item->giTag == WP_SMOKE ) {
+		level.smokePlaced = qtrue;		// minimods: pickup-only on this map
 	}
 
 	ent->item = item;

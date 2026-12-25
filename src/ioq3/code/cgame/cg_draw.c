@@ -2025,6 +2025,11 @@ static void CG_ScanForCrosshairEntity( void ) {
 		return;
 	}
 
+	// minimods: nor through smoke
+	if ( CG_SmokeBetween( start, trace.endpos ) ) {
+		return;
+	}
+
 	// if the player is invisible, don't show it
 	if ( cg_entities[ trace.entityNum ].currentState.powerups & ( 1 << PW_INVIS ) ) {
 		return;
@@ -2680,6 +2685,9 @@ void CG_DrawActive( stereoFrame_t stereoView ) {
 
 	// draw 3D view
 	trap_R_RenderScene( &cg.refdef );
+
+	CG_DrawSmokeView();		// minimods: haze when you stand in smoke
+	CG_DrawGoreScreen();	// minimods: blood in your face
 
 	// draw status bar and other floating elements
  	CG_Draw2D(stereoView);

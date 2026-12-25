@@ -62,6 +62,74 @@ void G_BounceMissile( gentity_t *ent, trace_t *trace ) {
 
 /*
 ================
+G_SpawnSmoke
+
+minimods: a cloud of smoke for SMOKE_TIME. It's only something to look at (and
+to hide in): the clients draw it, see cg_smoke.c. Bots can't see through it.
+================
+*/
+static void G_SpawnSmoke( vec3_t origin ) {
+	gentity_t	*smoke;
+
+	smoke = G_Spawn();
+	smoke->classname = "smoke";
+	smoke->s.eType = ET_SMOKE;
+	smoke->s.time = level.time;
+	smoke->think = G_FreeEntity;
+	smoke->nextthink = level.time + SMOKE_TIME;
+	// as big as the cloud, so it's sent to everyone who can see any part of it
+	VectorSet( smoke->r.mins, -SMOKE_RADIUS, -SMOKE_RADIUS, -SMOKE_RADIUS );
+	VectorSet( smoke->r.maxs, SMOKE_RADIUS, SMOKE_RADIUS, SMOKE_RADIUS );
+	G_SetOrigin( smoke, origin );
+	trap_LinkEntity( smoke );
+	level.smokeUntil = level.time + SMOKE_TIME;
+}
+
+/*
+================
+G_SmokeBetween
+
+minimods: is there enough smoke between two points to hide one from the other?
+================
+*/
+qboolean G_SmokeBetween( const vec3_t a, const vec3_t b ) {
+	int		i;
+
+	if ( level.time >= level.smokeUntil ) {
+		return qfalse;
+	}
+	if ( Distance( a, b ) < 100 ) {
+		return qfalse;		// close enough to see each other in it
+	}
+	for ( i = MAX_CLIENTS ; i < level.num_entities ; i++ ) {
+		gentity_t	*e = &g_entities[i];
+		vec3_t		ab, ac, nearest;
+		float		len2, f;
+
+		if ( !e->inuse || e->s.eType != ET_SMOKE || level.time < e->s.time + SMOKE_GROW_TIME
+			|| level.time > e->s.time + SMOKE_TIME - SMOKE_FADE_TIME ) {
+			continue;		// not thick enough yet, or any more
+		}
+		// how close does the line get to the middle of the cloud?
+		VectorSubtract( b, a, ab );
+		VectorSubtract( e->r.currentOrigin, a, ac );
+		len2 = DotProduct( ab, ab );
+		f = DotProduct( ac, ab ) / len2;
+		if ( f < 0 ) {
+			f = 0;
+		} else if ( f > 1 ) {
+			f = 1;
+		}
+		VectorMA( a, f, ab, nearest );
+		if ( Distance( nearest, e->r.currentOrigin ) < SMOKE_RADIUS * 0.75f ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
+/*
+================
 G_ExplodeMissile
 
 Explode a missile without an impact
@@ -84,6 +152,9 @@ void G_ExplodeMissile( gentity_t *ent ) {
 
 	ent->freeAfterEvent = qtrue;
 
+	if ( ent->s.weapon == WP_SMOKE ) {
+		G_SpawnSmoke( ent->r.currentOrigin );	// minimods
+	}
 
 	// splash damage
 	if ( ent->splashDamage ) {
@@ -452,6 +523,10 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 
 	G_SetOrigin( ent, trace->endpos );
 
+	if ( ent->s.weapon == WP_SMOKE ) {
+		G_SpawnSmoke( trace->endpos );	// minimods
+	}
+
 	// splash damage (doesn't apply to person directly hit)
 	if ( ent->splashDamage ) {
 		if( G_RadiusDamage( trace->endpos, ent->parent, ent->splashDamage, ent->splashRadius, 
@@ -509,7 +584,7 @@ static void G_BlackHolePull( gentity_t *hole, vec3_t center ) {
 		}
 		VectorMA( c->ps.velocity, pull * dt, dir, c->ps.velocity );
 		// stop floor friction cancelling the pull (like being knocked back)
-		if ( pull > 300 ) {
+		if ( pull > 150 ) {
 			c->ps.pm_flags |= PMF_TIME_KNOCKBACK;
 			if ( c->ps.pm_time < 100 ) {
 				c->ps.pm_time = 100;

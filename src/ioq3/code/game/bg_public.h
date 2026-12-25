@@ -284,20 +284,28 @@ typedef enum {
 
 // minimods: black hole BFG settings (mm_blackhole)
 #define BLACKHOLE_SPEED			1000		// BFG ball speed (normally 2000)
-#define BLACKHOLE_STRENGTH		70000000.0f	// pull = this / distance^2 (units/s^2)
+#define BLACKHOLE_STRENGTH		35000000.0f	// pull = this / distance^2 (units/s^2)
 #define BLACKHOLE_MIN_DIST		64			// closer than this counts as this
-#define BLACKHOLE_MAX_PULL		6000		// strongest pull (units/s^2)
+#define BLACKHOLE_MAX_PULL		3000		// strongest pull (units/s^2)
 #define BLACKHOLE_RANGE			1200		// no pull further away than this
 #define BLACKHOLE_OWNER_DELAY	600			// ms before it pulls the shooter too
 
 // minimods: swap gun settings
 #define SWAP_FIRE_TIME		200		// ms between shots (same as the BFG)
 #define SWAP_AMMO			50		// shots it holds (never more)
+#define SWAP_HIT_MARGIN		10		// a shot this close to a player still hits (units, 0 = exact)
 
 // minimods: freeze gun settings (mm_freeze)
 #define FREEZE_TIME			1000	// ms a hit player stays frozen
 #define FREEZE_FIRE_TIME	1000	// ms between shots (same as the shotgun)
 #define FREEZE_AMMO			10		// shots per pickup
+
+// minimods: smoke launcher settings (mm_smoke). Everything else is the grenade launcher
+#define SMOKE_TIME			5000	// ms the smoke lasts, from the explosion until it's gone
+#define SMOKE_GROW_TIME		500		// ms it takes to spread out (part of SMOKE_TIME)
+#define SMOKE_FADE_TIME		800		// ms it takes to fade away at the end (part of SMOKE_TIME)
+#define SMOKE_RADIUS		200		// size of the cloud (the explosion itself reaches 150)
+#define SMOKE_AMMO			10		// shots per pickup
 
 // minimods: MIRV cluster rocket settings
 #define MIRV_FIRE_TIME		1200	// ms between shots (rocket launcher: 800)
@@ -379,6 +387,7 @@ typedef enum {
 	WP_MIRV,			// minimods: MIRV cluster rocket launcher
 	WP_SWAP,			// minimods: swap gun
 	WP_FREEZE,			// minimods: freeze gun
+	WP_SMOKE,			// minimods: smoke launcher (the last one that fits: MAX_WEAPONS is 16)
 
 	WP_NUM_WEAPONS
 } weapon_t;
@@ -745,6 +754,7 @@ typedef enum {
 	ET_INVISIBLE,
 	ET_GRAPPLE,				// grapple hooked on wall
 	ET_TEAM,
+	ET_SMOKE,				// minimods: smoke cloud, s.time = when it started
 
 	ET_EVENTS				// any of the EV_* events can be added freestanding
 							// by setting eType to ET_EVENTS + eventNum

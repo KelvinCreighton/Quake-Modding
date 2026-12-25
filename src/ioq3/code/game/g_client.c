@@ -1187,6 +1187,12 @@ void ClientSpawn(gentity_t *ent) {
 		client->ps.ammo[WP_FREEZE] = FREEZE_AMMO;
 	}
 
+	// minimods: smoke launcher (only if the map doesn't have it as a pickup)
+	if ( mm_smoke.integer && !level.smokePlaced ) {
+		client->ps.stats[STAT_WEAPONS] |= ( 1 << WP_SMOKE );
+		client->ps.ammo[WP_SMOKE] = SMOKE_AMMO;
+	}
+
 	// minimods: swap gun (only if the map doesn't have it as a pickup)
 	if ( mm_swap.integer && !level.swapPlaced ) {
 		client->ps.stats[STAT_WEAPONS] |= ( 1 << WP_SWAP );

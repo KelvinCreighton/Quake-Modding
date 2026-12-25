@@ -499,6 +499,7 @@ void CG_Bleed( vec3_t origin, int entityNum ) {
 	if ( !cg_blood.integer ) {
 		return;
 	}
+	CG_GoreHit( origin, entityNum );	// minimods
 
 	ex = CG_AllocLocalEntity();
 	ex->leType = LE_EXPLOSION;

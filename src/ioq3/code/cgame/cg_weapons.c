@@ -788,6 +788,7 @@ void CG_RegisterWeapon( int weaponNum ) {
 
 	case WP_GRENADE_LAUNCHER:
 	case WP_MINES:		// minimods: same grenades
+	case WP_SMOKE:
 		weaponInfo->missileModel = trap_R_RegisterModel( "models/ammo/grenade1.md3" );
 		weaponInfo->missileTrailFunc = CG_GrenadeTrail;
 		weaponInfo->wiTrailTime = 700;
@@ -1324,6 +1325,10 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 	}
 	if ( weaponNum == WP_FREEZE ) {	// minimods: icy glow
 		gun.customShader = cgs.media.iceShader;
+		trap_R_AddRefEntityToScene( &gun );
+	}
+	if ( weaponNum == WP_SMOKE ) {	// minimods: drifting fog, to tell it from the grenade launcher
+		gun.customShader = cgs.media.smokeGunShader;
 		trap_R_AddRefEntityToScene( &gun );
 	}
 
@@ -1874,6 +1879,7 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 #endif
 	case WP_GRENADE_LAUNCHER:
 	case WP_MINES:	// minimods
+	case WP_SMOKE:	// minimods
 		mod = cgs.media.dishFlashModel;
 		shader = cgs.media.grenadeExplosionShader;
 		sfx = cgs.media.sfx_rockexp;
@@ -2029,6 +2035,7 @@ void CG_MissileHitPlayer( int weapon, vec3_t origin, vec3_t dir, int entityNum )
 	switch ( weapon ) {
 	case WP_GRENADE_LAUNCHER:
 	case WP_MINES:	// minimods
+	case WP_SMOKE:	// minimods
 	case WP_ROCKET_LAUNCHER:
 	case WP_MIRV:	// minimods
 	case WP_PLASMAGUN:

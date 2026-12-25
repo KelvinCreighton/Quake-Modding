@@ -984,6 +984,23 @@ minimods: freeze gun (an icy shotgun: freezes who it hits for a moment)
 /* sounds */ ""
 	},
 
+/*QUAKED weapon_smokelauncher (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+minimods: smoke launcher (a grenade launcher whose explosions leave smoke)
+*/
+	{
+		"weapon_smokelauncher",
+		"sound/misc/w_pkup.wav",
+        { "models/weapons2/grenadel/grenadel.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_grenade",
+/* pickup */	"Smoke Launcher",
+		SMOKE_AMMO,
+		IT_WEAPON,
+		WP_SMOKE,
+/* precache */ "",
+/* sounds */ "sound/weapons/grenade/hgrenb1a.wav sound/weapons/grenade/hgrenb2a.wav"
+	},
+
 	// end of list marker
 	{NULL}
 };

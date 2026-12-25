@@ -358,6 +358,10 @@ def mirror_map(text):
 def edits(text):
     """Our changes to the map."""
     text = mirror_map(text)
+    # smoke launcher on the pillar nearest the crusher (A4) in every base
+    for x in (720, mx(720)):
+        for y in (-688, 1392):
+            text += '{\n"classname" "weapon_smokelauncher"\n"origin" "%d %d 160"\n}\n' % (x, y)
     return text
 
 

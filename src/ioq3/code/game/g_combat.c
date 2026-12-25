@@ -302,7 +302,14 @@ void body_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int d
 		return;
 	}
 
-	GibEntity( self, 0 );
+#ifndef MISSIONPACK
+	// minimods: what blew up the corpse, and who did it, for the gore
+	self->s.generic1 = meansOfDeath;
+	if ( self->client ) {
+		self->client->ps.generic1 = meansOfDeath;
+	}
+#endif
+	GibEntity( self, ( attacker && attacker->client ) ? attacker->s.number : ENTITYNUM_WORLD );
 }
 
 
@@ -638,6 +645,12 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 
 	// remove powerups
 	memset( self->client->ps.powerups, 0, sizeof(self->client->ps.powerups) );
+
+#ifndef MISSIONPACK
+	// minimods: tell the clients how they died, for the gore (cg_gore.c).
+	// The corpse keeps it; it's 0 again after respawning
+	self->client->ps.generic1 = meansOfDeath;
+#endif
 
 	// never gib in a nodrop
 	contents = trap_PointContents( self->r.currentOrigin, -1 );

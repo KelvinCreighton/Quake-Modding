@@ -85,6 +85,7 @@ const char *mcPaletteItems[] = {
 	"weapon_machinegun", "weapon_shotgun", "weapon_grenadelauncher", "weapon_rocketlauncher",
 	"weapon_lightning", "weapon_railgun", "weapon_plasmagun", "weapon_bfg",
 	"weapon_mines", "weapon_mirv", "weapon_swapgun", "weapon_freezegun",
+	"weapon_smokelauncher",
 	"ammo_bullets", "ammo_shells", "ammo_grenades", "ammo_rockets",
 	"ammo_lightning", "ammo_slugs", "ammo_cells", "ammo_bfg",
 	"item_health_small", "item_health", "item_health_large", "item_health_mega",

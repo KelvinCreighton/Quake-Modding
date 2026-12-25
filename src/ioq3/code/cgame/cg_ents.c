@@ -366,6 +366,11 @@ static void CG_Item( centity_t *cent ) {
 		trap_R_AddRefEntityToScene( &ent );
 		ent.customShader = 0;
 	}
+	if ( item->giType == IT_WEAPON && item->giTag == WP_SMOKE ) {	// minimods: drifting fog
+		ent.customShader = cgs.media.smokeGunShader;
+		trap_R_AddRefEntityToScene( &ent );
+		ent.customShader = 0;
+	}
 
 	if ( item->giType == IT_WEAPON && wi && wi->barrelModel ) {
 		refEntity_t	barrel;
@@ -1050,6 +1055,9 @@ static void CG_AddCEntity( centity_t *cent ) {
 	case ET_INVISIBLE:
 	case ET_PUSH_TRIGGER:
 	case ET_TELEPORT_TRIGGER:
+		break;
+	case ET_SMOKE:		// minimods
+		CG_Smoke( cent );
 		break;
 	case ET_GENERAL:
 		CG_General( cent );

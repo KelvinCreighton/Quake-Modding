@@ -246,6 +246,12 @@ void CG_AddFragment( localEntity_t *le ) {
 	vec3_t	newOrigin;
 	trace_t	trace;
 
+	// minimods: stuck to a wall for a moment
+	if ( ( le->leFlags & LEF_GORE ) && CG_GoreGibStuck( le ) ) {
+		trap_R_AddRefEntityToScene( &le->refEntity );
+		return;
+	}
+
 	if ( le->pos.trType == TR_STATIONARY ) {
 		// sink into the ground if near the removal time
 		int		t;
@@ -288,7 +294,9 @@ void CG_AddFragment( localEntity_t *le ) {
 		trap_R_AddRefEntityToScene( &le->refEntity );
 
 		// add a blood trail
-		if ( le->leBounceSoundType == LEBS_BLOOD ) {
+		if ( le->leBounceSoundType == LEBS_BLOOD && ( le->leFlags & LEF_GORE ) ) {
+			CG_GoreGibTrail( le );	// minimods
+		} else if ( le->leBounceSoundType == LEBS_BLOOD ) {
 			CG_BloodTrail( le );
 		}
 
@@ -300,6 +308,12 @@ void CG_AddFragment( localEntity_t *le ) {
 	// and floating levels
 	if ( CG_PointContents( trace.endpos, 0 ) & CONTENTS_NODROP ) {
 		CG_FreeLocalEntity( le );
+		return;
+	}
+
+	// minimods: splat, and maybe stick
+	if ( ( le->leFlags & LEF_GORE ) && CG_GoreGibHit( le, &trace ) ) {
+		trap_R_AddRefEntityToScene( &le->refEntity );
 		return;
 	}
 

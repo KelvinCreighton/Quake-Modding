@@ -389,6 +389,8 @@ typedef struct {
 	qboolean	spawning;				// the G_Spawn*() functions are valid
 	qboolean	minesPlaced;			// minimods: map has mine launcher pickups
 	qboolean	freezePlaced;			// minimods: map has freeze gun pickups
+	qboolean	smokePlaced;			// minimods: map has smoke launcher pickups
+	int			smokeUntil;				// minimods: no smoke clouds anywhere after this time
 	qboolean	swapPlaced;				// minimods: map has swap gun pickups
 	qboolean	mirvPlaced;				// minimods: map has MIRV launcher pickups
 	int			numSpawnVars;
@@ -528,6 +530,7 @@ gentity_t *fire_rocket (gentity_t *self, vec3_t start, vec3_t dir);
 gentity_t *fire_bfg (gentity_t *self, vec3_t start, vec3_t dir);
 gentity_t *fire_mirv (gentity_t *self, vec3_t start, vec3_t dir);
 gentity_t *fire_mine (gentity_t *self, vec3_t start, vec3_t dir);
+qboolean G_SmokeBetween( const vec3_t a, const vec3_t b );
 void G_MirvSplit( gentity_t *ent );
 gentity_t *fire_grapple (gentity_t *self, vec3_t start, vec3_t dir);
 #ifdef MISSIONPACK
@@ -724,6 +727,7 @@ extern	vmCvar_t	g_gravity;
 extern	vmCvar_t	g_speed;
 extern	vmCvar_t	mm_mines;
 extern	vmCvar_t	mm_freeze;
+extern	vmCvar_t	mm_smoke;
 extern	vmCvar_t	mm_swap;
 extern	vmCvar_t	mm_mirv;
 extern	vmCvar_t	mm_dropall;

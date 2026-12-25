@@ -1697,6 +1697,7 @@ static void PM_Weapon( void ) {
 		addTime = 100;
 		break;
 	case WP_GRENADE_LAUNCHER:
+	case WP_SMOKE:	// minimods
 		addTime = 800;
 		break;
 	case WP_ROCKET_LAUNCHER:

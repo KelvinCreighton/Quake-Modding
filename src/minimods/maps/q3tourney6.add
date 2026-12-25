@@ -38,3 +38,15 @@
 "classname" "weapon_freezegun"
 "origin" "-10 1392 160"
 }
+
+// Smoke launcher on pillar A4 (front row, far right), south base
+{
+"classname" "weapon_smokelauncher"
+"origin" "720 -688 160"
+}
+
+// Smoke launcher on pillar A4, north base
+{
+"classname" "weapon_smokelauncher"
+"origin" "720 1392 160"
+}

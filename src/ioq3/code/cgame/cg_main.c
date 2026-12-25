@@ -152,6 +152,7 @@ vmCvar_t 	cg_buildScript;
 vmCvar_t 	cg_forceModel;
 vmCvar_t	cg_paused;
 vmCvar_t	cg_blood;
+vmCvar_t	mm_gore;
 vmCvar_t	cg_predictItems;
 vmCvar_t	cg_deferPlayers;
 vmCvar_t	cg_drawTeamOverlay;
@@ -285,6 +286,8 @@ static cvarTable_t cvarTable[] = {
 	{ &cg_buildScript, "com_buildScript", "0", 0 },	// force loading of all possible data amd error on failures
 	{ &cg_paused, "cl_paused", "0", CVAR_ROM },
 	{ &cg_blood, "com_blood", "1", CVAR_ARCHIVE },
+	// minimods: 1 = every weapon kills in its own way, liquid blood (cg_gore.c), 0 = normal
+	{ &mm_gore, "mm_gore", "1", CVAR_ARCHIVE },
 	{ &cg_synchronousClients, "g_synchronousClients", "0", CVAR_SYSTEMINFO },
 #ifdef MISSIONPACK
 	{ &cg_redTeamName, "g_redteam", DEFAULT_REDTEAM_NAME, CVAR_ARCHIVE | CVAR_SERVERINFO | CVAR_USERINFO },
@@ -881,6 +884,13 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.regenShader = trap_R_RegisterShader("powerups/regen" );
 	cgs.media.mirvShader = trap_R_RegisterShader( "minimods/mirvGlow" );
 	cgs.media.iceShader = trap_R_RegisterShader( "minimods/ice" );
+	cgs.media.smokeShader = trap_R_RegisterShader( "minimods/smoke" );
+	cgs.media.smokeGunShader = trap_R_RegisterShader( "minimods/smokeGun" );
+	cgs.media.bloodDecalShader = trap_R_RegisterShader( "minimods/bloodDecal" );
+	cgs.media.bloodDropShader = trap_R_RegisterShader( "minimods/bloodDrop" );
+	cgs.media.bloodDripShader = trap_R_RegisterShader( "minimods/bloodDrip" );
+	cgs.media.bloodScreenShader = trap_R_RegisterShaderNoMip( "minimods/bloodScreen" );
+	cgs.media.charredShader = trap_R_RegisterShader( "minimods/charred" );
 	cgs.media.hastePuffShader = trap_R_RegisterShader("hasteSmokePuff" );
 
 #ifdef MISSIONPACK

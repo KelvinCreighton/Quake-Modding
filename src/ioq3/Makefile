@@ -2598,6 +2598,8 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/bg_misc.o \
   $(B)/$(BASEGAME)/cgame/bg_mc.o \
   $(B)/$(BASEGAME)/cgame/cg_mc.o \
+  $(B)/$(BASEGAME)/cgame/cg_smoke.o \
+  $(B)/$(BASEGAME)/cgame/cg_gore.o \
   $(B)/$(BASEGAME)/cgame/bg_pmove.o \
   $(B)/$(BASEGAME)/cgame/bg_slidemove.o \
   $(B)/$(BASEGAME)/cgame/bg_lib.o \

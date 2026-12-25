@@ -49,3 +49,92 @@ minimods/ice
 		tcMod scroll 0.05 0.02
 	}
 }
+
+// Smoke launcher: one puff of its clouds (color and fading come from cg_smoke.c)
+minimods/smoke
+{
+	cull none
+	{
+		map gfx/misc/smokepuff3.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+// Smoke launcher: Quake 3's fog clouds drifting over the gun and its pickup
+minimods/smokeGun
+{
+	{
+		map textures/liquids/kc_fogcloud3.tga
+		blendfunc GL_ONE GL_ONE
+		rgbGen const ( 0.15 0.15 0.15 )
+		tcGen environment
+		tcMod scroll 0.1 0.05
+	}
+}
+
+// Gore (cg_gore.c): stains on surfaces
+minimods/bloodDecal
+{
+	nopicmip
+	polygonOffset
+	{
+		clampmap gfx/damage/blood_stain.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+// Gore: drops in the air
+minimods/bloodDrop
+{
+	cull none
+	{
+		map $whiteimage
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+// Gore: blood running down walls
+minimods/bloodDrip
+{
+	cull none
+	polygonOffset
+	{
+		map $whiteimage
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+// Gore: blood on the screen
+minimods/bloodScreen
+{
+	nopicmip
+	{
+		clampmap gfx/damage/blood_stain.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+// Gore: burnt black, with a little glow left in the cracks
+minimods/charred
+{
+	{
+		map models/gibs/gibs.jpg
+		rgbGen const ( 0.09 0.08 0.08 )
+	}
+	{
+		map textures/liquids/kc_fogcloud3.tga
+		blendfunc GL_DST_COLOR GL_ONE
+		rgbGen wave sin 0.35 0.25 0 0.7
+		tcMod scale 2 2
+	}
+}

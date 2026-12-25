@@ -232,7 +232,9 @@ typedef enum {
 	LEF_PUFF_DONT_SCALE  = 0x0001,			// do not scale size over time
 	LEF_TUMBLE			 = 0x0002,			// tumble over time, used for ejecting shells
 	LEF_SOUND1			 = 0x0004,			// sound 1 for kamikaze
-	LEF_SOUND2			 = 0x0008			// sound 2 for kamikaze
+	LEF_SOUND2			 = 0x0008,			// sound 2 for kamikaze
+	LEF_GORE			 = 0x0010,			// minimods: gib from cg_gore.c
+	LEF_BURNT			 = 0x0020			// minimods: and it's burnt
 } leFlag_t;
 
 typedef enum {
@@ -764,6 +766,13 @@ typedef struct {
 	qhandle_t	regenShader;
 	qhandle_t	mirvShader;				// minimods: glow on the MIRV launcher and rocket
 	qhandle_t	iceShader;				// minimods: frozen players and the freeze gun
+	qhandle_t	smokeShader;			// minimods: smoke launcher clouds
+	qhandle_t	smokeGunShader;			// minimods: smoke launcher
+	qhandle_t	bloodDecalShader;		// minimods: cg_gore.c
+	qhandle_t	bloodDropShader;
+	qhandle_t	bloodDripShader;
+	qhandle_t	bloodScreenShader;
+	qhandle_t	charredShader;
 	qhandle_t	battleSuitShader;
 	qhandle_t	battleWeaponShader;
 	qhandle_t	hastePuffShader;
@@ -1150,6 +1159,7 @@ extern	vmCvar_t 		cg_forceModel;
 extern	vmCvar_t 		cg_buildScript;
 extern	vmCvar_t		cg_paused;
 extern	vmCvar_t		cg_blood;
+extern	vmCvar_t		mm_gore;
 extern	vmCvar_t		cg_predictItems;
 extern	vmCvar_t		cg_deferPlayers;
 extern	vmCvar_t		cg_drawFriend;
@@ -1692,6 +1702,25 @@ extern qboolean		initparticles;
 int CG_NewParticleArea ( int num );
 
 //
+// cg_gore.c (minimods gore)
+extern	localEntity_t	cg_activeLocalEntities;
+void		CG_FragmentBounceSound( localEntity_t *le, trace_t *trace );
+void		CG_AddGore( void );
+void		CG_DrawGoreScreen( void );
+void		CG_GoreDeath( centity_t *cent, int killer );
+qboolean	CG_GoreGibPlayer( centity_t *cent, int killer );
+void		CG_GoreHit( const vec3_t origin, int entityNum );
+void		CG_GoreCorpse( centity_t *cent, refEntity_t *legs, refEntity_t *torso, refEntity_t *head );
+void		CG_GoreGibTrail( localEntity_t *le );
+qboolean	CG_GoreGibHit( localEntity_t *le, trace_t *tr );
+qboolean	CG_GoreGibStuck( localEntity_t *le );
+
+// cg_smoke.c (minimods smoke launcher)
+void		CG_Smoke( centity_t *cent );
+void		CG_SmokeNewFrame( void );
+void		CG_DrawSmokeView( void );
+qboolean	CG_SmokeBetween( const vec3_t a, const vec3_t b );
+
 // cg_mc.c (minimods Map Creator)
 //
 void		CG_MC_Init( void );
