@@ -1092,8 +1092,9 @@ static void G_MirvRelease( gentity_t *ent, vec3_t origin, vec3_t normal ) {
 		mini->classname = "mirv_mini";
 		mini->s.weapon = WP_MIRV;
 		mini->s.generic1 = 1;		// small rocket (cgame draws it smaller)
-		mini->damage = MIRV_MINI_DAMAGE;
-		mini->splashDamage = MIRV_MINI_DAMAGE;
+		// (ent->damage is more than MIRV_DAMAGE when it was fired with quad damage)
+		mini->damage = MIRV_MINI_DAMAGE * ent->damage / MIRV_DAMAGE;
+		mini->splashDamage = mini->damage;
 		mini->splashRadius = MIRV_MINI_RADIUS;
 		mini->s.pos.trType = TR_GRAVITY;
 		mini->s.pos.trDuration = MIRV_MINI_GRAVITY;

@@ -884,6 +884,8 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.regenShader = trap_R_RegisterShader("powerups/regen" );
 	cgs.media.mirvShader = trap_R_RegisterShader( "minimods/mirvGlow" );
 	cgs.media.iceShader = trap_R_RegisterShader( "minimods/ice" );
+	cgs.media.icePatchShader = trap_R_RegisterShader( "minimods/icePatch" );
+	cgs.media.iceCrystalShader = trap_R_RegisterShader( "minimods/iceCrystal" );
 	cgs.media.frostShader = trap_R_RegisterShaderNoMip( "minimods/frost" );
 	cgs.media.swapSightShader = trap_R_RegisterShader( "minimods/swapSight" );
 	cgs.media.swapBeamShader = trap_R_RegisterShader( "minimods/swapBeam" );

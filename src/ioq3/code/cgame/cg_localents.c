@@ -29,6 +29,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define	MAX_LOCAL_ENTITIES	1024	// minimods: was 512
 localEntity_t	cg_localEntities[MAX_LOCAL_ENTITIES];
 localEntity_t	cg_activeLocalEntities;		// double linked list
+static int		localEntitiesTooMany;	// minimods
 localEntity_t	*cg_freeLocalEntities;		// single linked list
 
 /*
@@ -825,6 +826,15 @@ CG_AddLocalEntities
 void CG_AddLocalEntities( void ) {
 	localEntity_t	*le, *next;
 
+	// minimods: more than the engine can draw: the oldest pieces go
+	for ( le = cg_activeLocalEntities.prev ; localEntitiesTooMany > 0 && le != &cg_activeLocalEntities ; le = next ) {
+		next = le->prev;
+		if ( le->leType == LE_FRAGMENT ) {
+			CG_FreeLocalEntity( le );
+			localEntitiesTooMany--;
+		}
+	}
+
 	// walk the list backwards, so any new local entities generated
 	// (trails, marks, etc) will be present this frame
 	le = cg_activeLocalEntities.prev;
@@ -895,6 +905,45 @@ void CG_AddLocalEntities( void ) {
 	}
 }
 
+// minimods: this many effects didn't fit in the picture
+void CG_LocalEntitiesTooMany( int num ) {
+	localEntitiesTooMany = num > 0 ? num + 16 : 0;
+}
 
+/*
+============
+CG_PutRefEntity
 
+minimods: every trap_R_AddRefEntityToScene comes through here. The engine draws at most
+MAX_REFENTITIES models and sprites in a frame, and drops the rest without a word. Your gun
+and the 3D icons in the status bar come last, so when there was a lot of gore, they were
+gone. Now effects can't use the last REFENTITIES_KEPT.
+============
+*/
+#undef trap_R_AddRefEntityToScene
+#define REFENTITIES_KEPT	120
 
+static int	refEntities, refEntityLimit = MAX_REFENTITIES, refEntitiesDropped;
+
+void CG_PutRefEntity( const refEntity_t *re ) {
+	if ( refEntities >= refEntityLimit ) {
+		refEntitiesDropped++;
+		return;
+	}
+	refEntities++;
+	trap_R_AddRefEntityToScene( re );
+}
+
+void CG_RefEntityFrame( void ) {
+	refEntities = refEntitiesDropped = 0;
+	refEntityLimit = MAX_REFENTITIES;
+}
+
+void CG_RefEntityRoom( qboolean effects ) {
+	refEntityLimit = effects ? MAX_REFENTITIES - REFENTITIES_KEPT : MAX_REFENTITIES;
+}
+
+// how many didn't fit in this frame
+int CG_RefEntitiesDropped( void ) {
+	return refEntitiesDropped;
+}

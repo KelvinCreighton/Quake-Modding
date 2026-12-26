@@ -2098,10 +2098,10 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 		sfx = 0;
 		radius = 4;
 		break;
-	case WP_FREEZE:	// minimods: small icy puffs and frost spots
+	case WP_FREEZE:	// minimods: small icy puffs (and ice: CG_IceHit)
 		mod = cgs.media.ringFlashModel;
 		shader = cgs.media.plasmaExplosionShader;
-		mark = cgs.media.energyMarkShader;
+		mark = 0;
 		sfx = 0;
 		radius = 4;
 		break;
@@ -2166,6 +2166,9 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 	//
 	// impact mark
 	//
+	if ( !mark ) {		// minimods
+		return;
+	}
 	alphaFade = (mark == cgs.media.energyMarkShader);	// plasma fades alpha, all others fade color
 	if ( weapon == WP_RAILGUN || weapon == WP_SWAP ) {
 		const float	*color;
@@ -2269,6 +2272,9 @@ static void CG_ShotgunPellet( vec3_t start, vec3_t end, int skipNum, int weapon 
 			CG_MissileHitWall( weapon, 0, tr.endpos, tr.plane.normal, IMPACTSOUND_METAL );
 		} else {
 			CG_MissileHitWall( weapon, 0, tr.endpos, tr.plane.normal, IMPACTSOUND_DEFAULT );
+		}
+		if ( weapon == WP_FREEZE ) {	// minimods
+			CG_IceHit( &tr );
 		}
 	}
 }

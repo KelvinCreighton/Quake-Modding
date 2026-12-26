@@ -48,6 +48,7 @@ This is called at startup and for tournement restarts
 void	CG_InitMarkPolys( void ) {
 	int		i;
 
+	CG_IceClear();		// minimods
 	memset( cg_markPolys, 0, sizeof(cg_markPolys) );
 
 	cg_activeMarkPolys.nextMark = &cg_activeMarkPolys;
@@ -239,6 +240,7 @@ void CG_BreakMarks( int chunk, const byte *lost, const vec3_t mins, const vec3_t
 		}
 	}
 	CG_GoreLost( chunk, lost );
+	CG_IceLost( chunk, lost );
 }
 
 

@@ -778,6 +778,7 @@ typedef struct {
 	qhandle_t	bloodDropShader;
 	qhandle_t	bloodDripShader;
 	qhandle_t	bloodScreenShader;
+	qhandle_t	icePatchShader, iceCrystalShader;	// minimods: what the freeze gun leaves on the map
 	qhandle_t	frostShader;			// minimods: on your screen while frozen
 	qhandle_t	swapSightShader;		// minimods: players seen through walls
 	qhandle_t	swapBeamShader;			// minimods: swap gun
@@ -1417,6 +1418,7 @@ void	CG_ImpactMark( qhandle_t markShader,
 void	CG_InitLocalEntities( void );
 localEntity_t	*CG_AllocLocalEntity( void );
 void	CG_AddLocalEntities( void );
+void	CG_LocalEntitiesTooMany( int num );		// minimods
 
 //
 // cg_effects.c
@@ -1615,6 +1617,11 @@ qhandle_t	trap_R_RegisterShaderNoMip( const char *name );			// returns all white
 // Nothing is drawn until R_RenderScene is called.
 void		trap_R_ClearScene( void );
 void		trap_R_AddRefEntityToScene( const refEntity_t *re );
+void		CG_PutRefEntity( const refEntity_t *re );	// minimods: counts them, see cg_localents.c
+#define trap_R_AddRefEntityToScene	CG_PutRefEntity
+void		CG_RefEntityFrame( void );				// minimods
+void		CG_RefEntityRoom( qboolean effects );
+int			CG_RefEntitiesDropped( void );
 
 // polys are intended for simple wall marks, not really for doing
 // significant construction
@@ -1742,6 +1749,10 @@ int			CG_MarkFragments( int numPoints, const vec3_t *points, const vec3_t projec
 qboolean	CG_BreakOnLost( int chunk, const byte *lost, const vec3_t point );
 void		CG_BreakMarks( int chunk, const byte *lost, const vec3_t mins, const vec3_t maxs );
 void		CG_GoreLost( int chunk, const byte *lost );
+void		CG_IceClear( void );		// minimods: cg_ice.c
+void		CG_IceHit( const trace_t *hit );
+void		CG_IceLost( int chunk, const byte *lost );
+void		CG_AddIce( void );
 void		CG_Spider( centity_t *cent );
 void		CG_SpiderBits( const vec3_t origin );
 void		CG_GoreRegisterBody( const char *modelName );

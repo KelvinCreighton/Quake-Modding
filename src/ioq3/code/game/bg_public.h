@@ -304,9 +304,9 @@ typedef enum {
 #define SPAWN_TELEPORTS		0		// minimods: personal teleporters everyone spawns with (0 = none)
 
 // minimods: every BFG shot pushes the shooter backwards
-#define BFG_RECOIL			500		// speed per shot (5 shots a second; running: 320)
+#define BFG_RECOIL			400		// speed per shot (5 shots a second; running: 320)
 #define BFG_RECOIL_UP		0.25f	// how much of that lifts you when you aim down (0.32 or more: you can fly)
-#define BFG_RECOIL_VIEW		6		// degrees the view jerks up (your aim stays where it was)
+#define BFG_RECOIL_VIEW		5		// degrees the view jerks up (your aim stays where it was)
 
 // minimods: mechanical spiders come out of the map where it breaks (mm_spiders); they explode like a mine
 #define SPIDER_CHANCE		0.05f	// of one for every piece that breaks off...
@@ -369,6 +369,7 @@ enum { SPIDER_HATCHING, SPIDER_RUNNING, SPIDER_LEAPING, SPIDER_GONE };
 #define SMOKE_FLY_TIME		10000	// ms before it goes off without touching anything
 
 // minimods: how much of the map an explosion breaks, in % of a second of the lightning gun (g_break.c)
+#define BREAK_QUAD			3		// all of these with quad damage, and the lightning gun
 #define ROCKET_BREAK		3.125f
 #define MINE_BREAK			3.125f	// and spiders
 #define BFG_BREAK			1.25f

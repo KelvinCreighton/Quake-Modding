@@ -212,6 +212,7 @@ CRUSHER = "weapon_bfg weapon_lightning"  # these take turns on the crusher
 MEGA = "item_health_mega item_quad"     # the walled rooms halfway take turns between these
 BACK = "holdable_medkit item_haste"     # behind the portal of each lower level these take turns
 BACK_Y = -1390                          # (south one)
+BACK_HEALTH = 80                        # a health on either side of it, this far away
 HEALTH = "A1 A7 F1 F7"             # two small healths each, like id's in A3
 # id's items that are taken out (the guns are put back by SPOTS)
 REMOVE = {"weapon_railgun", "weapon_rocketlauncher", "ammo_bfg", "ammo_rockets", "ammo_bullets"}
@@ -747,6 +748,8 @@ def edits(text):
             text += '{\n"classname" "item_health"\n"origin" "%d %d 24"\n}\n' % (x + dx, y)
     for y in (BACK_Y, 2 * GAP_MIDDLE - BACK_Y):
         text += '{\n"classname" "%s"\n"items" "%s"\n"origin" "%d %d %d"\n}\n' % (BACK.split()[0], BACK, PORTAL_X, y, LOWER_Z)
+        for dx in (-BACK_HEALTH, BACK_HEALTH):
+            text += '{\n"classname" "item_health"\n"origin" "%d %d %d"\n}\n' % (PORTAL_X + dx, y, LOWER_Z)
     for s in SKULLS:
         text += '{\n"classname" "misc_repairskull"\n"origin" "%d %d %d"\n"angle" "%d"\n}\n' % s
     return second_platforms(portals(lower_levels(text)))

@@ -233,6 +233,32 @@ minimods/xray
 	}
 }
 
+// Freeze gun: ice on the map (cg_ice.c, src/tools/make_ice.py)
+minimods/icePatch
+{
+	cull none
+	polygonOffset
+	{
+		clampmap gfx/minimods/ice_patch.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+minimods/iceCrystal
+{
+	cull none
+	sort 10
+	{
+		map $whiteimage
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+		depthWrite
+	}
+}
+
 // Freeze gun: ice on your screen while you're frozen (src/tools/make_frost.py)
 minimods/frost
 {

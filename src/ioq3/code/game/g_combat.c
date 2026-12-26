@@ -80,19 +80,18 @@ void TossClientItems( gentity_t *self ) {
 	int			i;
 	gentity_t	*drop;
 
-	// minimods: drop every weapon (even empty ones), spread out in a circle.
-	// Each keeps the ammo its owner had: count = ammo, or -1 for "no ammo"
-	// (see Pickup_Weapon).
+	// minimods: drop every weapon that has ammo, spread out in a circle.
+	// Each keeps the ammo its owner had: count = ammo (see Pickup_Weapon)
 	if ( mm_dropall.integer ) {
 		int		count = 0, n = 0, ammo;
 
 		for ( i = WP_SHOTGUN ; i < WP_NUM_WEAPONS ; i++ ) {
-			if ( self->client->ps.stats[STAT_WEAPONS] & ( 1 << i ) ) {
+			if ( ( self->client->ps.stats[STAT_WEAPONS] & ( 1 << i ) ) && self->client->ps.ammo[i] ) {
 				count++;
 			}
 		}
 		for ( i = WP_SHOTGUN ; i < WP_NUM_WEAPONS ; i++ ) {
-			if ( self->client->ps.stats[STAT_WEAPONS] & ( 1 << i ) ) {
+			if ( ( self->client->ps.stats[STAT_WEAPONS] & ( 1 << i ) ) && self->client->ps.ammo[i] ) {
 				drop = Drop_Item( self, BG_FindItemForWeapon( i ), n * 360.0f / count );
 				ammo = self->client->ps.ammo[i];
 				drop->count = ammo > 0 ? ammo : -1;

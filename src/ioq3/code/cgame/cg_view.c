@@ -828,15 +828,20 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	}
 
 	// build the render lists
+	CG_RefEntityFrame();	// minimods
 	CG_SmokeNewFrame();		// minimods
 	if ( !cg.hyperspace ) {
 		CG_AddBreakable();				// minimods
 		CG_AddPacketEntities();			// adter calcViewValues, so predicted player state is correct
+		CG_RefEntityRoom( qtrue );		// minimods
 		CG_AddMarks();
 		CG_AddParticles ();
 		CG_AddLocalEntities();
 		CG_AddGore();			// minimods
+		CG_AddIce();			// minimods
 		CG_AddSwapBeams();		// minimods
+		CG_LocalEntitiesTooMany( CG_RefEntitiesDropped() );
+		CG_RefEntityRoom( qfalse );
 	}
 	CG_AddViewWeapon( &cg.predictedPlayerState );
 

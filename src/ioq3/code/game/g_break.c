@@ -9,7 +9,7 @@
 
 #define BREAK_HITS			1			// shots of the lightning gun for one piece
 #define BREAK_CRACK			0.6f		// chance that a piece takes a neighbour halfway with it
-#define BREAK_EXTRA			4			// every piece takes this many others with it (twice that with quad damage)...
+#define BREAK_EXTRA			4			// every piece takes this many others with it (BREAK_QUAD times as many pieces with quad damage)...
 #define BREAK_SPREAD		44			// ...this close to where the beam lands
 #define BREAK_SEND			6			// most config strings per frame: more at once and players lose the connection
 #define BREAK_FALL_MAX		900			// bigger parts than this don't fall
@@ -729,8 +729,8 @@ void G_BreakShot( const vec3_t point, vec3_t dir, gentity_t *attacker, int power
 		// more, close to it: the beam makes a hole that you can walk through
 		codes[0] = BRK_CODE( c, piece );
 		num = 1;
-		for ( extra = BREAK_EXTRA * power ; extra > 0 && num < ARRAY_LEN( codes ) ; extra-- ) {
-			best = BREAK_SPREAD * BREAK_SPREAD;
+		for ( extra = ( BREAK_EXTRA + 1 ) * power - 1 ; extra > 0 && num < ARRAY_LEN( codes ) ; extra-- ) {
+			best = BREAK_SPREAD * BREAK_SPREAD * ( power > 1 ? 2 : 1 );
 			piece = -1;
 			for ( i = 0 ; i < brk.chunk[c].numPieces ; i++ ) {
 				int		k;
@@ -781,7 +781,7 @@ void G_BreakBlast( const vec3_t origin, gentity_t *attacker, float percent ) {
 		return;
 	}
 	if ( attacker && attacker->client && attacker->client->ps.powerups[PW_QUAD] > level.time ) {
-		pieces *= 2;
+		pieces *= BREAK_QUAD;
 	}
 	// 3.125 pieces: 3, and sometimes 4
 	if ( random() < pieces - (int)pieces ) {

@@ -23,7 +23,7 @@ setting (a *cvar*) that you can change in the console (press `~`).
 | Fast rockets    | (always on)     |         | The rocket launcher fires a rocket every 0.36 seconds, 2.25 times as fast as in Quake 3 (`ROCKET_FIRE_TIME` in `bg_public.h`). |
 | Guided rockets  | `mm_guided`     | 1 (on)  | Your rocket launcher rockets steer to where you point the mouse, all of them at once. They turn gradually (at most 150 degrees per second), so they lag behind the mouse, then follow the line you are pointing along. They fly straight on while you are dead or frozen. MIRV rockets are not guided. Tuning: `GUIDED_*` in `game/bg_public.h`, code: `G_GuideRocket()` in `game/g_missile.c`. |
 | Black hole BFG  | `mm_blackhole`  | 1 (on)  | BFG balls fly at half speed (1000 instead of 2000) and pull every player towards them while they fly, by the inverse square law: twice as close = 4 times the pull (875 units/s² at 200 units, about normal gravity; capped at 3000 right next to it; nothing past 1200 units). Strong pulls switch off floor friction so you actually slide in. The shooter only gets pulled 0.6 s after firing. **Crouch** (`c`) to brace yourself: only half the pull, but you move at a quarter of running speed, turn slowly (`CROUCH_TURN` in `bg_public.h`, 35% mouse speed) and can't shoot (also when there's no black hole around). You can only crouch on the ground and while you're not shooting. It works in the air too. Falling and jumping stay normal, and bots don't use it. Setting: `BRACE_PULL`. Settings: `BLACKHOLE_*` in `bg_public.h`; code: `G_BlackHolePull()` in `g_missile.c`. |
-| Drop all        | `mm_dropall`    | 1 (on)  | When you die you drop every weapon you carry (not just the one in your hand), spread in a circle. Each keeps exactly the ammo you had, so an empty gun is still empty when picked up. Gauntlet and machine gun don't drop (everyone spawns with those). Your personal teleporters drop too, as one pickup carrying all of them. Off = normal Quake 3 (only the weapon in your hand, with default ammo). |
+| Drop all        | `mm_dropall`    | 1 (on)  | When you die you drop every weapon you carry (not just the one in your hand), spread in a circle. Each keeps exactly the ammo you had; guns without ammo are not dropped. Gauntlet and machine gun don't drop (everyone spawns with those). Your personal teleporters drop too, as one pickup carrying all of them. Off = normal Quake 3 (only the weapon in your hand, with default ammo). |
 | Gore            | `mm_gore`       | 1 (on)  | Every weapon kills in its own way, and blood acts like a liquid: it flies, splashes, runs down walls, spreads into pools and dries dark. Step in a pool and you leave bloody footprints; stand too close and it lands on your screen. See the list below. `0` = normal Quake 3 blood. |
 
 Type e.g. `mm_mines 0` in the console to turn one off. Switches are saved,
@@ -151,7 +151,7 @@ make space (`base_platform()`, `second_platforms()`, `room_out()` in the script.
 They run between two walls, open at the top, with a gap at
 each end where you get on. Halfway is a walled room with the teleporter and a spot that takes
 turns between the mega health (next item 35 seconds after somebody takes it) and quad
-damage (120 seconds).
+damage (120 seconds; your guns hurt players 3 times as much and break 3 times as much of the map).
 Nobody can stand on the walls: you slide off (`textures/minimods/slideroof` and
 `PM_SlideTip()`). The bottom is open: miss the platform and you fall. It's built by
 `tunnel()` in the script.
@@ -173,13 +173,14 @@ the other base, like the ones in q3ctf4 (blue in the south, red in the north). T
 `portals()` in `src/maps/mm_t6copy.py`.
 
 Behind each portal is a spot that takes turns between a medkit (the syringe: carry it, and use
-it with the "use item" key to get back to full health) and haste (`BACK` in the script).
+it with the "use item" key to get back to full health) and haste (`BACK` in the script), with a
+health on either side of it.
 
 ## Breakable map: explosions
 
 Explosions break the map too. In % of what the lightning gun breaks in a second (about 100
 pieces): rockets, mines and spiders 3.125, the MIRV 3.125 where it splits and 0.625 for each
-small rocket, the BFG 1.25 (parts of a piece are a chance of one). Twice that with quad damage. Settings: `*_BREAK` in `game/bg_public.h`,
+small rocket, the BFG 1.25 (parts of a piece are a chance of one). 3 times that with quad damage (`BREAK_QUAD`). Settings: `*_BREAK` in `game/bg_public.h`,
 code: `G_BreakBlast()` in `game/g_break.c`.
 
 ## Breakable map: the lightning gun
@@ -235,6 +236,14 @@ at the end of its script like `mm_t6copy.py` does.
 - Seeing through walls: `CG_AddSwapSight()` in `cg_players.c` draws the glow, `G_SwapSight()` in
   `g_main.c` makes the server send players who are out of sight.
 - Client side (`cgame/`): purple color in `CG_RailColor()` in `cg_weapons.c`.
+
+## Freeze gun: ice on the map
+
+A pellet that hits the map instead of a player leaves a patch of ice with a few crystals on it:
+on floors, walls and ceilings, and on the moving platforms (it moves along). Keep shooting at
+the same place and it builds up. It melts after 20 seconds, and goes when that part of the map
+breaks off. It's only something to look at: you don't slip on it. Code: `cgame/cg_ice.c`
+(settings at the top), the picture is made by `src/tools/make_ice.py`.
 
 ## Freeze gun: where the code is
 

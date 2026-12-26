@@ -1655,7 +1655,10 @@ static void PM_FinishWeaponChange( void ) {
 	}
 
 	if ( !( pm->ps->stats[STAT_WEAPONS] & ( 1 << weapon ) ) ) {
-		weapon = WP_NONE;
+		weapon = pm->ps->weapon;	// minimods: keep the old gun rather than empty hands
+		if ( !( pm->ps->stats[STAT_WEAPONS] & ( 1 << weapon ) ) ) {
+			weapon = WP_NONE;
+		}
 	}
 
 	pm->ps->weapon = weapon;
