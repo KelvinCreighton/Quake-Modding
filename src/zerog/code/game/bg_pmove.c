@@ -1891,16 +1891,20 @@ static qboolean PM_Fits( int down, const vec3_t at ) {
 
 /*
 Down is somewhere else now: turn the player round, if they fit. Two ways to do it:
-walk: a step over the edge between two floors. You go on looking ahead, so in the world the view
-      turns with you (the client smooths that, CG_GravityView)
+walk: a step over the edge between two floors. You go on walking ahead: yaw and roll follow the new
+      floor. Looking up or down is left to the player: the view stays where it was, so walking up
+      a wall you look at the wall, your new floor, until you move the mouse up yourself
 fall: you keep looking at the same thing, and only roll
+(the client smooths what does turn, CG_GravView)
 */
+#define TURN_PITCH	87.5f		// as far as PM_UpdateViewAngles lets you look up and down, almost
+
 static void PM_Turn( int to ) {
 	static const float	try1[] = { 0, 1, 3, 6, 9.5f, 13, 18, -5, -10, -17.5f };
 	static const float	try2[] = { 0, 3, 8, 14 };
 	int			from = pm->ps->stats[STAT_DOWN];
 	const float	*upOld = bg_gravAxis[from][2], *upNew = bg_gravAxis[to][2];
-	vec3_t		at, end, look, head, v, angles;
+	vec3_t		at, end, look, head, eyes, v, angles;
 	float		h, k;
 	trace_t		tr;
 	qboolean	walk = qfalse;
@@ -1934,6 +1938,7 @@ static void PM_Turn( int to ) {
 
 	VectorCopy( pm->ps->viewangles, angles );
 	if ( walk ) {
+		BG_AngleVectors( from, angles, eyes, NULL, NULL );
 		VectorSet( look, 0, angles[YAW], 0 );
 		BG_AngleVectors( from, look, look, NULL, NULL );
 		// what was up is ahead now, and what was ahead is...
@@ -1943,6 +1948,9 @@ static void PM_Turn( int to ) {
 		VectorMA( look, -k, upNew, look );
 		VectorMA( look, h, upNew, look );
 		VectorMA( look, -k, upOld, look );
+		// with that yaw, the pitch that comes closest to what they were looking at. (Past straight
+		// up or down there's nothing: that's where the view has to give way)
+		angles[PITCH] = -atan2( DotProduct( eyes, upNew ), DotProduct( eyes, look ) ) * 180 / M_PI;
 		BG_ToLocal( to, look, look );
 		angles[YAW] = atan2( look[1], look[0] ) * 180 / M_PI;
 	} else {
@@ -1956,11 +1964,11 @@ static void PM_Turn( int to ) {
 		angles[YAW] = atan2( v[1], v[0] ) * 180 / M_PI;
 		k = k > 1 ? 1 : k < -1 ? -1 : k;
 		angles[PITCH] = -atan2( k, sqrt( 1 - k * k ) ) * 180 / M_PI;
-		if ( angles[PITCH] > 85 ) {
-			angles[PITCH] = 85;
-		} else if ( angles[PITCH] < -85 ) {
-			angles[PITCH] = -85;
-		}
+	}
+	if ( angles[PITCH] > TURN_PITCH ) {
+		angles[PITCH] = TURN_PITCH;
+	} else if ( angles[PITCH] < -TURN_PITCH ) {
+		angles[PITCH] = -TURN_PITCH;
 	}
 	VectorCopy( at, pm->ps->origin );
 	pm->ps->stats[STAT_DOWN] = to;

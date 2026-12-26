@@ -10,7 +10,8 @@ itself. (Or `./play.sh zerog +map zero_g`.)
 ## Which way is down
 
 - **Follow the arrows.** Where glowing arrows run up a curve, keep walking: the wall becomes the
-  floor and your view rolls along.
+  floor. Your view rolls and turns along with it, but looking up is yours: move the mouse up
+  as you walk up the wall.
 - **Every direction has its own colour**, on lines, arrows and lamps. The rim of your screen
   has the colour of your own floor.
 - **Gravity belongs to the place.** Jump far enough and you land on another floor. Rockets fly
