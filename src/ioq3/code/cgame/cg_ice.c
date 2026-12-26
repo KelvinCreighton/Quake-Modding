@@ -296,9 +296,14 @@ void CG_IceHit( const trace_t *hit ) {
 }
 
 // pieces of the map went away, and the ice on them
-void CG_IceLost( int chunk, const byte *lost ) {
+void CG_IceLost( int chunk, const byte *lost, const vec3_t mins, const vec3_t maxs ) {
 	int		i, j;
-	vec3_t	mid;
+	vec3_t	mid, lo, hi;
+
+	for ( i = 0 ; i < 3 ; i++ ) {
+		lo[i] = mins[i] - 2;
+		hi[i] = maxs[i] + 2;
+	}
 
 	for ( i = 0 ; i < MAX_ICE ; i++ ) {
 		if ( patches[i].id && patches[i].id == bg_ice[patches[i].spot].id && bg_ice[patches[i].spot].entity == ENTITYNUM_WORLD ) {
@@ -306,7 +311,7 @@ void CG_IceLost( int chunk, const byte *lost ) {
 			for ( j = 0 ; j < patches[i].numVerts ; j++ ) {
 				VectorMA( mid, 1.0f / patches[i].numVerts, patches[i].xyz[j], mid );
 			}
-			if ( CG_BreakOnLost( chunk, lost, mid ) ) {
+			if ( BoundsIntersectPoint( lo, hi, mid ) && CG_BreakOnLost( chunk, lost, mid ) ) {
 				patches[i].id = 0;
 				spotDrawn[patches[i].spot] = 0;		// again when it's hit again
 			}
@@ -314,7 +319,7 @@ void CG_IceLost( int chunk, const byte *lost ) {
 	}
 	for ( i = 0 ; i < MAX_CRYSTALS ; i++ ) {
 		if ( crystals[i].id && bg_ice[crystals[i].spot].entity == ENTITYNUM_WORLD
-			&& CG_BreakOnLost( chunk, lost, crystals[i].origin ) ) {
+			&& BoundsIntersectPoint( lo, hi, crystals[i].origin ) && CG_BreakOnLost( chunk, lost, crystals[i].origin ) ) {
 			crystals[i].id = 0;
 		}
 	}
@@ -523,9 +528,8 @@ void CG_AddIce( void ) {
 			continue;
 		}
 		VectorAdd( p->xyz[0], base, delta );
-		VectorSubtract( delta, cg.refdef.vieworg, delta );
-		if ( DotProduct( delta, cg.refdef.viewaxis[0] ) < -3 * ICE_MAX ) {
-			continue;		// behind you
+		if ( CG_OutOfView( delta, 3 * ICE_MAX ) ) {
+			continue;
 		}
 		size = spotRadius[p->spot] / ICE_MAX;
 		melt = 1;
@@ -575,8 +579,7 @@ void CG_AddIce( void ) {
 			CG_IceCrush( c, delta, speed[j] );
 			continue;
 		}
-		VectorSubtract( delta, cg.refdef.vieworg, delta );
-		if ( DotProduct( delta, cg.refdef.viewaxis[0] ) < -40 ) {
+		if ( CG_OutOfView( delta, c->length + 4 ) ) {
 			continue;
 		}
 		// now and then the light catches one

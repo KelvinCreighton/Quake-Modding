@@ -1622,6 +1622,7 @@ void		CG_PutRefEntity( const refEntity_t *re );	// minimods: counts them, see cg
 #define trap_R_AddRefEntityToScene	CG_PutRefEntity
 void		CG_RefEntityFrame( void );				// minimods
 void		CG_RefEntityRoom( qboolean effects );
+qboolean	CG_OutOfView( const vec3_t p, float radius );
 int			CG_RefEntitiesDropped( void );
 
 // polys are intended for simple wall marks, not really for doing
@@ -1749,11 +1750,11 @@ int			CG_MarkFragments( int numPoints, const vec3_t *points, const vec3_t projec
 				vec3_t pointBuffer, int maxFragments, markFragment_t *fragments );
 qboolean	CG_BreakOnLost( int chunk, const byte *lost, const vec3_t point );
 void		CG_BreakMarks( int chunk, const byte *lost, const vec3_t mins, const vec3_t maxs );
-void		CG_GoreLost( int chunk, const byte *lost );
+void		CG_GoreLost( int chunk, const byte *lost, const vec3_t mins, const vec3_t maxs );
 int			CG_BreakChop( vec3_t *in, int num, vec3_t *out, const vec3_t normal, float dist );
 void		CG_IceClear( void );		// minimods: cg_ice.c
 void		CG_IceHit( const trace_t *hit );
-void		CG_IceLost( int chunk, const byte *lost );
+void		CG_IceLost( int chunk, const byte *lost, const vec3_t mins, const vec3_t maxs );
 void		CG_AddIce( void );
 void		CG_Spider( centity_t *cent );
 void		CG_SpiderBits( const vec3_t origin );

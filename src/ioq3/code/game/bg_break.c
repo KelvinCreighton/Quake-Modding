@@ -16,6 +16,13 @@ breakMap_t	brk;
 static int	colPool[BRK_COL_POOL / 4];
 static char	brkFolder[MAX_QPATH];
 
+// seen from above, the map is divided into squares, each with a bit for every section in it
+#define GRID			32
+#define GRID_WORDS		( ( BRK_CHUNKS + 31 ) / 32 )
+#define GRID_MOST		20		// squares: for something bigger just look at all sections
+static int		grid[GRID][GRID][GRID_WORDS];
+static float	gridMins[2], gridScale[2];
+
 // a file of this map, into "to". Returns its size, 0 if that didn't work
 int BG_BreakRead( const char *file, void *to, int size ) {
 	fileHandle_t	f;
@@ -32,6 +39,101 @@ int BG_BreakRead( const char *file, void *to, int size ) {
 	}
 	trap_FS_FCloseFile( f );
 	return len;
+}
+
+static int BG_BreakSquare( float x, int axis ) {
+	int		i;
+
+	x = ( x - gridMins[axis] ) * gridScale[axis];
+	if ( x <= 0 ) {
+		return 0;
+	}
+	if ( x >= GRID - 1 ) {
+		return GRID - 1;
+	}
+	i = (int)x;
+	return i;
+}
+
+static void BG_BreakGrid( void ) {
+	int			c, i, x, y, x2, y2;
+	float		maxs[2];
+	brkChunk_t	*b;
+
+	memset( grid, 0, sizeof( grid ) );
+	for ( i = 0 ; i < 2 ; i++ ) {
+		gridMins[i] = 99999;
+		maxs[i] = -99999;
+		for ( c = 0, b = brk.chunk ; c < brk.numChunks ; c++, b++ ) {
+			if ( b->mins[i] < gridMins[i] ) {
+				gridMins[i] = b->mins[i];
+			}
+			if ( b->maxs[i] > maxs[i] ) {
+				maxs[i] = b->maxs[i];
+			}
+		}
+		gridMins[i] -= 8;
+		gridScale[i] = GRID / ( maxs[i] + 8 - gridMins[i] );
+	}
+	for ( c = 0, b = brk.chunk ; c < brk.numChunks ; c++, b++ ) {
+		x2 = BG_BreakSquare( b->maxs[0] + 2, 0 );
+		y2 = BG_BreakSquare( b->maxs[1] + 2, 1 );
+		for ( x = BG_BreakSquare( b->mins[0] - 2, 0 ) ; x <= x2 ; x++ ) {
+			for ( y = BG_BreakSquare( b->mins[1] - 2, 1 ) ; y <= y2 ; y++ ) {
+				grid[x][y][c >> 5] |= 1 << ( c & 31 );
+			}
+		}
+	}
+}
+
+/*
+============
+BG_BreakNear
+
+The sections whose box touches this one, lowest number first. Nearly every trace is
+short: this finds the two or three that matter without looking at all of them
+============
+*/
+int BG_BreakNear( const vec3_t lo, const vec3_t hi, byte *list ) {
+	int			x1, x2, y1, y2, x, y, i, c, bits, num = 0;
+	int			mask[GRID_WORDS];
+	brkChunk_t	*b;
+
+	x1 = BG_BreakSquare( lo[0], 0 );
+	x2 = BG_BreakSquare( hi[0], 0 );
+	y1 = BG_BreakSquare( lo[1], 1 );
+	y2 = BG_BreakSquare( hi[1], 1 );
+	if ( ( x2 - x1 + 1 ) * ( y2 - y1 + 1 ) > GRID_MOST ) {
+		for ( i = 0 ; i < GRID_WORDS ; i++ ) {
+			mask[i] = -1;
+		}
+	} else {
+		for ( i = 0 ; i < GRID_WORDS ; i++ ) {
+			mask[i] = grid[x1][y1][i];
+		}
+		for ( x = x1 ; x <= x2 ; x++ ) {
+			for ( y = y1 ; y <= y2 ; y++ ) {
+				for ( i = 0 ; i < GRID_WORDS ; i++ ) {
+					mask[i] |= grid[x][y][i];
+				}
+			}
+		}
+	}
+	for ( i = 0 ; i < GRID_WORDS ; i++ ) {
+		bits = mask[i];
+		for ( c = i << 5 ; bits && c < brk.numChunks ; c++, bits = ( bits >> 1 ) & 0x7fffffff ) {
+			if ( !( bits & 1 ) ) {
+				continue;
+			}
+			b = &brk.chunk[c];
+			if ( lo[0] > b->maxs[0] || hi[0] < b->mins[0] || lo[1] > b->maxs[1] || hi[1] < b->mins[1]
+				|| lo[2] > b->maxs[2] || hi[2] < b->mins[2] ) {
+				continue;
+			}
+			list[num++] = c;
+		}
+	}
+	return num;
 }
 
 /*
@@ -71,6 +173,7 @@ qboolean BG_BreakInit( const char *map, brkLink_t *links ) {
 	brk.numNames = head[6];
 	brk.numPieces = head[7];
 	brk.numChunks = head[1];
+	BG_BreakGrid();
 	return qtrue;
 }
 
@@ -146,7 +249,8 @@ void BG_BreakTrace( trace_t *tr, const vec3_t start, const vec3_t mins, const ve
 	brkPiece_t	*piece;
 	brkCol_t	*col;
 	qboolean	startOut, getOut, hit;
-	int			imin[3], imax[3];
+	int			imin[3], imax[3], n, numNear;
+	byte		near[BRK_CHUNKS];
 
 	if ( !brk.numLoaded || !( mask & CONTENTS_SOLID ) || tr->allsolid ) {
 		return;
@@ -164,11 +268,11 @@ void BG_BreakTrace( trace_t *tr, const vec3_t start, const vec3_t mins, const ve
 	hit = qfalse;
 	bestDist = 0;
 	VectorClear( best );
-	for ( c = 0 ; c < brk.numChunks ; c++ ) {
+	numNear = BG_BreakNear( lo, hi, near );
+	for ( n = 0 ; n < numNear ; n++ ) {
+		c = near[n];
 		col = brk.col[c];
-		if ( !col || lo[0] > brk.chunk[c].maxs[0] || hi[0] < brk.chunk[c].mins[0]
-			|| lo[1] > brk.chunk[c].maxs[1] || hi[1] < brk.chunk[c].mins[1]
-			|| lo[2] > brk.chunk[c].maxs[2] || hi[2] < brk.chunk[c].mins[2] ) {
+		if ( !col ) {
 			continue;
 		}
 		planes = BRK_PLANES( col );

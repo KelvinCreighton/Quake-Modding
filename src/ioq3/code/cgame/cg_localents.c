@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // processed entities, like smoke puffs, gibs, shells, etc.
 
 #include "cg_local.h"
+#include "../game/bg_break.h"
 
 #define	MAX_LOCAL_ENTITIES	1024	// minimods: was 512
 localEntity_t	cg_localEntities[MAX_LOCAL_ENTITIES];
@@ -925,7 +926,59 @@ gone. Now effects can't use the last REFENTITIES_KEPT.
 
 static int	refEntities, refEntityLimit = MAX_REFENTITIES, refEntitiesDropped;
 
+static qboolean	refEntityEffects;
+
+// ------ the four sides of what you see
+
+static vec3_t	viewSide[4];
+
+static void CG_ViewSides( void ) {
+	float	h, v;
+	int		i;
+	centity_t	*cent;
+
+	h = cg.refdef.fov_x * M_PI / 360;
+	v = cg.refdef.fov_y * M_PI / 360;
+	VectorScale( cg.refdef.viewaxis[0], sin( h ), viewSide[0] );
+	VectorCopy( viewSide[0], viewSide[1] );
+	VectorMA( viewSide[0], cos( h ), cg.refdef.viewaxis[1], viewSide[0] );
+	VectorMA( viewSide[1], -cos( h ), cg.refdef.viewaxis[1], viewSide[1] );
+	VectorScale( cg.refdef.viewaxis[0], sin( v ), viewSide[2] );
+	VectorCopy( viewSide[2], viewSide[3] );
+	VectorMA( viewSide[2], cos( v ), cg.refdef.viewaxis[2], viewSide[2] );
+	VectorMA( viewSide[3], -cos( v ), cg.refdef.viewaxis[2], viewSide[3] );
+
+	// a mirror (or a portal you can look through) shows things from another side: then
+	// draw everything. The one on mm_t6copy is a floor, only to be seen from above
+	for ( i = 0 ; i < cg.snap->numEntities ; i++ ) {
+		cent = &cg_entities[cg.snap->entities[i].number];
+		if ( cent->currentState.eType != ET_PORTAL ) {
+			continue;
+		}
+		if ( brk.numChunks && cg.refdef.vieworg[2] < cent->lerpOrigin[2] - 20 ) {
+			continue;
+		}
+		if ( !CG_OutOfView( cent->lerpOrigin, 250 ) ) {
+			memset( viewSide, 0, sizeof( viewSide ) );
+			return;
+		}
+	}
+}
+
+// nothing of a ball this big can be on the screen
+qboolean CG_OutOfView( const vec3_t p, float radius ) {
+	vec3_t	d;
+
+	VectorSubtract( p, cg.refdef.vieworg, d );
+	return DotProduct( d, viewSide[0] ) < -radius || DotProduct( d, viewSide[1] ) < -radius
+		|| DotProduct( d, viewSide[2] ) < -radius || DotProduct( d, viewSide[3] ) < -radius;
+}
+
 void CG_PutRefEntity( const refEntity_t *re ) {
+	// (the engine leaves out models itself, but not sprites)
+	if ( refEntityEffects && re->reType == RT_SPRITE && CG_OutOfView( re->origin, re->radius * 1.5f ) ) {
+		return;
+	}
 	if ( refEntities >= refEntityLimit ) {
 		refEntitiesDropped++;
 		return;
@@ -936,10 +989,13 @@ void CG_PutRefEntity( const refEntity_t *re ) {
 
 void CG_RefEntityFrame( void ) {
 	refEntities = refEntitiesDropped = 0;
+	refEntityEffects = qfalse;
+	CG_ViewSides();
 	refEntityLimit = MAX_REFENTITIES;
 }
 
 void CG_RefEntityRoom( qboolean effects ) {
+	refEntityEffects = effects;
 	refEntityLimit = effects ? MAX_REFENTITIES - REFENTITIES_KEPT : MAX_REFENTITIES;
 }
 

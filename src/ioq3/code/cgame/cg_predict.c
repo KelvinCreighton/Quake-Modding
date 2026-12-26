@@ -34,6 +34,33 @@ static	centity_t	*cg_solidEntities[MAX_ENTITIES_IN_SNAPSHOT];
 static	int			cg_numTriggerEntities;
 static	centity_t	*cg_triggerEntities[MAX_ENTITIES_IN_SNAPSHOT];
 
+// minimods: where the moving parts of the map are now, to skip those that are far away
+typedef struct {
+	int			time;
+	qboolean	turned;			// could be anywhere: always look
+	vec3_t		origin, lo, hi;
+} moverBox_t;
+
+static moverBox_t	moverBoxes[MAX_ENTITIES_IN_SNAPSHOT];
+
+static moverBox_t *CG_MoverBox( int i ) {
+	moverBox_t		*m = &moverBoxes[i];
+	centity_t		*cent = cg_solidEntities[i];
+	int				k;
+
+	if ( m->time != cg.physicsTime ) {
+		m->time = cg.physicsTime;
+		BG_EvaluateTrajectory( &cent->currentState.pos, cg.physicsTime, m->origin );
+		trap_R_ModelBounds( cgs.inlineDrawModel[cent->currentState.modelindex], m->lo, m->hi );
+		for ( k = 0 ; k < 3 ; k++ ) {
+			m->lo[k] += m->origin[k] - 3;
+			m->hi[k] += m->origin[k] + 3;
+		}
+	}
+	m->turned = cent->lerpAngles[0] || cent->lerpAngles[1] || cent->lerpAngles[2];
+	return m;
+}
+
 /*
 ====================
 CG_BuildSolidList
@@ -50,6 +77,7 @@ void CG_BuildSolidList( void ) {
 	entityState_t	*ent;
 
 	cg_numSolidEntities = 0;
+	memset( moverBoxes, 0, sizeof( moverBoxes ) );
 	cg_numTriggerEntities = 0;
 
 	if ( cg.nextSnap && !cg.nextFrameTeleport && !cg.thisFrameTeleport ) {
@@ -91,7 +119,13 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 	vec3_t		bmins, bmaxs;
 	vec3_t		origin, angles;
 	centity_t	*cent;
+	moverBox_t	*m;
+	vec3_t		lo, hi;
 
+	for ( i = 0 ; i < 3 ; i++ ) {
+		lo[i] = ( start[i] < end[i] ? start[i] : end[i] ) + ( mins ? mins[i] : 0 ) - 1;
+		hi[i] = ( start[i] > end[i] ? start[i] : end[i] ) + ( maxs ? maxs[i] : 0 ) + 1;
+	}
 	for ( i = 0 ; i < cg_numSolidEntities ; i++ ) {
 		cent = cg_solidEntities[ i ];
 		ent = &cent->currentState;
@@ -102,9 +136,16 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 
 		if ( ent->solid == SOLID_BMODEL ) {
 			// special value for bmodel
+			m = CG_MoverBox( i );
+			if ( !m->turned && ( lo[0] > m->hi[0] || hi[0] < m->lo[0] || lo[1] > m->hi[1] || hi[1] < m->lo[1]
+				|| lo[2] > m->hi[2] || hi[2] < m->lo[2] ) ) {
+				continue;
+			}
 			cmodel = trap_CM_InlineModel( ent->modelindex );
 			VectorCopy( cent->lerpAngles, angles );
-			BG_EvaluateTrajectory( &cent->currentState.pos, cg.physicsTime, origin );
+			VectorCopy( m->origin, origin );
+		} else if ( !( mask & CONTENTS_BODY ) ) {
+			continue;		// minimods: these boxes are all CONTENTS_BODY
 		} else {
 			// encoded bbox
 			x = (ent->solid & 255);
@@ -115,6 +156,11 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 			bmaxs[0] = bmaxs[1] = x;
 			bmins[2] = -zd;
 			bmaxs[2] = zu;
+			if ( lo[0] > cent->lerpOrigin[0] + x + 2 || hi[0] < cent->lerpOrigin[0] - x - 2
+				|| lo[1] > cent->lerpOrigin[1] + x + 2 || hi[1] < cent->lerpOrigin[1] - x - 2
+				|| lo[2] > cent->lerpOrigin[2] + zu + 2 || hi[2] < cent->lerpOrigin[2] - zd - 2 ) {
+				continue;	// minimods
+			}
 
 			cmodel = trap_CM_TempBoxModel( bmins, bmaxs );
 			VectorCopy( vec3_origin, angles );

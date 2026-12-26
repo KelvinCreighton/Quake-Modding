@@ -239,8 +239,8 @@ void CG_BreakMarks( int chunk, const byte *lost, const vec3_t mins, const vec3_t
 			CG_FreeMarkPoly( mp );
 		}
 	}
-	CG_GoreLost( chunk, lost );
-	CG_IceLost( chunk, lost );
+	CG_GoreLost( chunk, lost, mins, maxs );
+	CG_IceLost( chunk, lost, mins, maxs );
 }
 
 

@@ -67,6 +67,7 @@ extern breakMap_t	brk;
 
 qboolean	BG_BreakInit( const char *map, brkLink_t *links );
 int			BG_BreakRead( const char *file, void *to, int size );
+int			BG_BreakNear( const vec3_t lo, const vec3_t hi, byte *list );	// sections that may touch this box
 qboolean	BG_BreakOpen( int chunk );			// load it; all its pieces are there
 void		BG_BreakClose( int chunk, int state );
 void		BG_BreakTrace( trace_t *tr, const vec3_t start, const vec3_t mins, const vec3_t maxs,

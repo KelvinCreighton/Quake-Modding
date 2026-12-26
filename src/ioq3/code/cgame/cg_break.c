@@ -88,6 +88,8 @@ static byte			allThere[BRK_PIECES], noneThere[BRK_PIECES], newAlive[BRK_PIECES];
 static byte			fallMask[BRK_CHUNKS][BRK_PIECES];
 static byte			*there[BRK_CHUNKS];		// which pieces to draw
 static int			lastFall[BRK_CHUNKS];
+static byte			rebuild[BRK_CHUNKS];		// what shows of it has changed
+static qboolean		anyRebuild;
 
 static fall_t		falls[MAX_FALLS];
 static shard_t		shards[MAX_SHARDS];
@@ -257,19 +259,38 @@ static void CG_BreakForget( void ) {
 }
 
 // section c changed: it and its broken neighbours look different
-static void CG_BreakRebuild( int c ) {
+static void CG_BreakRebuild( int c, const vec3_t mins, const vec3_t maxs ) {
+	int			i, num;
+	vec3_t		lo, hi;
+	byte		near[BRK_CHUNKS];
+
+	for ( i = 0 ; i < 3 ; i++ ) {
+		lo[i] = mins[i] - 1;
+		hi[i] = maxs[i] + 1;
+	}
+	num = BG_BreakNear( lo, hi, near );
+	for ( i = 0 ; i < num ; i++ ) {
+		rebuild[near[i]] = qtrue;
+	}
+	rebuild[c] = anyRebuild = qtrue;
+}
+
+// ...and that's done here, once for everything that broke in this frame
+static void CG_BreakUpdate( void ) {
 	int			i;
 	qboolean	ok = qtrue;
-	brkChunk_t	*a = &brk.chunk[c], *b;
 
+	if ( !anyRebuild ) {
+		return;
+	}
 	CG_BreakLook();
-	for ( i = 0, b = brk.chunk ; i < brk.numChunks ; i++, b++ ) {
-		if ( vis[i] && a->mins[0] <= b->maxs[0] + 1 && a->maxs[0] >= b->mins[0] - 1
-			&& a->mins[1] <= b->maxs[1] + 1 && a->maxs[1] >= b->mins[1] - 1
-			&& a->mins[2] <= b->maxs[2] + 1 && a->maxs[2] >= b->mins[2] - 1 ) {
+	for ( i = 0 ; i < brk.numChunks ; i++ ) {
+		if ( rebuild[i] && vis[i] ) {
 			ok &= CG_BreakBuild( i );
 		}
+		rebuild[i] = qfalse;
 	}
+	anyRebuild = qfalse;
 	if ( !ok ) {
 		// full of old versions: start again
 		cacheVertsUsed = cacheRunsUsed = 0;
@@ -432,6 +453,9 @@ static void CG_BreakRunShard( shard_t *s ) {
 	scale = ( s->end - cg.time ) / 350.0f;
 	if ( scale > 1 ) {
 		scale = 1;
+	}
+	if ( CG_OutOfView( s->origin, 64 ) ) {
+		return;
 	}
 	CG_BreakRotation( s->axis, s->angle, m );
 	for ( i = n = 0 ; i < s->numPolys ; i++ ) {
@@ -604,7 +628,8 @@ The server says how section c is now
 void CG_BreakConfig( int c, const char *text, qboolean effects ) {
 	int			i, state, id, lost;
 	qboolean	back = qfalse;
-	vec3_t		lo, hi, mins, maxs, mid, v;
+	qboolean	opened = !brk.col[c >= 0 && c < BRK_CHUNKS ? c : 0];
+	vec3_t		lo, hi, mins, maxs, mid, v, all[2];
 	const char	*tail;
 
 	if ( !breakable || c < 0 || c >= brk.numChunks ) {
@@ -614,7 +639,7 @@ void CG_BreakConfig( int c, const char *text, qboolean effects ) {
 	if ( state == BRK_WHOLE ) {
 		BG_BreakClose( c, BRK_WHOLE );
 		CG_BreakClose( c );
-		CG_BreakRebuild( c );
+		CG_BreakRebuild( c, brk.chunk[c].mins, brk.chunk[c].maxs );
 		return;
 	}
 	if ( state == BRK_GONE && brk.state[c] == BRK_GONE ) {
@@ -638,7 +663,7 @@ void CG_BreakConfig( int c, const char *text, qboolean effects ) {
 		if ( !brk.col[c] || !CG_BreakOpen( c ) ) {
 			BG_BreakClose( c, state == BRK_GONE ? BRK_GONE : BRK_WHOLE );
 			CG_BreakClose( c );
-			CG_BreakRebuild( c );
+			CG_BreakRebuild( c, brk.chunk[c].mins, brk.chunk[c].maxs );
 			return;
 		}
 		if ( back ) {
@@ -648,9 +673,19 @@ void CG_BreakConfig( int c, const char *text, qboolean effects ) {
 
 	// what's gone since the last time?
 	ClearBounds( mins, maxs );
+	ClearBounds( all[0], all[1] );
+	if ( opened ) {
+		VectorCopy( brk.chunk[c].mins, all[0] );
+		VectorCopy( brk.chunk[c].maxs, all[1] );
+	}
 	lost = 0;
 	for ( i = 0 ; i < brk.chunk[c].numPieces ; i++ ) {
 		fallMask[c][i] = brk.alive[c][i] && !newAlive[i];
+		if ( !brk.alive[c][i] != !newAlive[i] ) {
+			BG_BreakBounds( c, i, lo, hi );
+			AddPointToBounds( lo, all[0], all[1] );
+			AddPointToBounds( hi, all[0], all[1] );
+		}
 		if ( fallMask[c][i] ) {
 			lost++;
 			BG_BreakBounds( c, i, lo, hi );
@@ -698,7 +733,7 @@ void CG_BreakConfig( int c, const char *text, qboolean effects ) {
 		brk.state[c] = BRK_GONE;
 		drawn[c].count = drawn[c].polys = 0;
 	}
-	CG_BreakRebuild( c );
+	CG_BreakRebuild( c, all[0], all[1] );
 }
 
 void CG_BreakInit( void ) {
@@ -762,23 +797,24 @@ void CG_AddBreakable( void ) {
 	memset( &ent, 0, sizeof( ent ) );
 	AxisCopy( axisDefault, ent.axis );
 	ent.reType = RT_MODEL;
+	CG_BreakUpdate();
 	n = 0;
 	for ( c = 0 ; c < brk.numChunks ; c++ ) {
-		if ( brk.state[c] == BRK_WHOLE ) {
-			ent.hModel = cgs.inlineDrawModel[brk.firstModel + c];
-			trap_R_AddRefEntityToScene( &ent );
-			continue;
-		}
-		if ( !drawn[c].count ) {
+		if ( brk.state[c] != BRK_WHOLE && !drawn[c].count ) {
 			continue;
 		}
 		VectorAdd( brk.chunk[c].mins, brk.chunk[c].maxs, mid );
 		VectorScale( mid, 0.5f, mid );
 		r = Distance( mid, brk.chunk[c].maxs );
-		VectorSubtract( mid, cg.refdef.vieworg, d );
-		if ( DotProduct( d, cg.refdef.viewaxis[0] ) < -r ) {
-			continue;				// behind us
+		if ( CG_OutOfView( mid, r + 1 ) ) {
+			continue;
 		}
+		if ( brk.state[c] == BRK_WHOLE ) {
+			ent.hModel = cgs.inlineDrawModel[brk.firstModel + c];
+			trap_R_AddRefEntityToScene( &ent );
+			continue;
+		}
+		VectorSubtract( mid, cg.refdef.vieworg, d );
 		r = VectorLength( d ) - r;
 		for ( i = n++ ; i > 0 && range[i - 1] > r ; i-- ) {
 			range[i] = range[i - 1];
@@ -830,10 +866,10 @@ void CG_AddBreakable( void ) {
 
 // what the engine doesn't find itself in CG_Trace: our sections aren't in the snapshots
 void CG_BreakTrace( trace_t *tr, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int mask ) {
-	int			c, i;
+	int			c, i, n, numNear;
 	vec3_t		lo, hi;
 	trace_t		t;
-	brkChunk_t	*b;
+	byte		near[BRK_CHUNKS];
 
 	if ( !breakable ) {
 		return;
@@ -842,9 +878,10 @@ void CG_BreakTrace( trace_t *tr, const vec3_t start, const vec3_t mins, const ve
 		lo[i] = ( start[i] < end[i] ? start[i] : end[i] ) + ( mins ? mins[i] : 0 ) - 1;
 		hi[i] = ( start[i] > end[i] ? start[i] : end[i] ) + ( maxs ? maxs[i] : 0 ) + 1;
 	}
-	for ( c = 0, b = brk.chunk ; c < brk.numChunks && !tr->allsolid ; c++, b++ ) {
-		if ( brk.state[c] != BRK_WHOLE || lo[0] > b->maxs[0] || hi[0] < b->mins[0]
-			|| lo[1] > b->maxs[1] || hi[1] < b->mins[1] || lo[2] > b->maxs[2] || hi[2] < b->mins[2] ) {
+	numNear = BG_BreakNear( lo, hi, near );
+	for ( n = 0 ; n < numNear && !tr->allsolid ; n++ ) {
+		c = near[n];
+		if ( brk.state[c] != BRK_WHOLE ) {
 			continue;
 		}
 		trap_CM_BoxTrace( &t, start, end, mins, maxs, trap_CM_InlineModel( brk.firstModel + c ), mask );
@@ -860,15 +897,16 @@ void CG_BreakTrace( trace_t *tr, const vec3_t start, const vec3_t mins, const ve
 }
 
 int CG_BreakContents( const vec3_t p ) {
-	int			c, contents = 0;
-	brkChunk_t	*b;
+	int			c, n, numNear, contents = 0;
+	byte		near[BRK_CHUNKS];
 
 	if ( !breakable ) {
 		return 0;
 	}
-	for ( c = 0, b = brk.chunk ; c < brk.numChunks ; c++, b++ ) {
-		if ( brk.state[c] == BRK_WHOLE && p[0] >= b->mins[0] && p[0] <= b->maxs[0] && p[1] >= b->mins[1]
-			&& p[1] <= b->maxs[1] && p[2] >= b->mins[2] && p[2] <= b->maxs[2] ) {
+	numNear = BG_BreakNear( p, p, near );
+	for ( n = 0 ; n < numNear ; n++ ) {
+		c = near[n];
+		if ( brk.state[c] == BRK_WHOLE ) {
 			contents |= trap_CM_PointContents( p, trap_CM_InlineModel( brk.firstModel + c ) );
 		}
 	}
@@ -921,7 +959,8 @@ int CG_MarkFragments( int numPoints, const vec3_t *points, const vec3_t projecti
 	markTri_t	*t;
 	run_t		*run;
 	polyVert_t	*v;
-	int			r, q;
+	int			r, q, m, numNear;
+	byte		near[BRK_CHUNKS];
 
 	if ( !breakable ) {
 		return trap_CM_MarkFragments( numPoints, points, projection, maxPoints, pointBuffer, maxFragments, fragments );
@@ -964,9 +1003,12 @@ int CG_MarkFragments( int numPoints, const vec3_t *points, const vec3_t projecti
 		num++;													\
 	}
 
-	for ( c = 0, b = brk.chunk ; c < brk.numChunks ; c++, b++ ) {
-		if ( brk.state[c] == BRK_GONE || lo[0] > b->maxs[0] || hi[0] < b->mins[0]
-			|| lo[1] > b->maxs[1] || hi[1] < b->mins[1] || lo[2] > b->maxs[2] || hi[2] < b->mins[2] ) {
+	CG_BreakUpdate();
+	numNear = BG_BreakNear( lo, hi, near );
+	for ( m = 0 ; m < numNear ; m++ ) {
+		c = near[m];
+		b = &brk.chunk[c];
+		if ( brk.state[c] == BRK_GONE ) {
 			continue;
 		}
 		if ( brk.state[c] == BRK_WHOLE ) {
@@ -992,6 +1034,25 @@ int CG_MarkFragments( int numPoints, const vec3_t *points, const vec3_t projecti
 			for ( k = 0 ; k < run->count ; k++, v += run->numVerts ) {
 				if ( fabs( v->xyz[0] - points[0][0] ) > 200 || fabs( v->xyz[1] - points[0][1] ) > 200
 					|| fabs( v->xyz[2] - points[0][2] ) > 200 ) {
+					continue;
+				}
+				// nearly all of them are completely on one side of it
+				n = run->numVerts;
+				for ( i = 0 ; i < 3 ; i++ ) {
+					if ( v->xyz[i] < lo[i] ) {
+						for ( q = 1 ; q < n && v[q].xyz[i] < lo[i] ; q++ ) {
+						}
+					} else if ( v->xyz[i] > hi[i] ) {
+						for ( q = 1 ; q < n && v[q].xyz[i] > hi[i] ; q++ ) {
+						}
+					} else {
+						continue;
+					}
+					if ( q == n ) {
+						break;
+					}
+				}
+				if ( i < 3 ) {
 					continue;
 				}
 				VectorSubtract( v[1].xyz, v[0].xyz, v1 );

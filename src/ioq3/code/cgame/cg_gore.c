@@ -54,6 +54,7 @@ typedef struct {
 	int			startTime;		// may be in the future: hanging from a ceiling
 	int			endTime;		// 0 = unused
 	int			blood;
+	int			clear;			// nothing in its way until this time
 } goreDrop_t;
 
 typedef struct {
@@ -454,12 +455,17 @@ static goreDecal_t *CG_AllocDecal( qboolean big ) {
 }
 
 // pieces of the map went away, and the blood on them
-void CG_GoreLost( int chunk, const byte *lost ) {
+void CG_GoreLost( int chunk, const byte *lost, const vec3_t mins, const vec3_t maxs ) {
 	int			i, j;
-	vec3_t		mid;
+	vec3_t		mid, lo, hi;
+
+	for ( i = 0 ; i < 3 ; i++ ) {
+		lo[i] = mins[i] - 200;		// (no stain is bigger: a quick look at one corner first)
+		hi[i] = maxs[i] + 200;
+	}
 
 	for ( i = 0 ; i < MAX_DECALS ; i++ ) {
-		if ( decals[i].endTime ) {
+		if ( decals[i].endTime && BoundsIntersectPoint( lo, hi, decals[i].xyz[0] ) ) {
 			VectorClear( mid );
 			for ( j = 0 ; j < decals[i].numVerts ; j++ ) {
 				VectorMA( mid, 1.0f / decals[i].numVerts, decals[i].xyz[j], mid );
@@ -470,7 +476,7 @@ void CG_GoreLost( int chunk, const byte *lost ) {
 		}
 	}
 	for ( i = 0 ; i < MAX_DRIPS ; i++ ) {
-		if ( drips[i].endTime && CG_BreakOnLost( chunk, lost, drips[i].start ) ) {
+		if ( drips[i].endTime && BoundsIntersectPoint( lo, hi, drips[i].start ) && CG_BreakOnLost( chunk, lost, drips[i].start ) ) {
 			drips[i].endTime = 0;
 		}
 	}
@@ -697,6 +703,7 @@ static void CG_GoreDrop( const vec3_t org, const vec3_t vel, float size, int del
 	d->size = size;
 	d->startTime = cg.time + delay;
 	d->endTime = d->startTime + 3000;
+	d->clear = 0;
 	d->blood = ( species[speciesNow].mixedOneIn && !( rand() % species[speciesNow].mixedOneIn ) )
 		? species[speciesNow].mixed : bloodNow;
 }
@@ -818,9 +825,8 @@ static void CG_GoreDropHit( goreDrop_t *d, trace_t *tr ) {
 	}
 }
 
-static void CG_AddGoreQuad( qhandle_t shader, const vec3_t a, const vec3_t b, const vec3_t side,
+static void CG_GoreQuad( polyVert_t *v, const vec3_t a, const vec3_t b, const vec3_t side,
 						   float wa, float wb, int blood, int red, int alpha ) {
-	polyVert_t	v[4];
 	int			i;
 
 	VectorMA( a, -wa, side, v[0].xyz );
@@ -838,13 +844,24 @@ static void CG_AddGoreQuad( qhandle_t shader, const vec3_t a, const vec3_t b, co
 			CG_BloodModulate( &v[i], blood, red * 1.8f, alpha );
 		}
 	}
+}
+
+static void CG_AddGoreQuad( qhandle_t shader, const vec3_t a, const vec3_t b, const vec3_t side,
+						   float wa, float wb, int blood, int red, int alpha ) {
+	polyVert_t	v[4];
+
+	CG_GoreQuad( v, a, b, side, wa, wb, blood, red, alpha );
 	trap_R_AddPolyToScene( shader, 4, v );
 }
 
+#define DROP_AHEAD		80		// ms
+#define DROP_BATCH		64		// for one call to the engine
+
 static void CG_RunDrops( float dt ) {
-	int			i;
+	static polyVert_t	dropQuads[4 * DROP_BATCH];
+	int			i, num = 0;
 	goreDrop_t	*d;
-	vec3_t		next, view, side, tail;
+	vec3_t		next, view, side, tail, ahead;
 	trace_t		tr;
 	float		len, width;
 
@@ -859,16 +876,32 @@ static void CG_RunDrops( float dt ) {
 		if ( dt > 0 ) {
 			d->vel[2] -= DROP_GRAVITY * dt;
 			VectorMA( d->org, dt, d->vel, next );
-			CG_Trace( &tr, d->org, NULL, NULL, next, -1, CONTENTS_SOLID );
-			if ( tr.startsolid ) {
-				d->endTime = 0;
-				continue;
-			}
-			if ( tr.fraction < 1 ) {
-				CG_GoreDropHit( d, &tr );
-				continue;
+			if ( cg.time >= d->clear || d->clear > cg.time + DROP_AHEAD ) {
+				// (thousands of these, so not every frame: a longer step first. Only close
+				// to something it takes the exact one)
+				VectorMA( d->org, DROP_AHEAD * 0.001f, d->vel, ahead );
+				ahead[2] -= 0.5f * DROP_GRAVITY * ( DROP_AHEAD * 0.001f ) * ( DROP_AHEAD * 0.001f );
+				CG_Trace( &tr, d->org, NULL, NULL, ahead, -1, CONTENTS_SOLID );
+				if ( tr.startsolid ) {
+					d->endTime = 0;
+					continue;
+				}
+				if ( tr.fraction == 1 && dt * 1000 < DROP_AHEAD ) {
+					d->clear = cg.time + DROP_AHEAD - (int)( dt * 1000 );
+				} else if ( tr.fraction > 0.3f && dt * 1000 < DROP_AHEAD * tr.fraction * 0.5f ) {
+					d->clear = cg.time + (int)( DROP_AHEAD * tr.fraction * 0.6f - dt * 1000 );
+				} else {
+					CG_Trace( &tr, d->org, NULL, NULL, next, -1, CONTENTS_SOLID );
+					if ( tr.fraction < 1 ) {
+						CG_GoreDropHit( d, &tr );
+						continue;
+					}
+				}
 			}
 			VectorCopy( next, d->org );
+		}
+		if ( CG_OutOfView( d->org, 16 ) ) {
+			continue;
 		}
 		// a short streak along its path
 		len = VectorLength( d->vel ) * 0.022f;
@@ -897,16 +930,22 @@ static void CG_RunDrops( float dt ) {
 		if ( VectorNormalize( side ) < 0.01f ) {
 			continue;
 		}
-		CG_AddGoreQuad( cgs.media.bloodDropShader, tail, d->org, side, width * 0.25f, width * 0.7f, d->blood, 130, 235 );
+		CG_GoreQuad( dropQuads + 4 * num, tail, d->org, side, width * 0.25f, width * 0.7f, d->blood, 130, 235 );
+		if ( ++num == DROP_BATCH ) {
+			trap_R_AddPolysToScene( cgs.media.bloodDropShader, 4, dropQuads, num );
+			num = 0;
+		}
+	}
+	if ( num ) {
+		trap_R_AddPolysToScene( cgs.media.bloodDropShader, 4, dropQuads, num );
 	}
 }
 
 static void CG_AddDecals( void ) {
-	int			i, j, age;
+	int			i, j, age, color;
 	goreDecal_t	*d;
 	polyVert_t	v[MAX_VERTS_ON_POLY];
 	float		grow, shade, alpha;
-	vec3_t		delta;
 
 	for ( i = 0, d = decals ; i < MAX_DECALS ; i++, d++ ) {
 		if ( !d->endTime ) {
@@ -916,9 +955,8 @@ static void CG_AddDecals( void ) {
 			d->endTime = 0;
 			continue;
 		}
-		// behind you? (its corners can't be further than this from the first)
-		VectorSubtract( d->xyz[0], cg.refdef.vieworg, delta );
-		if ( DotProduct( delta, cg.refdef.viewaxis[0] ) < -300 ) {
+		// (its corners can't be further than this from the first)
+		if ( CG_OutOfView( d->xyz[0], i < BIG_DECALS ? 300 : 140 ) ) {
 			continue;
 		}
 		age = cg.time - d->startTime;
@@ -931,15 +969,24 @@ static void CG_AddDecals( void ) {
 		if ( d->endTime - cg.time < DECAL_FADE ) {
 			alpha = (float)( d->endTime - cg.time ) / DECAL_FADE;
 		}
+		// one color for all corners
+		if ( d->blood == BLOOD_RED || d->ash ) {
+			v[0].modulate[0] = v[0].modulate[1] = v[0].modulate[2] = d->ash ? 14 : 255 * shade;
+			v[0].modulate[3] = 255 * alpha;
+		} else {
+			CG_BloodModulate( &v[0], d->blood, 235 * shade, ( d->blood == BLOOD_DUST ? 130 : 255 ) * alpha );
+		}
+		color = *(int *)v[0].modulate;
 		for ( j = 0 ; j < d->numVerts ; j++ ) {
 			VectorCopy( d->xyz[j], v[j].xyz );
-			v[j].st[0] = 0.5f + ( d->st[j][0] - 0.5f ) / grow;
-			v[j].st[1] = 0.5f + ( d->st[j][1] - 0.5f ) / grow;
-			if ( d->blood == BLOOD_RED || d->ash ) {
-				v[j].modulate[0] = v[j].modulate[1] = v[j].modulate[2] = d->ash ? 14 : 255 * shade;
-				v[j].modulate[3] = 255 * alpha;
-			} else {
-				CG_BloodModulate( &v[j], d->blood, 235 * shade, ( d->blood == BLOOD_DUST ? 130 : 255 ) * alpha );
+			v[j].st[0] = d->st[j][0];
+			v[j].st[1] = d->st[j][1];
+			*(int *)v[j].modulate = color;
+		}
+		if ( grow < 1 ) {
+			for ( j = 0 ; j < d->numVerts ; j++ ) {
+				v[j].st[0] = 0.5f + ( v[j].st[0] - 0.5f ) / grow;
+				v[j].st[1] = 0.5f + ( v[j].st[1] - 0.5f ) / grow;
 			}
 		}
 		trap_R_AddPolyToScene( ( d->blood == BLOOD_RED || d->ash ) ? cgs.media.bloodDecalShader : stainShader, d->numVerts, v );
@@ -954,6 +1001,9 @@ static void CG_AddDrips( void ) {
 
 	for ( i = 0, d = drips ; i < MAX_DRIPS ; i++, d++ ) {
 		if ( cg.time >= d->endTime || cg.time <= d->startTime ) {
+			continue;
+		}
+		if ( CG_OutOfView( d->start, d->length + 8 ) ) {
 			continue;
 		}
 		age = cg.time - d->startTime;

@@ -24,7 +24,6 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #define	MISSILE_PRESTEP_TIME	50
 
-static void G_MirvRelease( gentity_t *ent, vec3_t origin, vec3_t normal );	// minimods
 static void G_MineLand( gentity_t *ent );	// minimods
 
 /*
@@ -532,10 +531,6 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 		return;
 	}
 
-	if ( ent->s.weapon == WP_MIRV && !ent->s.generic1 ) {
-		G_MirvRelease( ent, trace->endpos, trace->plane.normal );	// minimods: hit something
-	}
-
 	// is it cheaper in bandwidth to just remove this ent and create a new
 	// one, rather than changing the missile into the explosion?
 
@@ -1035,8 +1030,9 @@ gentity_t *fire_mine (gentity_t *self, vec3_t start, vec3_t dir) {
 fire_mirv
 
 minimods: a rocket on a shallow arc that splits into small rockets after
-MIRV_SPLIT_TIME, when it hits something, or when its owner presses the zoom
-key (oldest first, see ClientThink_real). Any number can be in the air.
+MIRV_SPLIT_TIME, or when its owner presses the zoom key (oldest first, see
+ClientThink_real). When it hits something first, it just explodes. Any
+number can be in the air.
 =================
 */
 gentity_t *fire_mirv (gentity_t *self, vec3_t start, vec3_t dir) {
@@ -1065,7 +1061,7 @@ gentity_t *fire_mirv (gentity_t *self, vec3_t start, vec3_t dir) {
 G_MirvRelease
 
 minimods: launch the small rockets from where the MIRV split. "normal"
-points away from the surface it hit (straight up when it split in the air).
+is the way they pop out (straight up).
 =================
 */
 static void G_MirvRelease( gentity_t *ent, vec3_t origin, vec3_t normal ) {
