@@ -239,11 +239,16 @@ at the end of its script like `mm_t6copy.py` does.
 
 ## Freeze gun: ice on the map
 
-A pellet that hits the map instead of a player leaves a patch of ice with a few crystals on it:
-on floors, walls and ceilings, and on the moving platforms (it moves along). Keep shooting at
-the same place and it builds up. It melts after 20 seconds, and goes when that part of the map
-breaks off. It's only something to look at: you don't slip on it. Code: `cgame/cg_ice.c`
-(settings at the top), the picture is made by `src/tools/make_ice.py`.
+A pellet that hits the map instead of a player leaves a patch of ice that creeps outward: on
+floors, walls and ceilings, and on the moving platforms (it moves along). Crystals rise where its
+edge comes, icicles on walls and ceilings, and they splinter when somebody runs through them.
+Keep shooting at the same place and the patch gets wider. It melts 20 seconds after the last
+hit, and goes when that part of the map breaks off.
+
+Ice on the floor is slippery for everyone: you can hardly stop or turn (`ICE_FRICTION` and
+`ICE_ACCELERATE` in `game/bg_public.h`). Where the ice is and its sizes: `game/bg_ice.c` and
+`bg_ice.h`, used by the server and by everyone's game; `cgame/cg_ice.c` draws it. The picture
+and the sounds are made by `src/tools/make_ice.py`.
 
 ## Freeze gun: where the code is
 

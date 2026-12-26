@@ -201,7 +201,7 @@ static void PM_Friction( void ) {
 			// if getting knocked back, no friction
 			if ( ! (pm->ps->pm_flags & PMF_TIME_KNOCKBACK) ) {
 				control = speed < pm_stopspeed ? pm_stopspeed : speed;
-				drop += control*pm_friction*pml.frametime;
+				drop += control * ( pm->ps->pm_flags & PMF_ICE ? ICE_FRICTION : pm_friction ) * pml.frametime;
 			}
 		}
 	}
@@ -748,6 +748,8 @@ static void PM_WalkMove( void ) {
 	// full control, which allows them to be moved a bit
 	if ( ( pml.groundTrace.surfaceFlags & SURF_SLICK ) || pm->ps->pm_flags & PMF_TIME_KNOCKBACK ) {
 		accelerate = pm_airaccelerate;
+	} else if ( pm->ps->pm_flags & PMF_ICE ) {
+		accelerate = ICE_ACCELERATE;		// minimods
 	} else {
 		accelerate = pm_accelerate;
 	}

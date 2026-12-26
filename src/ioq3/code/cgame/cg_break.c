@@ -880,7 +880,7 @@ int CG_BreakContents( const vec3_t p ) {
 #define MARK_VERTS		32
 
 // keep the part of a polygon in front of a plane
-static int CG_BreakChop( vec3_t *in, int num, vec3_t *out, const vec3_t normal, float dist ) {
+int CG_BreakChop( vec3_t *in, int num, vec3_t *out, const vec3_t normal, float dist ) {
 	float	d[MARK_VERTS + 1], f;
 	int		i, k, n = 0;
 

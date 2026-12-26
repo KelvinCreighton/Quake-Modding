@@ -884,6 +884,8 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.regenShader = trap_R_RegisterShader("powerups/regen" );
 	cgs.media.mirvShader = trap_R_RegisterShader( "minimods/mirvGlow" );
 	cgs.media.iceShader = trap_R_RegisterShader( "minimods/ice" );
+	cgs.media.iceCreepSound = trap_S_RegisterSound( "sound/minimods/ice_creep.wav", qfalse );
+	cgs.media.iceCrunchSound = trap_S_RegisterSound( "sound/minimods/ice_crunch.wav", qfalse );
 	cgs.media.icePatchShader = trap_R_RegisterShader( "minimods/icePatch" );
 	cgs.media.iceCrystalShader = trap_R_RegisterShader( "minimods/iceCrystal" );
 	cgs.media.frostShader = trap_R_RegisterShaderNoMip( "minimods/frost" );

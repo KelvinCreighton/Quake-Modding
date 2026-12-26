@@ -148,6 +148,7 @@ typedef enum {
 #define	PMF_BACKWARDS_RUN	16		// coast down to backwards run
 #define	PMF_TIME_LAND		32		// pm_time is time before rejump
 #define	PMF_TIME_KNOCKBACK	64		// pm_time is an air-accelerate only time
+#define	PMF_ICE				128		// minimods: on ice of the freeze gun: slippery
 #define	PMF_TIME_WATERJUMP	256		// pm_time is waterjump
 #define	PMF_RESPAWNED		512		// clear after attack and jump buttons come up
 #define	PMF_USE_ITEM_HELD	1024
@@ -355,6 +356,8 @@ enum { SPIDER_HATCHING, SPIDER_RUNNING, SPIDER_LEAPING, SPIDER_GONE };
 
 // minimods: freeze gun settings (mm_freeze)
 #define FREEZE_TIME			1000	// ms a hit player stays frozen
+#define ICE_FRICTION		0.35f	// on the ice it leaves on the map (normal: 6)
+#define ICE_ACCELERATE		1.6f	// how well you can push off or turn there (normal: 10, in the air: 1)
 #define FREEZE_FIRE_TIME	1000	// ms between shots (same as the shotgun)
 #define FREEZE_AMMO			10		// shots per pickup
 

@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // perform the server side effects of a weapon firing
 
 #include "g_local.h"
+#include "bg_ice.h"
 
 static	float	s_quadFactor;
 static	vec3_t	forward, right, up;
@@ -395,6 +396,60 @@ static void G_Freeze( gentity_t *targ, gentity_t *attacker ) {
 	G_Sound( targ, CHAN_AUTO, G_SoundIndex( "sound/items/protect3.wav" ) );
 }
 
+/*
+============
+G_IceEntity
+
+What ice is on: the number of something that moves, ENTITYNUM_WORLD for the rest of the
+map (also the parts that can break), or -1: nothing that ice stays on
+============
+*/
+static int G_IceEntity( int num ) {
+	if ( num == ENTITYNUM_WORLD || !strcmp( g_entities[num].classname, "func_breakchunk" ) ) {
+		return ENTITYNUM_WORLD;
+	}
+	return g_entities[num].s.eType == ET_MOVER ? num : -1;
+}
+
+// a pellet hit the map: CG_IceHit does the same in everyone's game
+static void G_IceHit( const trace_t *tr ) {
+	vec3_t	origin;
+	int		on;
+
+	if ( tr->startsolid || tr->fraction == 1 || ( tr->surfaceFlags & SURF_NOIMPACT ) || tr->entityNum == ENTITYNUM_NONE ) {
+		return;
+	}
+	on = G_IceEntity( tr->entityNum );
+	if ( on < 0 ) {
+		return;
+	}
+	VectorCopy( tr->endpos, origin );
+	if ( on != ENTITYNUM_WORLD ) {
+		VectorSubtract( origin, g_entities[on].r.currentOrigin, origin );
+	}
+	BG_IceHit( origin, tr->plane.normal, on, level.time );
+}
+
+// before every move: is this player on ice?
+void G_IceCheck( gentity_t *ent ) {
+	playerState_t	*ps = &ent->client->ps;
+	vec3_t			feet;
+	int				on = ENTITYNUM_WORLD;
+
+	ps->pm_flags &= ~PMF_ICE;
+	if ( ps->groundEntityNum != ENTITYNUM_NONE ) {
+		on = G_IceEntity( ps->groundEntityNum );
+	}
+	VectorCopy( ps->origin, feet );
+	feet[2] += MINS_Z;
+	if ( on >= 0 && on != ENTITYNUM_WORLD ) {
+		VectorSubtract( feet, g_entities[on].r.currentOrigin, feet );
+	}
+	if ( on >= 0 && BG_IceUnder( feet, on, level.time ) ) {
+		ps->pm_flags |= PMF_ICE;
+	}
+}
+
 // same spread as ShotgunPattern (the client draws the pellets with it)
 static void FreezePattern( vec3_t origin, vec3_t origin2, int seed, gentity_t *ent ) {
 	int			i;
@@ -416,6 +471,8 @@ static void FreezePattern( vec3_t origin, vec3_t origin2, int seed, gentity_t *e
 		trap_Trace( &tr, origin, NULL, NULL, end, ent->s.number, MASK_SHOT );
 		if ( tr.entityNum < MAX_CLIENTS ) {
 			G_Freeze( &g_entities[tr.entityNum], ent );
+		} else {
+			G_IceHit( &tr );
 		}
 	}
 }
@@ -429,6 +486,7 @@ void Weapon_Freeze_Fire( gentity_t *ent ) {
 	tent->s.eventParm = rand() & 255;		// seed for spread pattern
 	tent->s.otherEntityNum = ent->s.number;
 	tent->s.weapon = WP_FREEZE;				// the client draws icy pellets
+	tent->r.svFlags |= SVF_BROADCAST;		// and has to know where the ice is
 
 	FreezePattern( tent->s.pos.trBase, tent->s.origin2, tent->s.eventParm, ent );
 }

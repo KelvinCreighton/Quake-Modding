@@ -778,6 +778,7 @@ typedef struct {
 	qhandle_t	bloodDropShader;
 	qhandle_t	bloodDripShader;
 	qhandle_t	bloodScreenShader;
+	sfxHandle_t	iceCreepSound, iceCrunchSound;
 	qhandle_t	icePatchShader, iceCrystalShader;	// minimods: what the freeze gun leaves on the map
 	qhandle_t	frostShader;			// minimods: on your screen while frozen
 	qhandle_t	swapSightShader;		// minimods: players seen through walls
@@ -1749,6 +1750,7 @@ int			CG_MarkFragments( int numPoints, const vec3_t *points, const vec3_t projec
 qboolean	CG_BreakOnLost( int chunk, const byte *lost, const vec3_t point );
 void		CG_BreakMarks( int chunk, const byte *lost, const vec3_t mins, const vec3_t maxs );
 void		CG_GoreLost( int chunk, const byte *lost );
+int			CG_BreakChop( vec3_t *in, int num, vec3_t *out, const vec3_t normal, float dist );
 void		CG_IceClear( void );		// minimods: cg_ice.c
 void		CG_IceHit( const trace_t *hit );
 void		CG_IceLost( int chunk, const byte *lost );

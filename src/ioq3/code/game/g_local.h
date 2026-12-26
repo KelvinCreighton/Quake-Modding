@@ -602,6 +602,7 @@ void G_SkullFrame( void );
 int G_SkullCount( void );
 void G_BreakShot( const vec3_t point, vec3_t dir, gentity_t *attacker, int power );
 void G_BreakBlast( const vec3_t origin, gentity_t *attacker, float percent );
+void G_IceCheck( gentity_t *ent );		// minimods: g_weapon.c
 void G_BreakSave( void (*put)( const char *text ) );
 void G_BreakLoad( int pieces, int chunk, const char *text );
 
