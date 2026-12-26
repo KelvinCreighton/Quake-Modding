@@ -401,7 +401,6 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 
 		VectorMA( trace->endpos, 5, trace->plane.normal, spot );	// just off the surface (clear of its hitbox)
 		G_SetOrigin( ent, spot );
-		VectorCopy( trace->plane.normal, ent->pos1 );	// for G_MineHatch
 		ent->s.eFlags &= ~( EF_BOUNCE | EF_BOUNCE_HALF );
 		G_AddEvent( ent, EV_GRENADE_BOUNCE, 0 );
 		G_MineLand( ent );
@@ -964,9 +963,6 @@ static void G_MineThink( gentity_t *ent ) {
 		return;
 	}
 	ent->s.generic1 = 1;			// armed
-	if ( mm_spiders.integer && level.time >= ent->timestamp && G_MineHatch( ent ) ) {
-		return;
-	}
 	for ( i = 0 ; i < level.maxclients ; i++ ) {
 		gentity_t	*p = &g_entities[i];
 
@@ -995,7 +991,6 @@ static void G_MineLand( gentity_t *ent ) {
 	ent->r.ownerNum = ENTITYNUM_NONE;	// so its owner can shoot it too (ent->parent still gets the kills)
 	ent->die = G_MineDie;
 	ent->think = G_MineThink;
-	ent->timestamp = level.time + SPIDER_HATCH_TIME;
 	ent->nextthink = level.time + MINE_ARM_TIME;
 }
 

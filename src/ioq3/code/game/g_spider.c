@@ -1,6 +1,6 @@
-// g_spider.c -- minimods (mm_spiders): a mine that has been lying around for
-// SPIDER_HATCH_TIME turns into a mechanical spider. It crawls over floors, walls
-// and ceilings to whoever is nearest, leaps and explodes like the mine it was.
+// g_spider.c -- minimods (mm_spiders): when a part of the map breaks, a mechanical spider
+// sometimes crawls out of the hole. It runs over floors, walls and ceilings to whoever
+// is nearest, leaps and explodes. They are nobody's.
 // Settings: SPIDER_* in bg_public.h; drawn by cg_spider.c.
 //
 // ent->pos1 = away from the surface it's on, ent->pos2 = where it's heading (along
@@ -229,6 +229,11 @@ static void Spider_Think( gentity_t *ent ) {
 		}
 		ent->s.generic1 = SPIDER_RUNNING;
 		ent->s.loopSound = G_SoundIndex( "sound/spider/skitter.wav" );
+		ent->health = SPIDER_HEALTH;
+		ent->takedamage = qtrue;
+		ent->die = Spider_Die;
+		ent->r.contents = CONTENTS_CORPSE;		// shots hit it, players walk through
+		trap_LinkEntity( ent );
 	}
 	if ( ent->s.generic1 == SPIDER_LEAPING ) {
 		Spider_Air( ent, dt );
@@ -306,45 +311,65 @@ static void Spider_Think( gentity_t *ent ) {
 	Spider_Place( ent, org );
 }
 
+static int	nextSpider;
+
 /*
 ============
-G_MineHatch
+G_SpiderHole
 
-The mine becomes a spider. `ent->pos1` is the way the surface it sticks to faces.
-qfalse = too many of them already.
+Pieces of the map just broke off around `spot`, hit in the direction `dir`. Maybe
+there was a spider behind them.
 ============
 */
-qboolean G_MineHatch( gentity_t *ent ) {
-	int		i, n;
+void G_SpiderHole( const vec3_t spot, const vec3_t dir ) {
+	static const vec3_t	ways[6] = { { 0, 0, -1 }, { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 } };
+	int			i, n;
+	gentity_t	*ent;
+	trace_t		tr;
+	vec3_t		to;
 
+	if ( !mm_spiders.integer || ( level.time < nextSpider && nextSpider <= level.time + SPIDER_GAP ) ) {
+		return;
+	}
 	for ( i = MAX_CLIENTS, n = 0 ; i < level.num_entities ; i++ ) {
 		if ( g_entities[i].inuse && g_entities[i].s.eType == ET_SPIDER ) {
 			n++;
 		}
 	}
 	if ( n >= SPIDER_MAX ) {
-		return qfalse;
+		return;
 	}
+	// something in the hole to sit on: the back of it, or else a side
+	for ( i = -1 ; i < 6 ; i++ ) {
+		VectorMA( spot, 48, i < 0 ? dir : ways[i], to );
+		trap_Trace( &tr, spot, NULL, NULL, to, ENTITYNUM_NONE, MASK_SOLID );
+		if ( tr.startsolid ) {
+			return;
+		}
+		if ( tr.fraction < 1 && tr.entityNum == ENTITYNUM_WORLD && !( tr.surfaceFlags & SURF_SKY ) ) {
+			break;
+		}
+	}
+	if ( i == 6 ) {
+		return;
+	}
+	nextSpider = level.time + SPIDER_GAP;
+
+	ent = G_Spawn();
 	ent->classname = "mm_spider";
 	ent->s.eType = ET_SPIDER;
-	ent->s.generic1 = SPIDER_HATCHING;
+	ent->s.weapon = WP_MINES;			// explodes like one
+	ent->s.generic1 = SPIDER_HATCHING;	// can't be hit until it's out (Spider_Think)
 	ent->s.time = level.time;
-	ent->health = SPIDER_HEALTH;
-	ent->takedamage = qtrue;
-	ent->die = Spider_Die;
+	ent->r.svFlags = SVF_USE_CURRENT_ORIGIN;
+	ent->r.ownerNum = ENTITYNUM_NONE;
 	ent->think = Spider_Think;
 	ent->nextthink = level.time + 1;
-	ent->wait = 0;
-	ent->random = 0;
-	ent->pain_debounce_time = 0;
-	ent->enemy = NULL;
 	VectorSet( ent->r.mins, -SPIDER_WIDE, -SPIDER_WIDE, -SPIDER_WIDE );
 	VectorSet( ent->r.maxs, SPIDER_WIDE, SPIDER_WIDE, SPIDER_WIDE );
-	if ( VectorNormalize( ent->pos1 ) < 0.5f ) {
-		VectorSet( ent->pos1, 0, 0, 1 );		// it got jammed in a corner; lets go and lands somewhere
-	}
+	VectorCopy( tr.plane.normal, ent->pos1 );
 	Spider_RandomHeading( ent );
-	Spider_Place( ent, ent->r.currentOrigin );
+	VectorMA( tr.endpos, SPIDER_FEET, ent->pos1, to );
+	Spider_Place( ent, to );
 	G_Sound( ent, CHAN_AUTO, G_SoundIndex( "sound/spider/hatch.wav" ) );
-	return qtrue;
 }

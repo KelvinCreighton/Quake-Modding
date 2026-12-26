@@ -666,6 +666,13 @@ static void G_BreakRemove( const int *codes, int numCodes, vec3_t dir, gentity_t
 	}
 	G_BreakPads();
 	for ( i = 0 ; i < numCodes ; i++ ) {
+		if ( random() < SPIDER_CHANCE && brk.col[codes[i] >> 8] ) {
+			G_BreakCodeMiddle( codes[i], mid );
+			G_SpiderHole( mid, dir );
+			break;
+		}
+	}
+	for ( i = 0 ; i < numCodes ; i++ ) {
 		c = codes[i] >> 8;
 		if ( brk.state[c] == BRK_BROKEN ) {
 			for ( k = 0 ; k < brk.chunk[c].numPieces && !brk.alive[c][k] ; k++ ) {

@@ -5,7 +5,7 @@
 #define SPIDER_FRAMES	8		// of walking; the one after is the leap
 #define SPIDER_STRIDE	( 4.0f * SPIDER_SCALE )		// units it moves per frame
 
-static qhandle_t	spiderModel, legModel, mineModel;
+static qhandle_t	spiderModel, legModel;
 
 // how each one is turned now; follows what the server says smoothly, so it
 // doesn't flip over at a corner in one frame
@@ -17,7 +17,6 @@ static struct {
 void CG_SpiderRegister( void ) {
 	spiderModel = trap_R_RegisterModel( "models/spider/spider.md3" );
 	legModel = trap_R_RegisterModel( "models/spider/leg.md3" );
-	mineModel = trap_R_RegisterModel( "models/ammo/grenade1.md3" );
 	trap_S_RegisterSound( "sound/spider/hatch.wav", qfalse );
 	trap_S_RegisterSound( "sound/spider/skitter.wav", qfalse );
 	trap_S_RegisterSound( "sound/spider/leap.wav", qfalse );
@@ -116,26 +115,12 @@ void CG_Spider( centity_t *cent ) {
 	size = 1;
 	step = cg.time * 0.001f * SPIDER_SPEED / SPIDER_STRIDE + n * 3;
 	if ( es->generic1 == SPIDER_HATCHING ) {
-		// the mine shivers and shrinks while the legs unfold out of it
+		// it grows out of the hole while its legs unfold
 		size = (float)( cg.time - es->time ) / SPIDER_UNFOLD_TIME;
 		if ( size < 0.05f ) {
 			size = 0.05f;
 		} else if ( size > 1 ) {
 			size = 1;
-		}
-		if ( size < 0.7f ) {
-			refEntity_t	mine;
-
-			memset( &mine, 0, sizeof( mine ) );
-			mine.hModel = mineModel;
-			VectorCopy( cent->lerpOrigin, mine.origin );
-			mine.origin[0] += crandom() * 0.7f;
-			mine.origin[1] += crandom() * 0.7f;
-			VectorCopy( mine.origin, mine.oldorigin );
-			AxisCopy( axisDefault, mine.axis );
-			mine.renderfx = RF_NOSHADOW;
-			CG_SpiderScale( &mine, 1 - size * 0.8f );
-			trap_R_AddRefEntityToScene( &mine );
 		}
 		step *= 0.5f;
 	}

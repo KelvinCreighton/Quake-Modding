@@ -12,7 +12,7 @@
 #define SKULL_AIM		7			// degrees: close enough to shoot
 #define SKULL_HEAL		5			// health for a player in a laser...
 #define SKULL_HEAL_TIME	100			// ...every this many ms, up to the usual 100
-#define SKULL_WIDE		10			// how far from the player still counts
+#define SKULL_WIDE		100			// how far from the player still counts
 
 typedef struct {
 	gentity_t	*ent;

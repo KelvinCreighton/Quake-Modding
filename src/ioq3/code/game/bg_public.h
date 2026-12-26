@@ -308,10 +308,11 @@ typedef enum {
 #define BFG_RECOIL_UP		0.25f	// how much of that lifts you when you aim down (0.32 or more: you can fly)
 #define BFG_RECOIL_VIEW		6		// degrees the view jerks up (your aim stays where it was)
 
-// minimods: mines turn into mechanical spiders (mm_spiders); they explode like the mine
-#define SPIDER_HATCH_TIME	60000	// ms after landing that a mine turns into one (less than MINE_LIFETIME)
-#define SPIDER_UNFOLD_TIME	700		// ms that takes
-#define SPIDER_MAX			30		// most at the same time; other mines wait
+// minimods: mechanical spiders come out of the map where it breaks (mm_spiders); they explode like a mine
+#define SPIDER_CHANCE		0.02f	// of one for every piece that breaks off...
+#define SPIDER_GAP			6000	// ...but at least this many ms apart
+#define SPIDER_UNFOLD_TIME	700		// ms to unfold, before it runs
+#define SPIDER_MAX			4		// most at the same time
 #define SPIDER_SPEED		290		// a running player: 320
 #define SPIDER_LEAP_DIST	150		// they leap from this close
 #define SPIDER_LEAP_SPEED	480

@@ -456,7 +456,7 @@ void G_LiveCountdown( void );
 void G_LiveLoad( void );
 void G_LiveWorld( void );
 void G_PureCheck( qboolean shutdown );
-qboolean G_MineHatch( gentity_t *ent );		// minimods: g_spider.c
+void G_SpiderHole( const vec3_t spot, const vec3_t dir );	// minimods: g_spider.c
 qboolean G_LivePlayer( gentity_t *ent, vec3_t origin, vec3_t angles );
 qboolean G_LiveScores( gentity_t *ent );
 void G_LiveInventory( gentity_t *ent );
