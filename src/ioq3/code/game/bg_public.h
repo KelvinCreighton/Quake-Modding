@@ -309,18 +309,18 @@ typedef enum {
 #define BFG_RECOIL_VIEW		6		// degrees the view jerks up (your aim stays where it was)
 
 // minimods: mechanical spiders come out of the map where it breaks (mm_spiders); they explode like a mine
-#define SPIDER_CHANCE		0.02f	// of one for every piece that breaks off...
-#define SPIDER_GAP			6000	// ...but at least this many ms apart
-#define SPIDER_UNFOLD_TIME	700		// ms to unfold, before it runs
-#define SPIDER_MAX			4		// most at the same time
+#define SPIDER_CHANCE		0.05f	// of one for every piece that breaks off...
+#define SPIDER_GAP			2500	// ...but at least this many ms apart
+#define SPIDER_UNFOLD_TIME	3000	// ms to push itself out of the hole, before it runs (as long as hatch.wav)
+#define SPIDER_MAX			8		// most at the same time
 #define SPIDER_SPEED		290		// a running player: 320
 #define SPIDER_LEAP_DIST	150		// they leap from this close
 #define SPIDER_LEAP_SPEED	480
 #define SPIDER_HEALTH		1		// like a mine: any hit
 #define SPIDER_LIFE			10000	// ms after that until it explodes if it has not got anyone
-#define SPIDER_SCALE		0.65f	// size of the model (1 = 27 units across; a mine: 17 long)
-#define SPIDER_WIDE			5		// half as wide as what you can hit
-#define SPIDER_FEET			4		// their middle is this high above the surface they're on
+#define SPIDER_SCALE		1.3f	// size of the model (1 = 27 units across; a player: 30)
+#define SPIDER_WIDE			10		// half as wide as what you can hit
+#define SPIDER_FEET			8		// their middle is this high above the surface they're on
 enum { SPIDER_HATCHING, SPIDER_RUNNING, SPIDER_LEAPING, SPIDER_GONE };
 
 // minimods: spots that take turns between guns ("guns" key in the map) or other items ("items" key)

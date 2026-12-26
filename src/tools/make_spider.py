@@ -177,17 +177,34 @@ def sounds():
         ping = (np.sin(2 * np.pi * f * t) + 0.6 * np.sin(2 * np.pi * f * 2.76 * t) + rng.uniform(-1, 1, len(t)) * np.exp(-t * 500)) * np.exp(-t * 110)
         np.add.at(x, (at + np.arange(len(t))) % n, ping * random.uniform(0.5, 1))
     write_wav("skitter", x, 0.55)
-    # hatching: a ratchet that speeds up, a little motor and a clack at the end
-    n = int(RATE * 0.75)
+    # coming out of a wall: stone scrapes and metal creaks at every heave (the same times
+    # as heaveAt in cg_spider.c), legs feel around in between, then it clacks down
+    long = 3.0
+    n = int(RATE * long)
     t = np.arange(n) / RATE
-    x = np.sin(2 * np.pi * np.cumsum(180 + 900 * t) / RATE) * 0.25 * np.minimum(t / 0.1, 1) * (t < 0.62)
-    at = 0.03
-    while at < 0.66:
-        k = np.arange(int(RATE * 0.03)) / RATE
+    noise = rng.normal(size=n)
+    k = np.exp(-np.arange(60) / 9.0)
+    low = np.convolve(noise, k / k.sum(), "same")
+    grain = np.repeat(rng.uniform(0.2, 1, n // 90 + 1), 90)[:n]
+    env = 0.05 + 0 * t
+    for at in (0.18, 0.40, 0.62):
+        u = (t / long - at) / 0.13
+        env = env + np.clip(u / 0.15, 0, 1) * np.clip((1.35 - u) / 0.5, 0, 1)
+    x = low * grain * env * 5
+    creak = 2 * np.pi * np.cumsum(70 + 60 * env + 25 * np.sin(2 * np.pi * 5 * t)) / RATE
+    x += np.sign(np.sin(creak)) * np.sin(creak * 7.03) * np.clip(env - 0.1, 0, 1) * 0.22
+    at = 0.15
+    while at < 2.9:
+        k = np.arange(int(RATE * 0.05)) / RATE
         a = int(at * RATE)
-        x[a:a + len(k)] += (np.sin(2 * np.pi * 1900 * k) + rng.uniform(-1, 1, len(k)) * 0.8) * np.exp(-k * 220) * (1 if at < 0.6 else 1.8)
-        at += 0.085 - 0.09 * at
-    write_wav("hatch", x, 0.8)
+        f = random.choice((1500, 1900, 2400, 3100))
+        x[a:a + len(k)] += np.sin(2 * np.pi * f * k) * np.exp(-k * 130) * random.uniform(0.15, 0.45)
+        at += random.uniform(0.03, 0.16) if at < 2.4 else 0.045
+    k = np.arange(int(RATE * 0.09)) / RATE
+    a = int(2.88 * RATE)
+    x[a:a + len(k)] += (np.sin(2 * np.pi * 900 * k) + rng.uniform(-1, 1, len(k))) * np.exp(-k * 60)
+    x *= np.minimum(1, (long - t) / 0.02)
+    write_wav("hatch", x, 0.9)
     # leap: a rising screech
     n = int(RATE * 0.42)
     t = np.arange(n) / RATE

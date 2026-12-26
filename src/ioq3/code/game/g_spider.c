@@ -219,13 +219,23 @@ static void Spider_Think( gentity_t *ent ) {
 	if ( dt > 0.1f ) {
 		dt = 0.1f;
 	}
-	if ( level.time - ent->s.time > SPIDER_LIFE ) {
+	if ( level.time - ent->s.time > SPIDER_UNFOLD_TIME + SPIDER_LIFE ) {
 		Spider_Explode( ent );
 		return;
 	}
 	if ( ent->s.generic1 == SPIDER_HATCHING ) {
 		if ( level.time - ent->s.time < SPIDER_UNFOLD_TIME ) {
-			return;
+			// the hole got deeper: it comes out of the new bottom
+			VectorMA( ent->r.currentOrigin, -( SPIDER_FEET + 72 ), ent->pos1, to );
+			trap_Trace( &tr, ent->r.currentOrigin, NULL, NULL, to, ent->s.number, MASK_SOLID );
+			if ( tr.startsolid || ( tr.fraction < 1 && tr.entityNum == ENTITYNUM_WORLD ) ) {
+				if ( !tr.startsolid && Distance( tr.endpos, ent->r.currentOrigin ) > SPIDER_FEET + 2 ) {
+					VectorMA( tr.endpos, SPIDER_FEET, ent->pos1, org );
+					Spider_Place( ent, org );
+				}
+				return;
+			}
+			// (or there's nothing left behind it: out it falls)
 		}
 		ent->s.generic1 = SPIDER_RUNNING;
 		ent->s.loopSound = G_SoundIndex( "sound/spider/skitter.wav" );

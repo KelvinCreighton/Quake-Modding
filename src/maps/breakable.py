@@ -73,7 +73,7 @@ class Brush:
         dims = [self.hi[i] - self.lo[i] for i in range(3)]
         if not self.patch:
             tex = [FACE.match(l).group(4) for l in lines]
-            if all(t == "common/clip" for t in tex):
+            if all(t in ("common/clip", CAULK) for t in tex):     # (caulk: where it was cut)
                 self.weight = 0
             else:
                 self.weight = piece_count(dims)

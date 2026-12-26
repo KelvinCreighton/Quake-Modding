@@ -27,7 +27,7 @@ SOURCE = "q3tourney6"
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
-from breakable import breakable  # noqa: E402
+from breakable import Brush, breakable  # noqa: E402
 
 PAK0 = os.path.join(HERE, "..", "..", "game", "baseq3", "pak0.pk3")
 
@@ -114,6 +114,8 @@ def bake_models(bsp, text):
         if in_lamp_box(verts):
             skull.append((shaders[shader], [struct.unpack_from("<10f4B", d, vo + (fv + k) * 44) for k in range(nverts)], idx))
         else:
+            if in_room(verts):
+                verts = [(v[0] - ROOM_OUT,) + v[1:] for v in verts]
             surfaces.append((shaders[shader], verts, idx))
     # mirrored twins of the decorations, unless the twin is already there
     centre = lambda vs: tuple(round(sum(v[a] for v in vs) / len(vs)) for a in range(3))
@@ -150,11 +152,13 @@ ROW_Y = {"A": 1856, "B": 1620, "C": 1392, "D": -688, "E": -908, "F": -1152}
 SPOT_Y = {"C1": 1296, "C7": 1296, "D1": -592, "D7": -592,
           "C3": 1464, "C5": 1464, "D3": -760, "D5": -760}
 
-# The lower level under each base has two rows of 5: G under the south one (G6-G10
-# nearer to the jump pads), H the same under the north one.
-LOWER_X = [352, 592, 832, 1072, 1312]
+# The lower level under each base has 10 spots, spread out so that they aren't in a line:
+# G under the south base (these numbers), H the same under the north one. Spots 1-5 make a
+# W from west to east round the middle, 6-10 are in between. Not near the railings.
+# Keep clear of the pillars (x 416 and 1248, y -1056 and -720) and the portal (832, -1128).
+LOWER_XY = [(540, -740), (680, -950), (832, -780), (984, -950), (1124, -740),
+            (520, -900), (700, -690), (832, -640), (964, -690), (1144, -900)]
 LOWER_Z = -176
-LOWER_Y = {"G": (-890, -640), "H": (1594, 1344)}
 
 # ---------------------------------------------------------------------------
 # Every kind of gun has its own part of the map, and every gun its own spot there
@@ -213,8 +217,9 @@ REMOVE = {"weapon_railgun", "weapon_rocketlauncher", "ammo_bfg", "ammo_rockets",
 
 def spot_xyz(spot):
     n = int(spot[1:]) - 1
-    if spot[0] in LOWER_Y:
-        return LOWER_X[n % 5], LOWER_Y[spot[0]][n // 5], LOWER_Z
+    if spot[0] in "GH":
+        x, y = LOWER_XY[n]
+        return x, y if spot[0] == "G" else 2 * GAP_MIDDLE - y, LOWER_Z
     return (*spot_xy(spot), 24)
 
 
@@ -383,18 +388,23 @@ def mirror_keys(keys, renamed):
     return out
 
 
-def brush_in_lamp_box(brush):
-    """Is a boxy brush inside LAMP_BOX? (from its planes that face along x, y, z)"""
+def brush_box(brush):
+    """[lowest corner, highest corner] of a boxy brush, from its planes that face along x, y, z"""
     lo, hi = [None] * 3, [None] * 3
     for p in plane_key(brush):
-        if p[0] == "patch" or len(p) != 4:
-            return False
+        if p == "patch" or p[0] == "patch" or len(p) != 4:
+            return None
         for k in range(3):
             if p[k] > 0.99:
                 hi[k] = p[3]
             elif p[k] < -0.99:
                 lo[k] = -p[3]
-    return None not in lo + hi and in_lamp_box([lo, hi])
+    return [lo, hi] if None not in lo + hi else None
+
+
+def brush_in_lamp_box(brush):
+    box = brush_box(brush)
+    return box is not None and in_lamp_box(box)
 
 
 def mirror_map(text):
@@ -486,9 +496,9 @@ def mirror_map(text):
 
 
 # ---------------------------------------------------------------------------
-# Tunnel over the moving platform. The platform runs north-south in a lane next
-# to the bases (x -296 to -168) and passes a deck with a mega health and a
-# teleporter halfway. The lane is a tunnel with a door at each end, the deck is
+# Tunnel over the moving platforms. They run north-south in a lane next
+# to the bases (x -428 to -168) and pass a deck with a mega health and a
+# teleporter halfway (id's deck, moved ROOM_OUT to the west). The lane is a tunnel with a door at each end, the deck is
 # a closed room. The bottom of the lane stays open, so if you miss the platform
 # you fall out of the map, as always. Built on the west side; mirror_map()
 # makes the east one.
@@ -534,10 +544,13 @@ def roof(x1, y1, x2, y2, z, hips="nsew"):
     return solid(((x1 + x2) / 2, (y1 + y2) / 2, z + 1), *faces)
 
 
-# Two platforms side by side instead of id's one, each half as wide. One is
+# Two platforms side by side, each as big as id's one: that one stays where it is, the
+# other is west of it, and the deck makes room (ROOM_OUT). One is
 # always at the other end from its twin. Landings at both ends of the lane reach
 # across it, so you can step on whichever is there.
-P_MID, P_APART = -232, 34               # middle of the lane, and how far each is from it
+P_MID, P_APART = -298, 66               # middle of the lane, and how far the platforms are from it
+ROOM_OUT = 132                          # how far id's deck with the teleporter moves outward
+ROOM_BOX = ((-606, 188, -280), (-303, 452, 310))    # everything of id's in here moves along
 P_HEIGHT = 1124                         # id's: 1224; stops short of the landings
 LANDING = 104
 
@@ -551,12 +564,34 @@ def is_platform(ent, height):
     return k.get("classname") == "func_bobbing" and k.get("height") == str(height)
 
 
-def narrow_platform(ents):
-    """id's platform becomes the one next to the base."""
+def base_platform(ents):
+    """id's platform is the one next to the base."""
     for e in ents:
         if is_platform(e, 1224):
             e["keys"] = [(k, str(P_HEIGHT) if k == "height" else v) for k, v in e["keys"]]
-            e["brushes"] = [move_brush(b, lambda x: P_MID + P_APART + (x - P_MID) / 2) for b in e["brushes"]]
+
+
+def in_room(points):
+    return all(ROOM_BOX[0][k] <= p[k] <= ROOM_BOX[1][k] for p in points for k in range(3))
+
+
+def room_out(ents):
+    """The deck halfway, with everything on it, moves outward: the second platform goes there."""
+    out = lambda x: x - ROOM_OUT
+    moved = 0
+    for e in ents:
+        for i, b in enumerate(e["brushes"]):
+            shape = Brush(b)
+            if shape.ok and in_room([shape.lo, shape.hi]):
+                e["brushes"][i] = move_brush(b, out)
+                moved += 1
+        o = dict(e["keys"]).get("origin")
+        if o and not e["brushes"]:
+            x, y, z = (float(c) for c in o.split())
+            if in_room([(x, y, z)]):
+                e["keys"] = [(k, "%g %g %g" % (out(x), y, z) if k == "origin" else v) for k, v in e["keys"]]
+                moved += 1
+    print("room: moved %d brushes and entities" % moved)
 
 
 def second_platforms(text):
@@ -575,9 +610,9 @@ def second_platforms(text):
 
 def tunnel():
     """Open-topped walls along the moving platform. -> (world brushes, light entities)"""
-    west, east = -304, -160                   # inner faces: 8 units from the platform
+    west, east = P_MID - 138, -160                   # inner faces: 8 units from the platform
     south, north = -1008, 1648                # inner ends: 8 units past the platform's stops
-    r_south, r_north, r_west = 192, 448, -604      # the room around the deck
+    r_south, r_north, r_west = 192, 448, -604 - ROOM_OUT      # the room around the deck
     low, floor, top = -64, 0, 128           # every wall is equally high
     door = 248
     ew, ns = "ns", "we"                       # which sides of a ridge slope: walls running east-west, north-south
@@ -591,7 +626,7 @@ def tunnel():
         # room: walls, and floor behind the deck
         block(r_west - 8, r_south - 8, low, west, r_south, top), block(r_west - 8, r_north, low, west, r_north + 8, top),
         block(r_west - 8, r_south, low, r_west, r_north, top), block(east, r_south - 8, low, east + 8, r_north + 8, top),
-        block(r_west, r_south, low, -308, r_north, -13, T_TRIM),
+        block(r_west, r_south, low, west - 4, r_north, -13, T_TRIM),
         # landings, level with the platforms
         block(west, south, -48, east, south + LANDING, -8, T_TRIM), block(west, north - LANDING, -48, east, north, -8, T_TRIM),
         # A sharp steep ridge on every wall, so nobody can stand there. One piece
@@ -602,25 +637,26 @@ def tunnel():
         roof(r_west - 8, r_south - 8, west, r_south, top, ew), roof(r_west - 8, r_north, west, r_north + 8, top, ew),
         roof(r_west - 8, r_south - 8, r_west, r_north + 8, top, ns),
     ]
-    lights = [(-232, y, 104, 130) for y in range(-900, 100, 200)] + [(-232, y, 104, 130) for y in range(540, 1600, 200)]
-    lights += [(-232, 320, 270, 220), (-420, 320, 270, 220)]
+    lights = [(P_MID, y, 104, 150) for y in range(-900, 100, 200)] + [(P_MID, y, 104, 150) for y in range(540, 1600, 200)]
+    lights += [(P_MID, 320, 270, 220), (-420 - ROOM_OUT, 320, 270, 220)]
     return b, ['{\n"classname" "light"\n"origin" "%d %d %d"\n"light" "%d"\n"_color" "1 0.85 0.65"\n}' % l for l in lights]
 
 
 def add_tunnel(text):
     ents = parse(text)
-    narrow_platform(ents)
+    base_platform(ents)
+    room_out(ents)
     brushes, lights = tunnel()
     ents[0]["brushes"] += parse("{\n" + "\n".join(brushes) + "\n}\n")[0]["brushes"]
     return write(ents) + "\n".join(lights) + "\n"
 
 
 # ---------------------------------------------------------------------------
-# A lower level under each base, half its size, as high as id's platforms with
+# A lower level under each base, sticking out behind it, as high as id's platforms with
 # the jump pads in the middle. It joins on to those: you walk across, and their
 # pads bring you up again. Made for the south base; the north one is mirrored.
 # ---------------------------------------------------------------------------
-LEVEL_X, LEVEL_Y, LEVEL_TOP = (272, 1392), (-1172, -532), -200
+LEVEL_X, LEVEL_Y, LEVEL_TOP = (272, 1392), (-1600, -532), -200   # the base ends at y -1184: you can drop onto the back
 BASE_BOTTOM = -64
 GAP_MIDDLE = 352                        # halfway between the bases
 LEVEL_FLOOR = "base_floor/diamond2c"
@@ -653,14 +689,14 @@ def lower_levels(text):
              (x1 + 64, y1 + 64, z - 40, x2 - 64, y2 - 64, z - 16, T_TRIM)]
     # it hangs from the base by these
     for x in (416, 1248):
-        for y in (-1056, -720):
+        for y in (-1056, -720):             # (the back sticks out from under the base)
             boxes.append((x - 24, y - 24, z, x + 24, y + 24, BASE_BOTTOM, LEVEL_PILLAR))
             boxes.append((x - 32, y - 32, z, x + 32, y + 32, z + 12, T_TRIM))
     # all round, except where the platforms with the jump pads join on (x 444-708, 956-1220)
     w, e, s, n = x1 + 8, x2 - 8, y1 + 8, y2 - 8
     for a in ((w, s, w, n), (e, s, e, n), (w, s, e, s), (w, n, 439, n), (713, n, 951, n), (1225, n, e, n)):
         boxes += railing(*a, z)
-    lights = [(x, y) for x in (336, 584, 832, 1080, 1328) for y in (-1100, -880, -620)]
+    lights = [(x, y) for x in (336, 584, 832, 1080, 1328) for y in (-1480, -1300, -1100, -880, -620)]
     new, more = [], ""
     for flip in (False, True):
         fy = (lambda y: 2 * GAP_MIDDLE - y) if flip else (lambda y: y)
@@ -672,10 +708,10 @@ def lower_levels(text):
     return write(ents) + more
 
 
-# A teleporter in the middle of the back edge of each lower level, to the one of the other
+# A teleporter at the back of each lower level, under the edge of the base, to the one of the other
 # base, like in q3ctf4: blue in the south, red in the north (portal_discs()). You come out in
 # front of it, facing the level. The disc isn't a part of any section, so it can't break.
-PORTAL_X, PORTAL_Y = 832, LEVEL_Y[0] + 44
+PORTAL_X, PORTAL_Y = 832, -1128
 PORTAL_SIZE = 128                       # twice that in q3ctf4: this fits under the base
 
 

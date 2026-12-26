@@ -1021,6 +1021,7 @@ void ClientBegin( int clientNum ) {
 	client->ps.eFlags = flags;
 
 	live = G_LiveScores( ent );		// minimods
+	G_NewsJoin( clientNum );
 
 	// locate ent at a spawn point
 	ClientSpawn( ent );

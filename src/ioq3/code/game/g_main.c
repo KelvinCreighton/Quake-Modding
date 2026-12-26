@@ -528,6 +528,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	SaveRegisteredItems();
 
 	G_LiveLoad();		// minimods
+	G_NewsLoad();
 
 	G_Printf ("-----------------------------------\n");
 
@@ -1928,6 +1929,7 @@ void G_RunFrame( int levelTime ) {
 
 	G_SwapSight();		// minimods
 	G_LiveWorld();		// minimods
+	G_NewsFrame();
 	G_BreakFrame();
 	G_SkullFrame();
 	G_PureCheck( qfalse );

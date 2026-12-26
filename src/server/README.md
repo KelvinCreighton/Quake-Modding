@@ -9,7 +9,7 @@ still for roughly half a second. Things in flight, smoke, mines and gore are gon
 | Command | What it does |
 |---|---|
 | `./src/server/setup.sh HOST SUBNET` | install the server (again) |
-| `./src/server/update.sh HOST` | go live with what's in `mods/minimods/` now |
+| `./src/server/update.sh HOST "Spiders come out of walls" "More ammo"` | go live with what's in `mods/minimods/` now; each text is a line in the players' chat |
 | `./src/server/update.sh HOST status` | who is playing, and can they get updates? |
 
 Changing the server program itself needs `setup.sh`, and that ends the match.
@@ -31,6 +31,13 @@ Changing the server program itself needs `setup.sh`, and that ends the match.
 Someone who was dead gets a normal spawn, and so does someone whose place is
 inside a wall in the new map. In the half second that a player's game is loading,
 they aren't in the match, so they can't be hit.
+
+## What's new, in the chat
+
+A moment after an update every player sees in the chat what changed: the texts given to
+`update.sh`, one after the other (it says "Small changes" without them). Whoever joins later gets them once
+too; `mm_news` in their own settings remembers which version they've read about. The texts are in
+`news.txt` next to the version's `.pk3` files. Code: `G_NewsLoad()` in `game/g_live.c`, `CG_News()` in `cgame/cg_info.c`.
 
 ## Sleeping
 

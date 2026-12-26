@@ -11,7 +11,7 @@ setting (a *cvar*) that you can change in the console (press `~`).
 
 | Mini mod        | Switch          | Default | What it does |
 |-----------------|-----------------|---------|--------------|
-| Spiders         | `mm_spiders`    | 1 (on)  | When a piece of the map breaks off, a mechanical spider sometimes crawls out of the hole: a chance of 2% per piece, at least 6 seconds apart and at most 4 at a time. It crawls over floors, walls and ceilings to whoever is nearest, a little slower than you run, then leaps and explodes like a mine. For the first 0.7 seconds, while it unfolds, it can't hurt anyone or be hit. Keep moving and the leap misses. One shot, or an explosion close to it, blows it up. If it has not got anyone after 10 seconds, it explodes. They are nobody's: they hunt everyone. Only on maps that can break. All numbers are `SPIDER_*` in `bg_public.h`; the code is `game/g_spider.c` and `cgame/cg_spider.c`, the model and sounds are made by `src/tools/make_spider.py`. |
+| Spiders         | `mm_spiders`    | 1 (on)  | When a piece of the map breaks off, a mechanical spider sometimes crawls out of the hole: a chance of 5% per piece, at least 2.5 seconds apart and at most 8 at a time. It crawls over floors, walls and ceilings to whoever is nearest, a little slower than you run, then leaps and explodes like a mine. It needs 3 seconds to push itself out, with its red eyes first: until then it can't hurt anyone or be hit, so run. Keep moving and the leap misses. One shot, or an explosion close to it, blows it up. If it has not got anyone 10 seconds after that, it explodes. They are nobody's: they hunt everyone. Only on maps that can break. All numbers are `SPIDER_*` in `bg_public.h`; the code is `game/g_spider.c` and `cgame/cg_spider.c`, the model and sounds are made by `src/tools/make_spider.py`. |
 | Mine launcher   | `mm_mines`      | 1 (on)  | A grenade launcher (weapon 11, key `g`) whose grenades become land mines. A mine sticks wherever it first hits: floor, wall or ceiling, no bouncing (it does bounce off players). 1 second later it arms (a blinking red light) and then explodes like a grenade when anyone, you included, comes within 96 units in sight of it. Shooting a mine with anything, or an explosion near it, sets it off too, so mines chain. You can have 10 out: firing an 11th removes your oldest. They disappear after 2 minutes. 10 shots per pickup. On maps where it's placed as a pickup (see `src/minimods/maps/`), that's the only way to get it. On other maps everyone spawns with it. |
 | MIRV launcher   | `mm_mirv`       | 1 (on)  | A glowing orange rocket launcher (weapon 12, key `h`). Its rocket flies in a shallow arc and splits into 36 small rockets that pop up and rain down in steep arcs. You can have as many in the air as you like: each press of the **zoom key** splits your oldest one ("ZOOM TO SPLIT (3)" shows how many are waiting; zoom only zooms when none are in the air). They also split by themselves after 1.5 seconds or when they hit something. 5 shots per pickup. Same pickup/spawn rules as the mine launcher. |
 | Swap gun        | `mm_swap`       | 1 (on)  | A purple railgun (weapon 13, key `j`): like the railgun, but twice as fast (a shot every 0.75 seconds) and with a much thicker beam (`SWAP_BEAM_WIDTH` in `cg_weapons.c`). Instead of doing damage you completely swap with the first player you hit: position, view direction, speed, crouch and everything you carry (guns, ammo, personal teleporters, armor, power-ups; not health). So they get your swap gun, and you get what they had. Holds 50 shots, and picking up another never gives more than 50. It is a bit forgiving: a beam that passes within 10 units of a player still hits. It shoots through everything: walls, floors, doors, corpses. While you hold it, players glow purple right through walls, floors and smoke (not invisible ones). Its pickup is back after 2 seconds instead of 5. Same pickup/spawn rules as the mine launcher. |
@@ -131,21 +131,22 @@ Every kind of gun has its own part of the map, and every gun its own fixed spot:
 |------------|------------------------------------|---------------------------------------------------------------|
 | Explosives | ends of each base                  | rocket launcher (C7, D1), MIRV launcher (C1, D7)              |
 | Aiming     | middle of each base                | railgun (C3, C5, D3, D5)                                      |
-| Gadgets    | lower level under each base (G, H) | in a row, from one end to the other: swing grapple, freeze gun, swap gun, smoke launcher, mine launcher |
+| Gadgets    | lower level under each base (G, H) | in a W round the middle: swing grapple, freeze gun, swap gun, smoke launcher, mine launcher; spots: `LOWER_XY` |
 | Special    | on the crusher                     | BFG / lightning gun (take turns, `CRUSHER` in the script)     |
 
 **Adding a gun:** put its name at the end of a theme in `THEMES` in the script. It
 gets the next free spot of that theme on both bases. When a theme is full, its last guns
 take turns. If a gun is in no theme, `./src/build.sh` stops and names it.
 
-Under each base is a lower level, half as big, as high as id's platforms with the
-jump pads in the middle. You can walk from one to the other, and the pads bring
+Under each base is a lower level, as high as id's platforms with the
+jump pads in the middle. It sticks out 416 units behind the base, so you can drop onto it from above. You can walk from one to the other, and the pads bring
 you up again. A railing runs round the open edges: walking into it stops you, a jump
 gets you over it (`lower_levels()`, `RAIL_HEIGHT` in the script).
 
 On each side two moving platforms run next to each other, always at opposite
 ends, so there's one to step on every 6 seconds. Landings at both ends reach
-both of them. (`narrow_platform()`, `second_platforms()` in the script.)
+both of them. Each is as big as id's one, 128 by 192; the room halfway moved outward to
+make space (`base_platform()`, `second_platforms()`, `room_out()` in the script.)
 
 They run between two walls, open at the top, with a gap at
 each end where you get on. Halfway is a walled room with the teleporter and a spot that takes
@@ -167,7 +168,7 @@ guns go where, edit `THEMES` in the script (`MEGA` for the walled rooms).
 
 ## Portals on the lower levels
 
-In the middle of the back edge of each lower level is a teleporter to the lower level of
+Under the back edge of each base, on the lower level, is a teleporter to the lower level of
 the other base, like the ones in q3ctf4 (blue in the south, red in the north). They can't break. Code:
 `portals()` in `src/maps/mm_t6copy.py`.
 

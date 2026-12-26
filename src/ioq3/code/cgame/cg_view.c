@@ -889,6 +889,7 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	// actually issue the rendering calls
 	CG_DrawActive( stereoView );
 
+	CG_NewsFrame();		// minimods
 	if ( CG_LiveSwitching() ) {		// minimods
 		CG_LiveSaveView();
 	}

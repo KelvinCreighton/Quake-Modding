@@ -1465,6 +1465,8 @@ void CG_LoadingClient( int clientNum );
 void CG_DrawInformation( void );
 qboolean CG_LiveSwitching( void );		// minimods
 void CG_LiveSaveView( void );			// minimods
+void CG_News( const char *text );
+void CG_NewsFrame( void );
 
 //
 // cg_scoreboard.c

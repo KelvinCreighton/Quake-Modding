@@ -455,6 +455,9 @@ void G_LiveSwitch( void );
 void G_LiveCountdown( void );
 void G_LiveLoad( void );
 void G_LiveWorld( void );
+void G_NewsJoin( int clientNum );
+void G_NewsLoad( void );
+void G_NewsFrame( void );
 void G_PureCheck( qboolean shutdown );
 void G_SpiderHole( const vec3_t spot, const vec3_t dir );	// minimods: g_spider.c
 qboolean G_LivePlayer( gentity_t *ent, vec3_t origin, vec3_t angles );

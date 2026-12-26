@@ -672,3 +672,62 @@ void G_PureCheck( qboolean shutdown ) {
 		}
 	}
 }
+
+/*
+============
+G_NewsJoin, G_NewsFrame
+
+What's new in this version, in the chat: everyone who comes in gets it a moment
+later, and their own game shows it if it hasn't yet (CG_News). It's in news.txt,
+which update.sh writes: first the name of the version, then a line for each change.
+============
+*/
+#define NEWS_FILE		"news.txt"
+#define NEWS_WAIT		1500		// ms after they came in
+
+static char	newsText[900];
+static int	newsTime[MAX_CLIENTS];
+
+void G_NewsJoin( int clientNum ) {
+	newsTime[clientNum] = level.time + NEWS_WAIT;
+}
+
+void G_NewsLoad( void ) {
+	fileHandle_t	f;
+	int				len;
+	char			*p;
+
+	memset( newsTime, 0, sizeof( newsTime ) );
+	newsText[0] = 0;
+	len = trap_FS_FOpenFile( NEWS_FILE, &f, FS_READ );
+	if ( !f ) {
+		return;
+	}
+	if ( len >= sizeof( newsText ) ) {
+		len = sizeof( newsText ) - 1;
+	}
+	if ( len > 0 ) {
+		trap_FS_Read( newsText, len, f );
+		newsText[len] = 0;
+	}
+	trap_FS_FCloseFile( f );
+	for ( p = newsText ; *p ; p++ ) {
+		if ( *p == '"' ) {
+			*p = '\'';			// it goes to the players in quotes
+		}
+	}
+}
+
+void G_NewsFrame( void ) {
+	int		i;
+
+	for ( i = 0 ; i < level.maxclients ; i++ ) {
+		if ( newsTime[i] && level.time >= newsTime[i] ) {
+			newsTime[i] = 0;
+			if ( newsText[0] && level.clients[i].pers.connected == CON_CONNECTED
+				&& !( g_entities[i].r.svFlags & SVF_BOT ) ) {
+				trap_SendServerCommand( i, va( "news \"%s\"", newsText ) );
+			}
+		}
+	}
+}

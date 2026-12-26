@@ -377,3 +377,56 @@ void CG_DrawInformation( void ) {
 	}
 }
 
+/*
+============
+CG_News, CG_NewsFrame
+
+minimods: what's new in this version of the game, in the chat. One line after the
+other, so that there's time to read them. The first line of the text is the name of
+the version: mm_news remembers which one this player has seen.
+============
+*/
+#define NEWS_LINE_TIME	2200
+
+static char	newsText[900];
+static char	*newsNext;
+static int	newsTime;
+
+void CG_News( const char *text ) {
+	char	seen[64], *p;
+
+	Q_strncpyz( newsText, text, sizeof( newsText ) );
+	newsNext = NULL;
+	p = strchr( newsText, '\n' );
+	if ( !p ) {
+		return;
+	}
+	*p++ = 0;
+	trap_Cvar_Register( NULL, "mm_news", "", CVAR_ARCHIVE );
+	trap_Cvar_VariableStringBuffer( "mm_news", seen, sizeof( seen ) );
+	if ( !strcmp( seen, newsText ) || !*p ) {
+		return;
+	}
+	trap_Cvar_Set( "mm_news", newsText );
+	newsNext = p;
+	newsTime = cg.time;
+	trap_S_StartLocalSound( cgs.media.talkSound, CHAN_LOCAL_SOUND );
+	CG_Printf( S_COLOR_GREEN "The game was updated:\n" );
+}
+
+void CG_NewsFrame( void ) {
+	char	*end;
+
+	if ( !newsNext || cg.time < newsTime ) {
+		return;
+	}
+	end = strchr( newsNext, '\n' );
+	if ( end ) {
+		*end++ = 0;
+	}
+	if ( *newsNext ) {
+		CG_Printf( S_COLOR_GREEN "* " S_COLOR_WHITE "%s\n", newsNext );
+	}
+	newsNext = end && *end ? end : NULL;
+	newsTime = cg.time + NEWS_LINE_TIME;
+}
