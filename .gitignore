@@ -16,5 +16,5 @@ src/ioq3/build/
 # Map tools downloaded by src/tools/get-map-tools.sh
 src/tools/netradiant/
 
-# Maps built from id maps in your own pak0 (src/maps/the_very_end_of_you.py): never commit
-mods/minimods/the_very_end_of_you.pk3
+# Maps built from id maps in your own pak0 (src/maps/shattered_void.py): never commit
+mods/minimods/shattered_void.pk3

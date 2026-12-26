@@ -11,7 +11,7 @@ cd "$(dirname "$(readlink -f "$0")")/../.."
 HOST="${1:-u1}"
 if [ "${2:-}" = status ]; then exec ssh "$HOST" python3 -B /srv/quake/bin/quake_server.py status; fi
 
-FILES=(minimods.pk3 the_very_end_of_you.pk3)
+FILES=(minimods.pk3 shattered_void.pk3)
 for f in "${FILES[@]}"; do
     [ -f "mods/minimods/$f" ] || { echo "FAILED: mods/minimods/$f is missing (run ./src/build.sh)"; exit 1; }
 done

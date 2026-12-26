@@ -1,7 +1,0 @@
-{
-map "the_very_end_of_you"
-longname "The Very End of You (copy)"
-bots "sarge visor"
-fraglimit 15
-type "ffa tourney"
-}

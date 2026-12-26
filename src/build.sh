@@ -47,17 +47,17 @@ done
 
 # Maps: each src/maps/NAME.py writes NAME.map, which q3map2 compiles to
 # maps/NAME.bsp (+ NAME.aas so bots can play it). Only rebuilt when the
-# script or the shader file changed. Maps made from id's maps (the_very_end_of_you)
-# go in their own pk3 that is never committed (see src/maps/the_very_end_of_you.py).
+# script or the shader file changed. Maps made from id's maps (shattered_void)
+# go in their own pk3 that is never committed (see src/maps/shattered_void.py).
 MAPS="$SRC/build/maps"
 LOCAL_STAGE="$SRC/build/local-stage"
-LOCAL_MAPS="the_very_end_of_you"
+LOCAL_MAPS="shattered_void"
 rm -rf "$LOCAL_STAGE"
 mkdir -p "$MAPS" "$STAGE/maps" "$STAGE/levelshots" "$LOCAL_STAGE/maps" "$LOCAL_STAGE/levelshots"
 for py in "$PWD"/maps/*.py; do
     [ -e "$py" ] || continue
     name=$(basename "$py" .py)
-    [ "$name" = breakable ] && continue         # not a map: used by the_very_end_of_you.py
+    [ "$name" = breakable ] && continue         # not a map: used by shattered_void.py
     case " $LOCAL_MAPS " in *" $name "*)
         shot=jpg; dest="$LOCAL_STAGE"
         [ -f "$PWD/../game/baseq3/pak0.pk3" ] || { echo "Skipping $name: needs game/baseq3/pak0.pk3"; continue; } ;;
@@ -159,8 +159,8 @@ if [ -f "$PWD/../game/baseq3/pak0.pk3" ]; then
 fi
 
 if [ -n "$(ls "$LOCAL_STAGE/maps")" ]; then
-    echo "Packing mods/minimods/the_very_end_of_you.pk3 (local only, not committed):"
-    python3 -I "$PWD/pack.py" "$PWD/../mods/minimods/the_very_end_of_you.pk3" "$LOCAL_STAGE"
+    echo "Packing mods/minimods/shattered_void.pk3 (local only, not committed):"
+    python3 -I "$PWD/pack.py" "$PWD/../mods/minimods/shattered_void.pk3" "$LOCAL_STAGE"
 fi
 
 echo "Packing mods/minimods/minimods.pk3:"

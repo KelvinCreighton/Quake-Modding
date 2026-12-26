@@ -1,0 +1,7 @@
+{
+map "shattered_void"
+longname "Shattered Void"
+bots "sarge visor"
+fraglimit 15
+type "ffa tourney"
+}

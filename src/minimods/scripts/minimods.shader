@@ -286,7 +286,7 @@ minimods/web
 	}
 }
 
-// Steep roof you always slide off (the_very_end_of_you's tunnels; see PM_GroundTrace)
+// Steep roof you always slide off (shattered_void's tunnels; see PM_GroundTrace)
 textures/minimods/slideroof
 {
 	qer_editorimage textures/base_trim/dirty_pewter.jpg

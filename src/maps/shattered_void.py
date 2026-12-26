@@ -1,4 +1,4 @@
-"""the_very_end_of_you: q3tourney6 ("The Very End of You") rebuilt from your pak0, to mod.
+"""shattered_void: q3tourney6 ("The Very End of You") rebuilt from your pak0, to mod.
 
 Changes so far: mirrored across the crusher, so there are 4 bases; guns and
 health are set in THEMES and HEALTH below; the moving platforms run in a tunnel
@@ -7,10 +7,10 @@ health are set in THEMES and HEALTH below; the moving platforms run in a tunnel
 The map itself is id Software's and is NOT in this repo. This script takes
 q3tourney6 out of your own game/baseq3/pak0.pk3, turns it back into an
 editable .map with q3map2, and applies our changes (see EDITS below).
-src/build.sh then compiles it into mods/minimods/the_very_end_of_you.pk3, which git
+src/build.sh then compiles it into mods/minimods/shattered_void.pk3, which git
 ignores. Friends who join your game download that pk3 from you.
 
-Run by src/build.sh as:  python3 the_very_end_of_you.py OUT.map OUT.levelshot
+Run by src/build.sh as:  python3 shattered_void.py OUT.map OUT.levelshot
 with the environment variables Q3MAP2 (q3map2 binary) and Q3FS (fs_basepath).
 """
 import os
@@ -22,7 +22,8 @@ import sys
 import tempfile
 import zipfile
 
-NAME = "the_very_end_of_you"
+NAME = "shattered_void"
+TITLE = "Shattered Void"
 SOURCE = "q3tourney6"
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -201,7 +202,7 @@ def deal_guns():
     lost = sorted(every - set(themed) - set(NO_THEME))
     wrong = sorted(set(themed) - every)
     if lost or wrong or len(themed) != len(set(themed)):
-        sys.exit("the_very_end_of_you.py, THEMES: " + (
+        sys.exit("shattered_void.py, THEMES: " + (
             "put these new guns in a theme (or in NO_THEME): " + " ".join(lost) if lost else
             "there is no gun called " + " ".join(wrong) if wrong else "a gun is in there twice"))
     return out
@@ -771,6 +772,8 @@ try:
     text = bake_models(open(os.path.join(tmp, SOURCE + ".bsp"), "rb").read(), text)
 finally:
     shutil.rmtree(tmp)
+assert '"message" "The Very End of You"' in text
+text = text.replace('"message" "The Very End of You"', '"message" "%s"' % TITLE)     # on the loading screen
 text = edits(text)
 # the bots' navigation is made from the map in one piece (see src/build.sh)
 open(out_map[:-4] + "_whole.map", "w", encoding="latin1").write(text)
