@@ -77,6 +77,11 @@ static void Live_Vec( char **p, vec3_t v ) {
 }
 
 static qboolean Live_IsMover( gentity_t *ent ) {
+#ifdef MOVER_AXLE
+	if ( ent->clock ) {
+		return qfalse;		// zerohour: g_clock.c knows where they are
+	}
+#endif
 	return ent->inuse && ent->s.eType == ET_MOVER && ent->model && ent->model[0] == '*';
 }
 
@@ -203,6 +208,9 @@ void G_LiveSwitch( void ) {
 		}
 	}
 	Live_Put( "world\n" );
+#ifdef MOVER_AXLE
+	Live_Put( G_ClockSave() );
+#endif
 	n = 0;
 	for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
 		if ( Live_IsMover( ent ) ) {
@@ -452,6 +460,12 @@ void G_LiveWorld( void ) {
 					break;
 				}
 			}
+#ifdef MOVER_AXLE
+		} else if ( !strcmp( token, "clock" ) ) {
+			a = Live_Int( &liveWorld );
+			b = Live_Int( &liveWorld );
+			G_ClockLoad( a, b );
+#endif
 		} else if ( !strcmp( token, "broken" ) ) {
 			a = Live_Int( &liveWorld );
 			b = Live_Int( &liveWorld );

@@ -64,23 +64,26 @@ mods/                  YOUR MODS: one folder per mod (see mods/README.md)
     shatteredvoid.pk3  built by src/build.sh, don't edit
   slagworks/           Slag Works: a mod of its own for the map with that name
     slagworks.pk3      built by src/build.sh, don't edit
+  zerohour/            Zero Hour: a mod of its own, a clock tower above a neon city
+    zerohour.pk3       built by src/build.sh, don't edit
 src/
   ioq3/                ioquake3 game source (game rules, client effects, menus)
   shatteredvoid/       Shattered Void: files you edit (shaders, map .add files)
   slagworks/           Slag Works: its code, map, pictures and sounds
-  build.sh             compiles the code and packs both mods (Linux)
+  zerohour/            Zero Hour: the same
+  build.sh             compiles the code and packs the mods (Linux)
 home/                  your configs, screenshots, demos, logs (made on first run, not in git)
 ```
 
 ## Playing on our server
 
 1. Start the game: `./play.sh`, or double-click `play.bat` on Windows.
-2. **Multiplayer** → pick **Shattered Void** or **Slag Works** in the list → **Fight**.
+2. **Multiplayer** → pick **Shattered Void**, **Slag Works** or **Zero Hour** in the list → **Fight**.
    Each has a match of its own, and the game changes to the right mod by itself.
 
-There is no password. The addresses are in `live/server.txt` and `live/server-slagworks.txt`.
+There is no password. The addresses are in `live/server*.txt`.
 `./play.sh join` / `play.bat join` skips the menu and goes straight into Shattered Void,
-`./play.sh join slagworks` into Slag Works.
+`./play.sh join slagworks` into Slag Works, `./play.sh join zerohour` into Zero Hour.
 
 New versions of the mod and the map arrive by themselves, even in the
 middle of a match: a small helper downloads them while you play, and then everybody
@@ -97,7 +100,7 @@ the others get the host's version of the mod and its maps automatically when the
 1. Start the game (`./play.sh` or `play.bat`).
 2. **Mods** → **Shattered Void** → **Load**.
 3. **Multiplayer** → **Create** → pick a map (e.g. *Shattered Void*,
-   *Slag Works*), add bots if you like, then **Fight**.
+   *Slag Works*, *Zero Hour*), add bots if you like, then **Fight**.
 4. Tell the others your IP address (`hostname -I` on Linux, `ipconfig` on Windows).
 
 **Everyone else**

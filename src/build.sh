@@ -5,6 +5,7 @@
 #   slagworks:  code src/slagworks/code (and the gore of shatteredvoid),
 #               maps src/slagworks/maps, the rest src/slagworks/mod
 #               -> mods/slagworks/slagworks.pk3
+#   zerohour:   the same in src/zerohour -> mods/zerohour/zerohour.pk3
 # QVMs run on both Linux and Windows, so building on Linux is enough.
 #   ./src/build.sh          build
 #   ./src/build.sh clean    delete build output first
@@ -48,39 +49,46 @@ for f in qagame cgame ui; do
     cp "$VM/$f.qvm" "$STAGE/vm/"
 done
 
-# The same for slagworks. Its code is a whole Quake 3 of its own (src/slagworks/code
-# instead of game/, cgame/ and q3_ui/), put together in src/ioq3/build/slagworks-src.
-SW_SRC="$SRC/build/slagworks-src"
-SW_STAGE="$SRC/build/slagworks-stage"
-mkdir -p "$SW_SRC/code"
-rsync -a --delete --exclude=/build --exclude=/code "$SRC/" "$SW_SRC/"
-rsync -a --delete --exclude=/game --exclude=/cgame --exclude=/q3_ui "$SRC/code/" "$SW_SRC/code/"
-for d in game cgame q3_ui; do
-    shared=()
-    [ $d = game ] && shared=("$SRC/code/game/g_live.c")
-    [ $d = cgame ] && shared=("$SRC/code/cgame/cg_gore.c" "$SRC/code/cgame/cg_smoke.c")
-    [ $d = q3_ui ] && shared=("$SRC/code/q3_ui/ui_modswitch.c")
-    # (first the shared files: they aren't in src/slagworks/code, so --delete would remove them)
-    rsync -a --delete $(for f in "${shared[@]}"; do echo "--exclude=/$(basename "$f")"; done) \
-        "$PWD/slagworks/code/$d/" "$SW_SRC/code/$d/"
-    [ ${#shared[@]} = 0 ] || rsync -a "${shared[@]}" "$SW_SRC/code/$d/"
-done
-for qvm in "$SW_SRC"/build/release-*/slagworks; do
-    qvm="$qvm/vm/qagame.qvm"       # (not there: the last build failed halfway)
-    if [ ! -f "$qvm" ] || [ -n "$(find "$SW_SRC/code" -name '*.h' -newer "$qvm" -print -quit)" ]; then
-        rm -rf "$(dirname "$(dirname "$qvm")")"
+# The same for slagworks and zerohour. The code of those is a whole Quake 3 of its own
+# (src/MOD/code instead of game/, cgame/ and q3_ui/) and a few files of shatteredvoid,
+# put together in src/ioq3/build/MOD-src.
+#   build_mod MOD "OWN CGAME FILES" "OWN GAME FILES" [SHARED CGAME FILES...]
+build_mod() {
+    local mod="$1" cg="$2" g="$3" d f qvm log
+    local src="$SRC/build/$mod-src" stage="$SRC/build/$mod-stage" shared
+    shift 3
+    mkdir -p "$src/code"
+    rsync -a --delete --exclude=/build --exclude=/code "$SRC/" "$src/"
+    rsync -a --delete --exclude=/game --exclude=/cgame --exclude=/q3_ui "$SRC/code/" "$src/code/"
+    for d in game cgame q3_ui; do
+        shared=()
+        [ $d = game ] && shared=("$SRC/code/game/g_live.c")
+        [ $d = cgame ] && shared=("${@/#/$SRC/code/cgame/}")
+        [ $d = q3_ui ] && shared=("$SRC/code/q3_ui/ui_modswitch.c")
+        # (first the shared files: they aren't in src/MOD/code, so --delete would remove them)
+        rsync -a --delete $(for f in "${shared[@]}"; do echo "--exclude=/$(basename "$f")"; done) \
+            "$PWD/$mod/code/$d/" "$src/code/$d/"
+        rsync -a "${shared[@]}" "$src/code/$d/"
+    done
+    for qvm in "$src"/build/release-*/$mod; do
+        qvm="$qvm/vm/qagame.qvm"       # (not there: the last build failed halfway)
+        if [ ! -f "$qvm" ] || [ -n "$(find "$src/code" -name '*.h' -newer "$qvm" -print -quit)" ]; then
+            rm -rf "$(dirname "$(dirname "$qvm")")"
+        fi
+    done
+    log="$SRC/build/build-$mod.log"
+    if ! make -C "$src" -j"$(nproc)" BASEGAME=$mod MOD_CGOBJ="$cg" MOD_GOBJ="$g" \
+        BUILD_CLIENT=0 BUILD_SERVER=0 BUILD_GAME_SO=0 BUILD_GAME_QVM=1 \
+        BUILD_MISSIONPACK=0 BUILD_AUTOUPDATER=0 > "$log" 2>&1; then
+        grep -E '\.[ch]:[0-9]+|\.asm:[0-9]+|[Ee]rror' "$log" | head -40 || true
+        echo "BUILD FAILED ($mod). Full log: src/ioq3/build/build-$mod.log"
+        exit 1
     fi
-done
-LOG="$SRC/build/build-slagworks.log"
-if ! make -C "$SW_SRC" -j"$(nproc)" BASEGAME=slagworks MOD_CGOBJ="cg_gore cg_smoke cg_slagguns" MOD_GOBJ="g_foundry g_slagguns g_live" \
-    BUILD_CLIENT=0 BUILD_SERVER=0 BUILD_GAME_SO=0 BUILD_GAME_QVM=1 \
-    BUILD_MISSIONPACK=0 BUILD_AUTOUPDATER=0 > "$LOG" 2>&1; then
-    grep -E '\.[ch]:[0-9]+|\.asm:[0-9]+|[Ee]rror' "$LOG" | head -40 || true
-    echo "BUILD FAILED (slagworks). Full log: src/ioq3/build/build-slagworks.log"
-    exit 1
-fi
-rm -rf "$SW_STAGE" && mkdir -p "$SW_STAGE/vm"
-cp "$SW_SRC"/build/release-*/slagworks/vm/{qagame,cgame,ui}.qvm "$SW_STAGE/vm/"
+    rm -rf "$stage" && mkdir -p "$stage/vm" "$stage/maps" "$stage/levelshots" "$stage/scripts" "$stage/models"
+    cp "$src"/build/release-*/$mod/vm/{qagame,cgame,ui}.qvm "$stage/vm/"
+}
+build_mod slagworks "cg_gore cg_smoke cg_slagguns" "g_foundry g_slagguns g_live" cg_gore.c cg_smoke.c
+build_mod zerohour "cg_gore cg_clock" "g_clock g_clockguns g_live" cg_gore.c
 
 # Maps: each src/maps/NAME.py writes NAME.map, which q3map2 compiles to
 # maps/NAME.bsp (+ NAME.aas so bots can play it). Only rebuilt when the
@@ -90,17 +98,20 @@ MAPS="$SRC/build/maps"
 LOCAL_STAGE="$SRC/build/local-stage"
 LOCAL_MAPS="shattered_void"
 rm -rf "$LOCAL_STAGE"
-mkdir -p "$SW_STAGE/maps" "$SW_STAGE/levelshots" "$MAPS" "$STAGE/maps" "$STAGE/levelshots" "$LOCAL_STAGE/maps" "$LOCAL_STAGE/levelshots"
-for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py; do
+mkdir -p "$MAPS" "$STAGE/maps" "$STAGE/levelshots" "$LOCAL_STAGE/maps" "$LOCAL_STAGE/levelshots"
+for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py; do
     [ -e "$py" ] || continue
     name=$(basename "$py" .py)
     [ "$name" = breakable ] && continue         # not a map: used by shattered_void.py
     mod=shatteredvoid; assets="$PWD/shatteredvoid"
-    case "$py" in */slagworks/*) mod=slagworks; assets="$PWD/slagworks/mod" ;; esac
+    case "$py" in
+    */slagworks/*) mod=slagworks; assets="$PWD/slagworks/mod" ;;
+    */zerohour/*) mod=zerohour; assets="$PWD/zerohour/mod" ;;
+    esac
     case " $LOCAL_MAPS " in *" $name "*)
         shot=jpg; dest="$LOCAL_STAGE"
         [ -f "$PWD/../game/baseq3/pak0.pk3" ] || { echo "Skipping $name: needs game/baseq3/pak0.pk3"; continue; } ;;
-    *) shot=tga; dest="$STAGE"; [ $mod = shatteredvoid ] || dest="$SW_STAGE" ;;
+    *) shot=tga; dest="$STAGE"; [ $mod = shatteredvoid ] || dest="$SRC/build/$mod-stage" ;;
     esac
     # (Local maps don't use our shaders. Leave them alone when only those change:
     # a rebuilt map is never exactly the same file, and then everybody needs it again.)
@@ -113,9 +124,9 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py; do
         # q3map2 looks for textures in baseq3 and in the mod's source folder
         # (fs/shatteredvoid is a real folder: map scripts can write files there)
         [ -L "$MAPS/fs/shatteredvoid" ] && rm "$MAPS/fs/shatteredvoid"
-        mkdir -p "$MAPS/fs/shatteredvoid" "$MAPS/fs/slagworks"
+        mkdir -p "$MAPS/fs/shatteredvoid" "$MAPS/fs/slagworks" "$MAPS/fs/zerohour"
         ln -sfn "$PWD/../game/baseq3" "$MAPS/fs/baseq3"
-        for d in scripts textures; do ln -sfn "$assets/$d" "$MAPS/fs/$mod/$d"; done
+        for d in scripts textures env; do [ ! -d "$assets/$d" ] || ln -sfn "$assets/$d" "$MAPS/fs/$mod/$d"; done
         Q=("$BIN/q3map2.x86_64" -game quake3 -fs_basepath "$MAPS/fs" -fs_game $mod)
         Q3MAP2="$BIN/q3map2.x86_64" Q3FS="$MAPS/fs" \
             python3 -I "$py" "$MAPS/$name.map" "$MAPS/$name.$shot" > "$MAPS/$name.log"
@@ -133,7 +144,7 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py; do
         }
         # What a breakable map falls apart into
         pieces() {
-            [ -f "$MAPS/${name}_whole.map" ] || return 0
+            [ -d "$MAPS/fs/shatteredvoid/models/$name" ] || return 0
             rm -rf "$MAPS/break/$name"
             mkdir -p "$MAPS/break/$name"
             g++ -O2 -std=c++17 -o "$MAPS/shatter" "$PWD/tools/shatter.cpp" &&
@@ -203,20 +214,30 @@ if [ -n "$(ls "$LOCAL_STAGE/maps")" ]; then
     python3 -I "$PWD/pack.py" "$PWD/../mods/shatteredvoid/shattered_void.pk3" "$LOCAL_STAGE"
 fi
 
-# Each mod lists the maps of the other one in its menu too; picking one of those
+# Each mod lists the maps of the others in its menu too; picking one of those
 # switches to that mod (q3_ui/ui_modswitch.c). (shattered_void isn't in the public
-# files, so play.sh gives slagworks a copy of shattered_void.pk3.)
-mkdir -p "$STAGE/scripts" "$SW_STAGE/scripts" "$SW_STAGE/models"
-for arena in "$PWD"/slagworks/maps/*.arena; do
-    name=$(basename "$arena" .arena)
-    cp "$arena" "$STAGE/scripts/"
-    cp "$SW_STAGE/levelshots/$name.tga" "$STAGE/levelshots/"
+# files, so play.sh gives the other mods a copy of shattered_void.pk3.)
+mkdir -p "$STAGE/scripts"
+for mod in slagworks zerohour; do
+    for arena in "$PWD"/$mod/maps/*.arena; do
+        name=$(basename "$arena" .arena)
+        for other in shatteredvoid slagworks zerohour; do
+            [ $other = $mod ] && continue
+            cp "$arena" "$SRC/build/$other-stage/scripts/"
+            cp "$SRC/build/$mod-stage/levelshots/$name.tga" "$SRC/build/$other-stage/levelshots/"
+        done
+    done
 done
-# The gore of slagworks is the one of shatteredvoid
-cp -r "$PWD/shatteredvoid/models/gore" "$SW_STAGE/models/"
-cp "$PWD/shatteredvoid/scripts/shatteredvoid.shader" "$SW_STAGE/scripts/"
-
-echo "Packing mods/slagworks/slagworks.pk3:"
-python3 -I "$PWD/pack.py" "$PWD/../mods/slagworks/slagworks.pk3" "$PWD/slagworks/mod" "$SW_STAGE"
+for mod in slagworks zerohour; do
+    # The gore of these is the one of shatteredvoid
+    cp -r "$PWD/shatteredvoid/models/gore" "$SRC/build/$mod-stage/models/"
+    cp "$PWD/shatteredvoid/scripts/shatteredvoid.shader" "$SRC/build/$mod-stage/scripts/"
+    if [ $mod = zerohour ]; then
+        mkdir -p "$SRC/build/$mod-stage/sound/slagworks"
+        cp "$PWD/slagworks/mod/sound/slagworks/squish.wav" "$SRC/build/$mod-stage/sound/slagworks/"
+    fi
+    echo "Packing mods/$mod/$mod.pk3:"
+    python3 -I "$PWD/pack.py" "$PWD/../mods/$mod/$mod.pk3" "$PWD/$mod/mod" "$SRC/build/$mod-stage"
+done
 echo "Packing mods/shatteredvoid/shatteredvoid.pk3:"
 python3 -I "$PWD/pack.py" "$OUT" "$PWD/shatteredvoid" "$STAGE"

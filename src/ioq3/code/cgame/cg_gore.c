@@ -2420,6 +2420,12 @@ static goreStyle_t CG_GoreStyle( int mod ) {
 	case MOD_BFG:
 	case MOD_BFG_SPLASH:
 		return GORE_HOLE;
+#ifdef GORE_CLOCK		// zerohour
+	case MOD_SLICE:
+	case MOD_COG:
+		return GORE_SAW;
+	case MOD_GEARS:
+#endif
 #ifdef GORE_LAVA
 	case MOD_CRUSH:
 		return GORE_PRESS;
@@ -2968,6 +2974,11 @@ static void CG_RunFlats( void ) {
 		if ( belt ) {
 			VectorMA( f->org, ( cg.time - f->lastMove ) * 0.001f, belt, f->org );
 		}
+#ifdef GORE_CLOCK
+		if ( !tr.startsolid ) {
+			CG_Ride( f->org, NULL, tr.entityNum, f->lastMove );
+		}
+#endif
 		f->lastMove = cg.time;
 		if ( pressView && f->clientNum == cg.snap->ps.clientNum && i == pressViewFlat ) {
 			CG_GorePressViewMove( f->org );

@@ -3,6 +3,7 @@ rem Launch Quake III Arena (ioquake3) from this repo on Windows.
 rem   play.bat                      open the game; our server is under Multiplayer
 rem   play.bat join                 go straight into the match on our server
 rem   play.bat join slagworks       the same for our Slag Works server
+rem   play.bat join zerohour        the same for our Zero Hour server
 rem   play.bat join ADDRESS         the same for another server
 rem   play.bat baseq3               play normal Quake 3 (no mod)
 rem   play.bat example              play the mod in mods\example
@@ -41,6 +42,8 @@ set "SERVER="
 if exist live\server.txt set /p "SERVER=" < live\server.txt
 set "SLAGSERVER="
 if exist live\server-slagworks.txt set /p "SLAGSERVER=" < live\server-slagworks.txt
+set "ZEROSERVER="
+if exist live\server-zerohour.txt set /p "ZEROSERVER=" < live\server-zerohour.txt
 set "JOIN="
 set "JOINARG="
 if /i "%~1"=="join" goto join
@@ -67,6 +70,7 @@ set "FIRST=%~1"
 if not defined FIRST goto afterjoin
 if "%FIRST:~0,1%"=="+" goto afterjoin
 if /i "%FIRST%"=="slagworks" goto afterjoin
+if /i "%FIRST%"=="zerohour" goto afterjoin
 set "SERVER=%FIRST%"
 shift
 goto afterjoin
@@ -102,15 +106,11 @@ rem moved to home\MOD\old-downloads\.
 rem (Later downloads of X.pk3 are called X.12ab34cd.pk3.)
 for /d %%M in (mods\*) do for /f "delims=" %%P in ('dir /b /a-d "home\%%~nxM\*.pk3" 2^>nul') do for %%N in ("%%~nP") do call :tidy "%%~nxM" "%%~nN"
 
-rem Picking a map in the menu can change to the mod Slag Works. It has settings of its
-rem own: the first time it gets your keys, name and screen size from shatteredvoid. And it
-rem gets a copy of shattered_void.pk3, which lists that map in its menu too (and has the
-rem cut-up player models for the gore). xcopy /d only copies what's newer.
-if not exist mods\slagworks goto noslag
-if not exist home\slagworks mkdir home\slagworks
-if not exist home\slagworks\q3config.cfg if exist home\shatteredvoid\q3config.cfg copy home\shatteredvoid\q3config.cfg home\slagworks\ >nul
-for %%D in (mods home) do if exist %%D\shatteredvoid\shattered_void.pk3 xcopy /d /y %%D\shatteredvoid\shattered_void.pk3 home\slagworks\ >nul
-:noslag
+rem Picking a map in the menu can change to another mod of ours. Those have settings of
+rem their own: the first time they get your keys, name and screen size from shatteredvoid. And
+rem they get a copy of shattered_void.pk3, which lists that map in their menu too (and has the
+rem cut-up player models for the gore).
+for %%M in (slagworks zerohour) do if exist mods\%%M call :ourmod %%M
 
 rem Get mod files from the host when you join, and hand them out when you host.
 rem sv_dlRate is the speed limit in KB/s for everyone together (the game's own
@@ -119,9 +119,10 @@ rem (ui_browserMaster 0: Multiplayer opens with the servers at home, not the int
 set "DLARGS=+set ui_browserMaster 0 +set cl_allowDownload 1 +set sv_allowDownload 1 +set sv_dlRate 100000"
 
 rem The servers' newest files, now and while you play (live\helper.ps1), so they can
-rem update the mod in the middle of a match. (Of both: you can go from one to the other.)
+rem update the mod in the middle of a match. (Of all of them: you can go from one to another.)
 if /i "%MODARG%"=="+set fs_game shatteredvoid" goto helpers
 if /i "%MODARG%"=="+set fs_game slagworks" goto helpers
+if /i "%MODARG%"=="+set fs_game zerohour" goto helpers
 goto start
 :helpers
 set "HELPER=powershell -NoProfile -ExecutionPolicy Bypass -File live\helper.ps1"
@@ -135,7 +136,7 @@ if defined JOIN if /i "%MODARG%"=="+set fs_game shatteredvoid" set "JOINARG=+con
 :helper
 start "" /min %HELPER% loop "%SERVER%"
 :slaghelper
-if not defined SLAGSERVER goto start
+if not defined SLAGSERVER goto zerohelper
 %HELPER% once "%SLAGSERVER%" -Mod slagworks
 if "%ERRORLEVEL%"=="1" (
     echo Can't reach the Slag Works server right now. You can still play without it.
@@ -144,11 +145,28 @@ if "%ERRORLEVEL%"=="1" (
 if defined JOIN if /i "%MODARG%"=="+set fs_game slagworks" set "JOINARG=+connect %SLAGSERVER%"
 :slagloop
 start "" /min %HELPER% loop "%SLAGSERVER%" -Mod slagworks
+:zerohelper
+if not defined ZEROSERVER goto start
+%HELPER% once "%ZEROSERVER%" -Mod zerohour
+if "%ERRORLEVEL%"=="1" (
+    echo Can't reach the Zero Hour server right now. You can still play without it.
+    goto zeroloop
+)
+if defined JOIN if /i "%MODARG%"=="+set fs_game zerohour" set "JOINARG=+connect %ZEROSERVER%"
+:zeroloop
+start "" /min %HELPER% loop "%ZEROSERVER%" -Mod zerohour
 
 :start
 rem fs_steampath is the engine's extra search path; we point it at mods\ so the
 rem game finds your mods there (and lists them in the Mods menu).
 start "" "game\ioquake3.x86_64.exe" +set fs_basepath "%~dp0game" +set fs_homepath "%~dp0home" +set fs_steampath "%~dp0mods" %DLARGS% %MODARG% %JOINARG%%ARGS%
+exit /b 0
+
+rem :ourmod MOD - its settings and its copy of shattered_void.pk3 (xcopy /d: only if newer)
+:ourmod
+if not exist home\%1 mkdir home\%1
+if not exist home\%1\q3config.cfg if exist home\shatteredvoid\q3config.cfg copy home\shatteredvoid\q3config.cfg home\%1\ >nul
+for %%D in (mods home) do if exist %%D\shatteredvoid\shattered_void.pk3 xcopy /d /y %%D\shatteredvoid\shattered_void.pk3 home\%1\ >nul
 exit /b 0
 
 rem :tidy MOD NAME - keep the newest download of NAME.pk3, if mods\ has nothing newer

@@ -7,19 +7,22 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/../.."
 HOST="${1:?which computer?}"; SUBNET="${2:?which network may connect, like 192.168.1.0/24?}"
-MODS="${3:-shatteredvoid slagworks}"
+MODS="${3:-shatteredvoid slagworks zerohour}"
 [ -f game/baseq3/pak0.pk3 ] || { echo "ERROR: game/baseq3/pak0.pk3 is missing"; exit 1; }
 
 ssh "$HOST" bash -s <<'REMOTE'
 set -euo pipefail
 id quake >/dev/null 2>&1 || useradd --system --home-dir /srv/quake --shell /usr/sbin/nologin quake
-mkdir -p /srv/quake/{bin,game/baseq3,versions,state,state-slagworks} /etc/quake-server
-chown quake:quake /srv/quake/state /srv/quake/state-slagworks; chmod 700 /srv/quake/state /srv/quake/state-slagworks
+mkdir -p /srv/quake/{bin,game/baseq3,versions,state,state-slagworks,state-zerohour} /etc/quake-server
+chown quake:quake /srv/quake/state{,-slagworks,-zerohour}; chmod 700 /srv/quake/state{,-slagworks,-zerohour}
 if [ ! -f /etc/quake-server/config.json ]; then
     printf '{"port": 27960, "map": "shattered_void", "name": "Shattered Void"}\n' > /etc/quake-server/config.json
 fi
 if [ ! -f /etc/quake-server/slagworks.json ]; then
     printf '{"port": 27961, "map": "slag_works", "name": "Slag Works", "mod": "slagworks", "state": "/srv/quake/state-slagworks", "socket": "/run/quake-slagworks/control.sock"}\n' > /etc/quake-server/slagworks.json
+fi
+if [ ! -f /etc/quake-server/zerohour.json ]; then
+    printf '{"port": 27962, "map": "zero_hour", "name": "Zero Hour", "mod": "zerohour", "state": "/srv/quake/state-zerohour", "socket": "/run/quake-zerohour/control.sock"}\n' > /etc/quake-server/zerohour.json
 fi
 chown -R root:quake /etc/quake-server; chmod 750 /etc/quake-server; chmod 640 /etc/quake-server/*.json
 REMOTE
@@ -29,7 +32,7 @@ tar c -C src/server quake_server.py server.cfg | ssh "$HOST" tar x --no-same-own
 for mod in $MODS; do
     case "$mod" in
         shatteredvoid) service=quake-server; config=config.json; state=/srv/quake/state ;;
-        slagworks) service=quake-slagworks; config=slagworks.json; state=/srv/quake/state-slagworks ;;
+        slagworks|zerohour) service=quake-$mod; config=$mod.json; state=/srv/quake/state-$mod ;;
         *) echo "ERROR: there is no server for '$mod'"; exit 1 ;;
     esac
     sed "s|@SUBNET@|$SUBNET|; s|@MOD@|$mod|; s|@CONFIG@|/etc/quake-server/$config|; s|@STATE@|$state|; s|@SERVICE@|$service|" \
@@ -40,4 +43,4 @@ for mod in $MODS; do
     ssh "$HOST" "systemctl daemon-reload && systemctl enable -q $service && systemctl restart $service"
 done
 echo "Installed. There is no password, so the firewall decides who can play."
-echo "Its firewall has to let $SUBNET in on ports 27960 and 27961, UDP (game) and TCP (downloads)."
+echo "Its firewall has to let $SUBNET in on ports 27960 to 27962, UDP (game) and TCP (downloads)."
