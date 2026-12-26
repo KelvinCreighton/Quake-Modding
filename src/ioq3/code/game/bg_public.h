@@ -317,6 +317,7 @@ typedef enum {
 #define SPIDER_SPEED		290		// a running player: 320
 #define SPIDER_LEAP_DIST	150		// they leap from this close
 #define SPIDER_LEAP_SPEED	480
+#define SPIDER_DAMAGE		50		// at most, right next to it (a mine: 100)
 #define SPIDER_HEALTH		1		// like a mine: any hit
 #define SPIDER_LIFE			10000	// ms after that until it explodes if it has not got anyone
 #define SPIDER_SCALE		1.3f	// size of the model (1 = 27 units across; a player: 30)

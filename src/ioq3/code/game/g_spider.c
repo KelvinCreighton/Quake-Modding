@@ -38,7 +38,7 @@ static void Spider_Explode( gentity_t *ent ) {
 	ent->freeAfterEvent = qtrue;
 	G_AddEvent( ent, EV_MISSILE_MISS, DirToByte( ent->pos1 ) );
 	G_RadiusDamage( ent->r.currentOrigin, owner ? owner : &g_entities[ENTITYNUM_WORLD],
-		MINE_DAMAGE, MINE_RADIUS, ent, MOD_SPIDER );
+		SPIDER_DAMAGE, MINE_RADIUS, ent, MOD_SPIDER );
 	G_BreakBlast( ent->r.currentOrigin, owner, MINE_BREAK );
 	trap_LinkEntity( ent );
 }
