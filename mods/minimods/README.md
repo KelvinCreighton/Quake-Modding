@@ -17,7 +17,7 @@ setting (a *cvar*) that you can change in the console (press `~`).
 | Swap gun        | `mm_swap`       | 1 (on)  | A purple railgun (weapon 13, key `j`): like the railgun, but twice as fast (a shot every 0.75 seconds) and with a much thicker beam (`SWAP_BEAM_WIDTH` in `cg_weapons.c`). Instead of doing damage you completely swap with the first player you hit: position, view direction, speed, crouch and everything you carry (guns, ammo, personal teleporters, armor, power-ups; not health). So they get your swap gun, and you get what they had. Holds 50 shots, and picking up another never gives more than 50. It is a bit forgiving: a beam that passes within 10 units of a player still hits. It shoots through everything: walls, floors, doors, corpses. While you hold it, players glow purple right through walls, floors and smoke (not invisible ones). Its pickup is back after 2 seconds instead of 5. Same pickup/spawn rules as the mine launcher. |
 | Freeze gun      | `mm_freeze`     | 1 (on)  | An icy shotgun (weapon 14, key `k`): shotgun spread and fire rate, no damage. Every player a pellet hits is frozen in ice for 1 second: they keep sliding or flying with the speed they had (no friction, gravity still pulls) and can't move, jump, turn, shoot, switch weapons or use items. Their screen turns blue and ices over from the edges, then melts when they thaw (`CG_DrawFrost()` in `cgame/cg_draw.c`). While frozen nothing can hurt or push them: no damage, no knockback, no black-hole pull, no swapping, no refreezing, and they don't set off mines. Only the map itself still counts (falling into the void, lava, crushers). 10 shots per pickup. Same pickup/spawn rules as the mine launcher. |
 | Smoke launcher  | `mm_smoke`      | 1 (on)  | Like the grenade launcher (weapon 15, key `l`), but it fires 4 shots a second, and the grenades do no damage and don't push anyone. They go off on the first thing they touch instead of bouncing around, and leave a thick cloud of grey smoke that lasts 15 seconds and reaches about 200 units. It hides players, their crosshair names too, and hazes your view while you stand in it. Bots can't see through it either. 20 shots per pickup. Same pickup/spawn rules as the mine launcher. |
-| Swing grapple   | (always on)     |         | Quake's unused grappling hook (weapon 10, key `0`), turned into a swinging rope. Hold fire: a web strand shoots out and sticks to the wall, floor, ceiling or moving platform you aim at (up to 2000 units away; not to the sky). It tugs you off your feet and then you swing; the movement keys push you along. Let go of fire (or change weapon) and you fly on with the speed you had. It also catches players, even if you miss by a bit (`SWING_CATCH`): they're jerked off their feet and reeled in until they're right in front of you, while you can walk about, and they can't get away until you let go, they die or they teleport (`SWING_REEL`, `G_HookPullPlayer()` in `game/g_weapon.c`). No ammo needed. Only as a pickup, on `mm_t6copy`. Tuning: `SWING_*` in `game/bg_public.h`, code: `PM_SwingMove()` in `game/bg_pmove.c`. |
+| Swing grapple   | (always on)     |         | Quake's unused grappling hook (weapon 10, key `0`), turned into a swinging rope. Hold fire: a web strand shoots out and sticks to the wall, floor, ceiling or moving platform you aim at (up to 2000 units away; not to the sky). It tugs you off your feet and then you swing; the movement keys push you along. Let go of fire (or change weapon) and you fly on with the speed you had. It also catches players, even if you miss by a bit (`SWING_CATCH`): they're jerked off their feet and reeled in until they're right in front of you, while you can walk about, and they can't get away until you let go, they die or they teleport (`SWING_REEL`, `G_HookPullPlayer()` in `game/g_weapon.c`). No ammo needed. Only as a pickup, on `the_very_end_of_you`. Tuning: `SWING_*` in `game/bg_public.h`, code: `PM_SwingMove()` in `game/bg_pmove.c`. |
 | Stacking teleporters | (always on) | | You can pick up more personal teleporters while holding one; each use ("use item" key, normally Enter) spends one ("x3" next to the icon shows how many). To make everyone spawn with some: `SPAWN_TELEPORTS` in `bg_public.h`. |
 | BFG recoil      | (always on)     |         | Every BFG shot pushes you backwards and jerks your view up (your aim doesn't move). In the air you fly back further, and shooting down lifts you a bit. Tuning: `BFG_RECOIL*` in `bg_public.h`. |
 | Fast rockets    | (always on)     |         | The rocket launcher fires a rocket every 0.36 seconds, 2.25 times as fast as in Quake 3 (`ROCKET_FIRE_TIME` in `bg_public.h`). |
@@ -52,26 +52,9 @@ After changing anything in `src/`, run:
 then restart the map. The .pk3 runs on Linux and Windows, so building on
 Linux is enough. Commit the new `minimods.pk3` so others get the change.
 
-## Map: The Very End of Four (`mm_end4`)
-
-An original 4-base map built on the idea of q3tourney6. Pick it under
-Multiplayer -> Create Server once the mod is loaded.
-
-- 4 bases in the corners, each with the mine launcher, MIRV, freeze gun and smoke launcher on the floor between the pillars.
-- 4 lower jump-pad platforms between the bases. Their pads go up to both
-  neighbouring bases and to the crusher.
-- The crusher is in the centre: shoot the red button above it. The item
-  under it cycles through every item type.
-- Pads on the crusher's corners go to each base. The yellow angled pad on
-  each base's inner corner jumps over the crusher to the opposite base.
-- **Pink floors never give fall damage.** Every long jump lands on one.
-- 2 moving platforms loop around the outside, past the 4 teleporters.
-
-The map is generated by `src/maps/mm_end4.py` and compiled by `src/build.sh`
-(the first time, it downloads the map tools into `src/tools/netradiant/`;
-needs `7z`: `sudo apt install 7zip`). To change the map, edit the script
-and rebuild. To make a pink no-fall-damage floor in your own map, use the
-texture `minimods/nofalldamage`.
+The maps in `src/maps/` are Python scripts: edit the script and build. The first
+time, that downloads the map tools into `src/tools/netradiant/` (needs `7z`:
+`sudo apt install 7zip`).
 
 ## Adding items to maps (`maps/<map>.add`)
 
@@ -116,10 +99,10 @@ uses, so it works for any item or entity:
 | `cgame/cg_ents.c`           | rockets point along their arc, small rockets drawn smaller, orange glow on the main rocket |
 | `cgame/cg_draw.c`           | the "CLICK TO SPLIT" hint |
 
-## Map: The Very End of You, mirrored (`mm_t6copy`)
+## Map: The Very End of You, mirrored (`the_very_end_of_you`)
 
 id's q3tourney6, rebuilt from your own `game/baseq3/pak0.pk3` by
-`src/maps/mm_t6copy.py` (so id's map is never in this repo), mirrored across
+`src/maps/the_very_end_of_you.py` (so id's map is never in this repo), mirrored across
 the crusher: 4 bases with the crusher in the middle, one crusher button on
 each side. Positions are named by row and gap between pillars (1 = west):
 A (back wall), B, C (front) on the north platform; D (front), E, F (back wall)
@@ -162,7 +145,7 @@ every gun in it 3 times (`GUN_SLOTS` in `bg_public.h`), goes through it one resp
 a time, then shuffles a new list. Any map or `.add` file can do this: give a weapon
 the key `"guns" "weapon_a weapon_b ..."` (up to 8), or any other item the key
 `"items" "item_a item_b ..."`. Code: `G_NextSpotGun()` in
-`g_items.c`. `./src/build.sh` writes it to `mods/minimods/zz-t6copy.pk3`, which
+`g_items.c`. `./src/build.sh` writes it to `mods/minimods/the_very_end_of_you.pk3`, which
 is not committed: copy that file to other computers yourself. To change which
 guns go where, edit `THEMES` in the script (`MEGA` for the walled rooms).
 
@@ -170,7 +153,7 @@ guns go where, edit `THEMES` in the script (`MEGA` for the walled rooms).
 
 Under the back edge of each base, on the lower level, is a teleporter to the lower level of
 the other base, like the ones in q3ctf4 (blue in the south, red in the north). They can't break. Code:
-`portals()` in `src/maps/mm_t6copy.py`.
+`portals()` in `src/maps/the_very_end_of_you.py`.
 
 Behind each portal is a spot that takes turns between a medkit (the syringe: carry it, and use
 it with the "use item" key to get back to full health) and haste (`BACK` in the script), with a
@@ -185,7 +168,7 @@ code: `G_BreakBlast()` in `game/g_break.c`.
 
 ## Breakable map: the lightning gun
 
-On `mm_t6copy` the lightning gun breaks the map where it hits: pillars, floors, walls,
+On `the_very_end_of_you` the lightning gun breaks the map where it hits: pillars, floors, walls,
 railings, lamps. What isn't connected to the rest any more falls down (cut through a
 pillar and its top tips over), hurts whoever is under it and shatters. Moving platforms,
 the crusher, buttons, doors and the two skull lights can't break. A jump pad that has
@@ -218,13 +201,13 @@ How it works: Quake can't change a map, but it can hide a "brush entity".
   there too: to the rest of the game, all of this is still just "the world".
 - `cgame/cg_break.c`: drawing it, flying shards, falling parts, and bullet holes and blood
   on it (the engine only does those on the part of a map that can't break).
-- `game/g_skull.c` and `cgame/cg_skull.c`: the skulls. `mm_t6copy.py` takes id's lamp out of
+- `game/g_skull.c` and `cgame/cg_skull.c`: the skulls. `the_very_end_of_you.py` takes id's lamp out of
   the map (`skull.dat`) and says where they are (`SKULLS`).
 - Sounds: `src/tools/make_break_sounds.py`.
 
 A section has a config string with its state (`CS_BREAK`), so players who join later, or a
 live update, see the same holes. Another map can use this too: call `breakable()`
-at the end of its script like `mm_t6copy.py` does.
+at the end of its script like `the_very_end_of_you.py` does.
 
 ## Swap gun: where the code is
 
@@ -314,7 +297,7 @@ pieces and blood that are lying around.
 To change who is what: `speciesOf`, `species` and `bloodColor` in `cg_gore.c`.
 Whoever is blown up comes apart into pieces of their own body, in their own skin.
 `src/tools/make_body_parts.py` cuts those from id's player models, so they are only in
-`zz-t6copy.pk3` (never committed; players get it from the server). Without that file you
+`the_very_end_of_you.pk3` (never committed; players get it from the server). Without that file you
 see Quake 3's normal gibs, in the right colour.
 
 Too much, or too slow on an old computer? `GORE_AMOUNT` at the top of

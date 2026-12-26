@@ -14,7 +14,7 @@ id quake >/dev/null 2>&1 || useradd --system --home-dir /srv/quake --shell /usr/
 mkdir -p /srv/quake/{bin,game/baseq3,versions,state} /etc/quake-server
 chown quake:quake /srv/quake/state; chmod 700 /srv/quake/state
 if [ ! -f /etc/quake-server/config.json ]; then
-    printf '{"port": 27960, "map": "mm_t6copy"}\n' > /etc/quake-server/config.json
+    printf '{"port": 27960, "map": "the_very_end_of_you"}\n' > /etc/quake-server/config.json
 fi
 chown -R root:quake /etc/quake-server; chmod 750 /etc/quake-server; chmod 640 /etc/quake-server/config.json
 REMOTE

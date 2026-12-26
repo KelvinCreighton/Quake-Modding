@@ -51,7 +51,7 @@ START SERVER MENU *****
 #define MAX_MAPCOLS		2
 #define MAX_MAPSPERPAGE	4
 
-#define MAX_NAMELENGTH	16
+#define MAX_NAMELENGTH	32		// minimods: was 16, too short for the_very_end_of_you
 #define ID_GAMETYPE				10
 #define ID_PICTURES				11	// 12, 13, 14
 #define ID_PREVPAGE				15

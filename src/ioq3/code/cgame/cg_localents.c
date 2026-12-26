@@ -949,7 +949,7 @@ static void CG_ViewSides( void ) {
 	VectorMA( viewSide[3], -cos( v ), cg.refdef.viewaxis[2], viewSide[3] );
 
 	// a mirror (or a portal you can look through) shows things from another side: then
-	// draw everything. The one on mm_t6copy is a floor, only to be seen from above
+	// draw everything. The one on the_very_end_of_you is a floor, only to be seen from above
 	for ( i = 0 ; i < cg.snap->numEntities ; i++ ) {
 		cent = &cg_entities[cg.snap->entities[i].number];
 		if ( cent->currentState.eType != ET_PORTAL ) {

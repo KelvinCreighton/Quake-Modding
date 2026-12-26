@@ -1,7 +1,7 @@
 // cg_skull.c -- minimods: the skull lights that repair the map (game/g_skull.c)
 //
 // The model is id's lamp, taken out of the original map with the light on it by
-// src/maps/mm_t6copy.py (break/MAP/skull.dat). Drawn as polygons, to keep that light.
+// src/maps/the_very_end_of_you.py (break/MAP/skull.dat). Drawn as polygons, to keep that light.
 
 #include "cg_local.h"
 

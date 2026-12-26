@@ -15,29 +15,6 @@ minimods/mirvGlow
 	}
 }
 
-// Pink "no fall damage" surface for map landing pads (mm_end4)
-textures/minimods/nofalldamage
-{
-	qer_editorimage textures/minimods/nofalldamage.tga
-	surfaceparm nodamage
-	q3map_surfacelight 60
-	q3map_lightimage textures/minimods/nofalldamage.tga
-	{
-		map textures/minimods/nofalldamage.tga
-		rgbGen identity
-	}
-	{
-		map $lightmap
-		rgbGen identity
-		blendfunc gl_dst_color gl_zero
-	}
-	{
-		map textures/minimods/nofalldamage.tga
-		blendfunc gl_one gl_one
-		rgbGen wave sin 0.25 0.15 0 0.5
-	}
-}
-
 // Freeze gun: icy blue shell on frozen players, the gun and its pickup
 minimods/ice
 {
@@ -309,7 +286,7 @@ minimods/web
 	}
 }
 
-// Steep roof you always slide off (mm_t6copy's tunnels; see PM_GroundTrace)
+// Steep roof you always slide off (the_very_end_of_you's tunnels; see PM_GroundTrace)
 textures/minimods/slideroof
 {
 	qer_editorimage textures/base_trim/dirty_pewter.jpg
