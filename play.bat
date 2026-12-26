@@ -4,6 +4,7 @@ rem   play.bat                      open the game; our server is under Multiplay
 rem   play.bat join                 go straight into the match on our server
 rem   play.bat join slagworks       the same for our Slag Works server
 rem   play.bat join zerohour        the same for our Zero Hour server
+rem   play.bat join zerog           the same for our Zero G server
 rem   play.bat join ADDRESS         the same for another server
 rem   play.bat baseq3               play normal Quake 3 (no mod)
 rem   play.bat example              play the mod in mods\example
@@ -44,6 +45,8 @@ set "SLAGSERVER="
 if exist live\server-slagworks.txt set /p "SLAGSERVER=" < live\server-slagworks.txt
 set "ZEROSERVER="
 if exist live\server-zerohour.txt set /p "ZEROSERVER=" < live\server-zerohour.txt
+set "GRAVSERVER="
+if exist live\server-zerog.txt set /p "GRAVSERVER=" < live\server-zerog.txt
 set "JOIN="
 set "JOINARG="
 if /i "%~1"=="join" goto join
@@ -71,6 +74,7 @@ if not defined FIRST goto afterjoin
 if "%FIRST:~0,1%"=="+" goto afterjoin
 if /i "%FIRST%"=="slagworks" goto afterjoin
 if /i "%FIRST%"=="zerohour" goto afterjoin
+if /i "%FIRST%"=="zerog" goto afterjoin
 set "SERVER=%FIRST%"
 shift
 goto afterjoin
@@ -110,7 +114,7 @@ rem Picking a map in the menu can change to another mod of ours. Those have sett
 rem their own: the first time they get your keys, name and screen size from shatteredvoid. And
 rem they get a copy of shattered_void.pk3, which lists that map in their menu too (and has the
 rem cut-up player models for the gore).
-for %%M in (slagworks zerohour) do if exist mods\%%M call :ourmod %%M
+for %%M in (slagworks zerohour zerog) do if exist mods\%%M call :ourmod %%M
 
 rem Get mod files from the host when you join, and hand them out when you host.
 rem sv_dlRate is the speed limit in KB/s for everyone together (the game's own
@@ -123,6 +127,7 @@ rem update the mod in the middle of a match. (Of all of them: you can go from on
 if /i "%MODARG%"=="+set fs_game shatteredvoid" goto helpers
 if /i "%MODARG%"=="+set fs_game slagworks" goto helpers
 if /i "%MODARG%"=="+set fs_game zerohour" goto helpers
+if /i "%MODARG%"=="+set fs_game zerog" goto helpers
 goto start
 :helpers
 set "HELPER=powershell -NoProfile -ExecutionPolicy Bypass -File live\helper.ps1"
@@ -146,7 +151,7 @@ if defined JOIN if /i "%MODARG%"=="+set fs_game slagworks" set "JOINARG=+connect
 :slagloop
 start "" /min %HELPER% loop "%SLAGSERVER%" -Mod slagworks
 :zerohelper
-if not defined ZEROSERVER goto start
+if not defined ZEROSERVER goto gravhelper
 %HELPER% once "%ZEROSERVER%" -Mod zerohour
 if "%ERRORLEVEL%"=="1" (
     echo Can't reach the Zero Hour server right now. You can still play without it.
@@ -155,6 +160,16 @@ if "%ERRORLEVEL%"=="1" (
 if defined JOIN if /i "%MODARG%"=="+set fs_game zerohour" set "JOINARG=+connect %ZEROSERVER%"
 :zeroloop
 start "" /min %HELPER% loop "%ZEROSERVER%" -Mod zerohour
+:gravhelper
+if not defined GRAVSERVER goto start
+%HELPER% once "%GRAVSERVER%" -Mod zerog
+if "%ERRORLEVEL%"=="1" (
+    echo Can't reach the Zero G server right now. You can still play without it.
+    goto gravloop
+)
+if defined JOIN if /i "%MODARG%"=="+set fs_game zerog" set "JOINARG=+connect %GRAVSERVER%"
+:gravloop
+start "" /min %HELPER% loop "%GRAVSERVER%" -Mod zerog
 
 :start
 rem fs_steampath is the engine's extra search path; we point it at mods\ so the

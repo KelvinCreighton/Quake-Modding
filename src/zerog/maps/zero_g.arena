@@ -1,0 +1,8 @@
+{
+map "zero_g"
+longname "Zero G"
+mod "zerog"
+bots "sarge visor anarki"
+fraglimit 20
+type "ffa tourney team"
+}

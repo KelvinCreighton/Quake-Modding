@@ -4,6 +4,7 @@
 #   ./play.sh join                 go straight into the match on our server
 #   ./play.sh join slagworks       the same for our Slag Works server
 #   ./play.sh join zerohour        the same for our Zero Hour server
+#   ./play.sh join zerog           the same for our Zero G server
 #   ./play.sh join ADDRESS         the same for another server
 #   ./play.sh baseq3               play normal Quake 3 (no mod)
 #   ./play.sh example              play the mod in mods/example
@@ -55,7 +56,7 @@ JOIN_ARGS=()
 if [ "${1:-}" = join ]; then
     shift
     JOIN=yes
-    if [ "${1:-}" = slagworks ] || [ "${1:-}" = zerohour ]; then
+    if [ "${1:-}" = slagworks ] || [ "${1:-}" = zerohour ] || [ "${1:-}" = zerog ]; then
         START_MOD="$1"
         shift
     elif [ $# -gt 0 ] && [[ "$1" != +* ]]; then
@@ -127,7 +128,7 @@ done
 # their own: the first time they get your keys, name and screen size from shatteredvoid. And
 # they get a copy of shattered_void.pk3, which lists that map in their menu too (and has the
 # cut-up player models for the gore).
-for mod in slagworks zerohour; do
+for mod in slagworks zerohour zerog; do
     if [ ! -d mods/$mod ]; then continue; fi
     mkdir -p home/$mod
     if [ ! -f home/$mod/q3config.cfg ] && [ -f home/shatteredvoid/q3config.cfg ]; then
@@ -147,11 +148,11 @@ DOWNLOAD_ARGS=(+set ui_browserMaster 0 +set cl_allowDownload 1 +set sv_allowDown
 # The servers' newest files, now and while you play (live/helper.sh), so they can
 # update the mod in the middle of a match. (Of all of them: you can go from one to another.)
 MOD="${MOD_ARGS[2]:-}"
-if [ "$MOD" = shatteredvoid ] || [ "$MOD" = slagworks ] || [ "$MOD" = zerohour ]; then
+if [ "$MOD" = shatteredvoid ] || [ "$MOD" = slagworks ] || [ "$MOD" = zerohour ] || [ "$MOD" = zerog ]; then
     declare -A PIDS=() ADDRESSES=()
     ADDRESSES[shatteredvoid]="$SERVER"
-    for mod in slagworks zerohour; do ADDRESSES[$mod]="$(server_of $mod)"; done
-    for mod in shatteredvoid slagworks zerohour; do
+    for mod in slagworks zerohour zerog; do ADDRESSES[$mod]="$(server_of $mod)"; done
+    for mod in shatteredvoid slagworks zerohour zerog; do
         if [ -n "${ADDRESSES[$mod]}" ]; then
             live/helper.sh once "${ADDRESSES[$mod]}" $mod & PIDS[$mod]=$!
         fi

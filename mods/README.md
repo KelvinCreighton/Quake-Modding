@@ -16,7 +16,7 @@ from the command line.
 
 Every map of ours says which mod it needs (`mod "slagworks"` in its `.arena` file).
 Pick it under **Multiplayer > Create** and the game changes to that mod by itself:
-Shattered Void plays in `shatteredvoid`, Slag Works in `slagworks`, Zero Hour in `zerohour`. Quake 3's own maps
+Shattered Void plays in `shatteredvoid`, Slag Works in `slagworks`, Zero Hour in `zerohour`, Zero G in `zerog`. Quake 3's own maps
 play in the mod you're in.
 
 ## Start a new mod

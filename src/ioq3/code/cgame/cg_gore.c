@@ -13,6 +13,27 @@
 
 #include "cg_local.h"
 
+// Which way it all falls. In a mod with gravity from any side (GORE_GRAVITY, see cg_local.h there)
+// that depends on where it is; everywhere else it's -Z.
+#ifndef GORE_GRAVITY
+#define GORE_LIFT( p, h )				( (p)[2] += ( h ) )
+#define GORE_SINK( p, h )				( (p)[2] -= ( h ) )
+#define GORE_LIFTV( v, at, h )			( (v)[2] += ( h ) )			// v = a speed, at a place
+#define GORE_SINKV( v, at, h )			( (v)[2] -= ( h ) )
+#define GORE_THROW( v, at, h )			( (v)[2] = ( h ) )
+#define GORE_WHERE( d, drop )
+#define GORE_FALL( v, drop, h )			( (v)[2] -= ( h ) )			// (for drops: which one)
+#define GORE_FALLEN( p, drop, h )		( (p)[2] -= ( h ) )
+#define GORE_DOWNWARD( v, at )			VectorSet( v, 0, 0, -1 )
+#define GORE_UPNESS( normal, at )		( (normal)[2] )
+#define GORE_RIGHT( right, dir, at )	VectorSet( right, (dir)[1], -(dir)[0], 0 )
+#define GORE_TURN( v, at )								// v was made as if up is +Z
+#define GORE_UNTURN( v, at )
+#define GORE_TURNMORE( v, base, at )					// the same for what's added to base
+#define GORE_STAND( axis, at )
+#define GORE_AWAY( v, push, at, up )
+#endif
+
 #define GORE_AMOUNT			3		// how much of everything (1 = a third of it)
 
 #define MAX_DROPS			3072	// blood in the air
@@ -600,8 +621,8 @@ static goreDrip_t *CG_GoreDrip( const vec3_t origin, const vec3_t normal, float 
 	if ( bloodNow >= BLOOD_DUST ) {
 		return NULL;
 	}
-	VectorSet( down, 0, 0, -1 );
-	VectorMA( down, normal[2], normal, down );
+	GORE_DOWNWARD( down, origin );
+	VectorMA( down, GORE_UPNESS( normal, origin ), normal, down );
 	if ( VectorNormalize( down ) < 0.5f ) {
 		return NULL;		// not steep enough to run
 	}
@@ -653,7 +674,7 @@ static void CG_GoreDecal2Floor( const vec3_t origin, float radius, int growTime 
 	vec3_t		end;
 
 	VectorCopy( origin, end );
-	end[2] -= 72;
+	GORE_SINK( end, 72 );
 	CG_Trace( &tr, origin, NULL, NULL, end, -1, CONTENTS_SOLID );
 	if ( !tr.startsolid && tr.fraction < 1 ) {
 		CG_GoreDecal( tr.endpos, tr.plane.normal, NULL, radius, radius, growTime, qtrue );
@@ -669,9 +690,9 @@ static void CG_GorePool( const vec3_t origin, float radius, int growTime ) {
 		return;
 	}
 	VectorCopy( origin, end );
-	end[2] -= 72;
+	GORE_SINK( end, 72 );
 	CG_Trace( &tr, origin, NULL, NULL, end, -1, CONTENTS_SOLID );
-	if ( tr.startsolid || tr.fraction == 1 || tr.plane.normal[2] < 0.7f
+	if ( tr.startsolid || tr.fraction == 1 || GORE_UPNESS( tr.plane.normal, origin ) < 0.7f
 		|| ( CG_PointContents( tr.endpos, -1 ) & CONTENTS_NODROP ) ) {
 		return;
 	}
@@ -741,7 +762,7 @@ static void CG_GoreRain( const vec3_t org, float radius, int count ) {
 		return;
 	}
 	VectorCopy( org, top );
-	top[2] += 300;
+	GORE_LIFT( top, 300 );
 	CG_Trace( &tr, org, NULL, NULL, top, -1, CONTENTS_SOLID );
 	if ( tr.startsolid ) {
 		return;
@@ -752,7 +773,9 @@ static void CG_GoreRain( const vec3_t org, float radius, int count ) {
 		spot[0] += crandom() * radius;
 		spot[1] += crandom() * radius;
 		spot[2] -= 6;
+		GORE_TURNMORE( spot, tr.endpos, org );
 		VectorSet( vel, crandom() * 25, crandom() * 25, -60 );
+		GORE_TURN( vel, spot );
 		CG_GoreDrop( spot, vel, 0.5f + random() * 0.9f, 500 + rand() % 2400 );
 	}
 }
@@ -769,13 +792,14 @@ static void CG_GoreStreaks( const vec3_t org, int count, float length ) {
 		angle = ( i + random() * 0.7f ) * 2 * M_PI / count;
 		len = length * ( 0.45f + random() * 0.55f );
 		VectorSet( dir, cos( angle ), sin( angle ), 0 );
+		GORE_TURN( dir, org );
 		VectorMA( org, len * 1.1f, dir, spot );
 		CG_Trace( &tr, org, NULL, NULL, spot, -1, CONTENTS_SOLID );
 		if ( tr.fraction < 1 ) {
 			continue;
 		}
 		VectorCopy( spot, end );
-		end[2] -= 72;
+		GORE_SINK( end, 72 );
 		CG_Trace( &tr, spot, NULL, NULL, end, -1, CONTENTS_SOLID );
 		if ( tr.fraction < 1 && !tr.startsolid && !( tr.surfaceFlags & SURF_NOIMPACT ) ) {
 			CG_GoreDecal( tr.endpos, tr.plane.normal, dir, len, 5 + random() * 6, 250, qtrue );
@@ -792,6 +816,7 @@ static void CG_GoreMist( const vec3_t org, int count, float radius ) {
 	while ( count-- > 0 ) {
 		VectorSet( spot, org[0] + crandom() * radius, org[1] + crandom() * radius, org[2] + crandom() * radius * 0.7f );
 		VectorSet( vel, crandom() * 45, crandom() * 45, 10 + random() * 35 );
+		GORE_TURN( vel, org );
 		le = CG_SmokePuff( spot, vel, 26 + random() * 22, bloodColor[bloodNow][0], bloodColor[bloodNow][1],
 			bloodColor[bloodNow][2], 0.45f, 1300 + random() * 1300, cg.time, 0, 0,
 			cgs.media.smokePuffShader );
@@ -813,14 +838,14 @@ static void CG_GoreDropHit( goreDrop_t *d, trace_t *tr ) {
 	// fast drops leave streaks
 	CG_GoreDecal( tr->endpos, tr->plane.normal, d->vel,
 		r * ( 1 + VectorLength( d->vel ) * 0.0012f ), r, 0, qfalse );
-	if ( tr->plane.normal[2] < -0.7f ) {
+	if ( GORE_UPNESS( tr->plane.normal, tr->endpos ) < -0.7f ) {
 		// ceiling: comes loose again a bit later
 		if ( rand() & 1 ) {
 			VectorMA( tr->endpos, 1, tr->plane.normal, org );
 			VectorClear( vel );
 			CG_GoreDrop( org, vel, d->size, 400 + rand() % 3000 );
 		}
-	} else if ( tr->plane.normal[2] < 0.3f && d->size > 0.9f && ( rand() & 1 ) ) {
+	} else if ( GORE_UPNESS( tr->plane.normal, tr->endpos ) < 0.3f && d->size > 0.9f && ( rand() & 1 ) ) {
 		CG_GoreDrip( tr->endpos, tr->plane.normal, 12 + random() * 50 );
 	}
 }
@@ -874,13 +899,14 @@ static void CG_RunDrops( float dt ) {
 			continue;
 		}
 		if ( dt > 0 ) {
-			d->vel[2] -= DROP_GRAVITY * dt;
+			GORE_WHERE( d, i );
+			GORE_FALL( d->vel, i, DROP_GRAVITY * dt );
 			VectorMA( d->org, dt, d->vel, next );
 			if ( cg.time >= d->clear || d->clear > cg.time + DROP_AHEAD ) {
 				// (thousands of these, so not every frame: a longer step first. Only close
 				// to something it takes the exact one)
 				VectorMA( d->org, DROP_AHEAD * 0.001f, d->vel, ahead );
-				ahead[2] -= 0.5f * DROP_GRAVITY * ( DROP_AHEAD * 0.001f ) * ( DROP_AHEAD * 0.001f );
+				GORE_FALLEN( ahead, i, 0.5f * DROP_GRAVITY * ( DROP_AHEAD * 0.001f ) * ( DROP_AHEAD * 0.001f ) );
 				CG_Trace( &tr, d->org, NULL, NULL, ahead, -1, CONTENTS_SOLID );
 				if ( tr.startsolid ) {
 					d->endTime = 0;
@@ -1257,7 +1283,7 @@ static void CG_GoreChunks( const vec3_t org, const vec3_t dir, float speed, floa
 		VectorScale( dir, speed * ( 0.5f + random() ), v );
 		v[0] += crandom() * sideways;
 		v[1] += crandom() * sideways;
-		v[2] += crandom() * sideways * 0.6f + 90;
+		GORE_LIFTV( v, org, crandom() * sideways * 0.6f + 90 );
 		if ( CG_GoreIs( SPF_NOFLESH ) ) {
 			if ( count & 1 ) {
 				CG_GoreScrap( org, v );
@@ -1281,11 +1307,11 @@ static void CG_GoreHead( const vec3_t org, const vec3_t dir, int clientNum ) {
 		return;
 	}
 	VectorCopy( org, spot );
-	spot[2] += 26;
+	GORE_LIFT( spot, 26 );
 	VectorScale( dir, 130, v );
 	v[0] += crandom() * 50;
 	v[1] += crandom() * 50;
-	v[2] = 290 + random() * 90;
+	GORE_THROW( v, spot, 290 + random() * 90 );
 	le = CG_GoreGib( spot, v, 0, qfalse );
 	le->refEntity.hModel = ci->headModel;
 	le->refEntity.customSkin = ci->headSkin;
@@ -1306,6 +1332,7 @@ static void CG_GoreGibs( const vec3_t org, const vec3_t push, float sideways, fl
 		v[0] = crandom() * sideways + push[0];
 		v[1] = crandom() * sideways + push[1];
 		v[2] = up * ( 0.4f + random() ) + push[2];
+		GORE_TURNMORE( v, push, org );
 		if ( CG_GoreIs( SPF_NOFLESH ) ) {
 			if ( i & 1 ) {
 				CG_GoreScrap( org, v );
@@ -1342,6 +1369,7 @@ void CG_GoreGibTrail( localEntity_t *le ) {
 	}
 	if ( le->leFlags & LEF_BURNT ) {
 		VectorSet( up, 0, 0, 25 );
+		GORE_TURN( up, le->refEntity.origin );
 		CG_SmokePuff( le->refEntity.origin, up, 9, 0.25f, 0.25f, 0.25f, 0.6f, 900, cg.time, 0, 0,
 			cgs.media.smokePuffShader );
 		return;
@@ -1372,7 +1400,7 @@ qboolean CG_GoreGibHit( localEntity_t *le, trace_t *tr ) {
 	CG_GoreDecal( tr->endpos, tr->plane.normal, NULL, r, r, 0, qfalse );
 	CG_GoreSpray( le->refEntity.origin, tr->plane.normal, 0.9f, 40, 160, 4 );
 
-	if ( ( tr->surfaceFlags & SURF_NOIMPACT ) || tr->plane.normal[2] > 0.3f
+	if ( ( tr->surfaceFlags & SURF_NOIMPACT ) || GORE_UPNESS( tr->plane.normal, tr->endpos ) > 0.3f
 		|| ( !( le->leFlags & LEF_PINNED ) && ( random() > 0.6f || le->goreKind == GK_MEATBALL || le->goreKind == GK_BODY
 			|| ( le->goreKind && le->goreKind <= GK_SKULLSPINE ) ) ) ) {	// bones don't stick
 		return qfalse;
@@ -1464,6 +1492,7 @@ static void CG_GoreLoose( const vec3_t org, const vec3_t push, int kind, int cou
 	}
 	while ( count-- > 0 ) {
 		VectorSet( v, push[0] + crandom() * speed, push[1] + crandom() * speed, push[2] + 120 + random() * speed );
+		GORE_TURNMORE( v, push, org );
 		CG_GoreBit( org, v, kind, qfalse );
 	}
 }
@@ -1487,6 +1516,17 @@ static void CG_SkelBone( skelPart_t *part, int kind, const vec3_t a, const vec3_
 	}
 	CrossProduct( part->axis[0], part->axis[1], part->axis[2] );
 }
+
+#ifdef GORE_GRAVITY
+static void CG_GoreTurnParts( skelPart_t *parts, int down ) {
+	int		i;
+
+	for ( i = 0 ; i < SKEL_PARTS ; i++, parts++ ) {
+		BG_ToWorld( down, parts->origin, parts->origin );
+		BG_AxisToWorld( down, parts->axis );
+	}
+}
+#endif
 
 static void CG_SkelAbove( vec3_t p, float z ) {
 	if ( p[2] < z ) {
@@ -1643,6 +1683,7 @@ static void CG_GoreAway( const vec3_t org, const vec3_t middle, const vec3_t pus
 	v[0] += push[0] + crandom() * speed * 0.4f;
 	v[1] += push[1] + crandom() * speed * 0.4f;
 	v[2] = push[2] + v[2] * 0.4f + up * ( 0.4f + random() );
+	GORE_AWAY( v, push, middle, up );
 }
 
 // it comes apart: every bone flies (or just falls) on its own, but not those in `without`
@@ -1676,6 +1717,7 @@ static void CG_GoreBodyPart( centity_t *cent, goreBody_t *body, int part, const 
 	trap_R_LerpTag( &rest, body->part[part], 0, 0, 0, "tag_rest" );
 	VectorSet( angles, 0, cent->lerpAngles[YAW], 0 );
 	AnglesToAxis( angles, axis );
+	GORE_STAND( axis, cent->lerpOrigin );
 	VectorCopy( cent->lerpOrigin, org );
 	for ( k = 0 ; k < 3 ; k++ ) {
 		VectorMA( org, home.origin[k], axis[k], org );
@@ -1709,9 +1751,25 @@ static void CG_StandingSkeleton( skelPart_t *parts, const vec3_t floor, float ya
 	VectorSet( angles, lookDown, yaw + lookYaw, sway );
 	AnglesToAxis( angles, headAxis );
 	VectorCopy( floor, hips );
+#ifndef GORE_GRAVITY
 	hips[2] += 27;
+#endif
+#ifdef GORE_GRAVITY
+	{	// (built where up is +Z, and then turned)
+		int		down = CG_GoreDown( floor );
+		vec3_t	f;
+
+		BG_ToLocal( down, floor, f );
+		BG_ToLocal( down, floor, hips );
+		hips[2] += 27;
+		VectorMA( hips, 27.5f, axis[2], head );
+		CG_BuildSkeleton( parts, hips, axis, head, headAxis, f[2], arms, jaw );
+		CG_GoreTurnParts( parts, down );
+	}
+#else
 	VectorMA( hips, 27.5f, axis[2], head );
 	CG_BuildSkeleton( parts, hips, axis, head, headAxis, floor[2], arms, jaw );
+#endif
 }
 
 // Somebody was just blown up: pieces of their body, and the bones of the pieces
@@ -1744,7 +1802,7 @@ static void CG_GoreBones( centity_t *cent, const vec3_t push, float speed, float
 		return;
 	}
 	VectorCopy( cent->lerpOrigin, floor );
-	floor[2] -= 23;
+	GORE_SINK( floor, 23 );
 	CG_StandingSkeleton( parts, floor, cent->lerpAngles[YAW], 0, 0, 0, 0.4f, 20 );
 	CG_BreakSkeleton( parts, cent->lerpOrigin, push, speed, up, burnt, without );
 }
@@ -1756,9 +1814,9 @@ static qboolean CG_GoreStand( centity_t *cent ) {
 	goreStander_t	*st;
 
 	VectorCopy( cent->lerpOrigin, end );
-	end[2] -= 60;
+	GORE_SINK( end, 60 );
 	CG_Trace( &tr, cent->lerpOrigin, NULL, NULL, end, -1, CONTENTS_SOLID );
-	if ( tr.startsolid || tr.fraction == 1 || tr.plane.normal[2] < 0.7f ) {
+	if ( tr.startsolid || tr.fraction == 1 || GORE_UPNESS( tr.plane.normal, cent->lerpOrigin ) < 0.7f ) {
 		return qfalse;
 	}
 	st = &standers[nextStander];
@@ -1786,6 +1844,7 @@ static void CG_RunStanders( void ) {
 		age = cg.time - st->startTime;
 		// looks down at itself, then up at you, and then its jaw drops
 		VectorSubtract( cg.refdef.vieworg, st->org, angles );
+		GORE_UNTURN( angles, st->org );
 		vectoangles( angles, angles );
 		turn = AngleNormalize180( angles[YAW] - st->yaw );
 		if ( turn > 70 ) {
@@ -1809,7 +1868,7 @@ static void CG_RunStanders( void ) {
 		sway = sin( age * 0.007f ) * ( 1 + age * 0.003f );
 		CG_StandingSkeleton( parts, st->org, st->yaw, look, turn, sway, 0.12f, jaw );
 		VectorCopy( st->org, light );
-		light[2] += 28;
+		GORE_LIFT( light, 28 );
 		if ( age >= STAND_TIME ) {
 			VectorClear( zero );
 			CG_BreakSkeleton( parts, light, zero, 28, 20, qfalse, 0 );
@@ -1840,6 +1899,9 @@ static void CG_GoreCorpseBones( centity_t *cent, const refEntity_t *legs, const 
 	clientInfo_t		*ci;
 	vec3_t				axis[3], skull, light;
 	float				floorZ;
+#ifdef GORE_GRAVITY
+	int					down, i;
+#endif
 
 	ci = &cgs.clientinfo[cent->currentState.clientNum];
 	t = *torso;
@@ -1848,12 +1910,30 @@ static void CG_GoreCorpseBones( centity_t *cent, const refEntity_t *legs, const 
 	CG_PositionRotatedEntityOnTag( &t, legs, ci->legsModel, "tag_torso" );
 	CG_PositionRotatedEntityOnTag( &h, &t, ci->torsoModel, "tag_head" );
 
+#ifdef GORE_GRAVITY
+	if ( settle > 1 ) {
+		settle = 1;
+	}
+	down = cent->currentState.time2 % GRAV_NUM;
+	BG_ToLocal( down, cent->lerpOrigin, light );
+	floorZ = light[2] - 24;
+	// (built where up is +Z, and then turned)
+	BG_ToLocal( down, t.origin, t.origin );
+	BG_ToLocal( down, h.origin, h.origin );
+	for ( i = 0 ; i < 3 ; i++ ) {
+		BG_ToLocal( down, t.axis[i], t.axis[i] );
+		BG_ToLocal( down, h.axis[i], h.axis[i] );
+	}
+	t.origin[2] -= ( t.origin[2] - floorZ - 3 ) * settle;
+	h.origin[2] -= ( h.origin[2] - floorZ - 3 ) * settle;
+#else
 	floorZ = cent->lerpOrigin[2] - 24;
 	if ( settle > 1 ) {
 		settle = 1;
 	}
 	t.origin[2] -= ( t.origin[2] - floorZ - 3 ) * settle;
 	h.origin[2] -= ( h.origin[2] - floorZ - 3 ) * settle;
+#endif
 
 	// up = from the waist to the neck
 	VectorSubtract( h.origin, t.origin, axis[2] );
@@ -1871,6 +1951,9 @@ static void CG_GoreCorpseBones( centity_t *cent, const refEntity_t *legs, const 
 		VectorCopy( light, skull );		// a very short or very tall player model
 	}
 	CG_BuildSkeleton( parts, t.origin, axis, skull, h.axis, floorZ, 0.6f, 24 );
+#ifdef GORE_GRAVITY
+	CG_GoreTurnParts( parts, down );
+#endif
 	VectorCopy( cent->lerpOrigin, light );
 	CG_DrawSkeleton( parts, light, shader, legs->renderfx & RF_THIRD_PERSON );
 }
@@ -1905,6 +1988,7 @@ static void CG_GoreIdle( void ) {
 			CG_GoreSpecies( le->goreSpecies );
 			if ( f > 0.9f && age < 12000 && cg.frametime > 0 && !( rand() % 3 ) ) {
 				VectorSet( dir, crandom() * 50, crandom() * 50, 90 + random() * 80 );
+				GORE_TURN( dir, le->refEntity.origin );
 				CG_GoreDrop( le->refEntity.origin, dir, 0.6f + random() * 0.6f, 0 );
 			}
 		}
@@ -1935,15 +2019,17 @@ static void CG_GoreRope( const vec3_t org, float speed ) {
 	VectorSet( dir, crandom(), crandom(), 0 );
 	VectorNormalize( dir );
 	VectorSet( side, -dir[1], dir[0], 0 );
+	GORE_TURN( side, org );
+	GORE_TURN( dir, org );
 	for ( i = 0 ; i < ROPE_POINTS ; i++ ) {
 		// coiled up at first; the front end is thrown the hardest
 		f = (float)i / ( ROPE_POINTS - 1 );
 		VectorMA( org, 3 * cos( i * 1.3f ), dir, r->p[i] );
 		VectorMA( r->p[i], 3 * sin( i * 1.3f ), side, r->p[i] );
-		r->p[i][2] += 3 * f;
+		GORE_LIFTV( r->p[i], org, 3 * f );
 		VectorScale( dir, speed * f, r->v[i] );
 		VectorMA( r->v[i], crandom() * 70, side, r->v[i] );
-		r->v[i][2] = 90 + 190 * f;
+		GORE_THROW( r->v[i], org, 90 + 190 * f );
 	}
 }
 
@@ -1955,7 +2041,7 @@ static void CG_MoveRope( goreRope_t *r, float dt ) {
 
 	for ( i = 0 ; i < ROPE_POINTS ; i++ ) {
 		VectorCopy( r->p[i], old[i] );
-		r->v[i][2] -= DROP_GRAVITY * dt;
+		GORE_SINKV( r->v[i], r->p[i], DROP_GRAVITY * dt );
 		VectorMA( r->p[i], dt, r->v[i], r->p[i] );
 	}
 	for ( k = 0 ; k < 6 ; k++ ) {
@@ -2085,6 +2171,7 @@ static void CG_GoreShatter( centity_t *cent, const vec3_t dir ) {
 		VectorSet( org, cent->lerpOrigin[0] + crandom() * 11, cent->lerpOrigin[1] + crandom() * 11,
 			cent->lerpOrigin[2] - 20 + random() * 50 );
 		VectorSet( v, push[0] + crandom() * 230, push[1] + crandom() * 230, 40 + random() * 260 );
+		GORE_TURNMORE( v, push, org );
 		le = CG_GoreBit( org, v, ( i & 1 ) ? GK_SHARD1 : GK_SHARD2, qfalse );
 		le->radius = 0.4f + random() * 0.9f;
 		le->bounceFactor = 0.6f;
@@ -2096,6 +2183,7 @@ static void CG_GoreShatter( centity_t *cent, const vec3_t dir ) {
 	for ( i = 0 ; i < 8 ; i++ ) {
 		VectorSet( org, cent->lerpOrigin[0] + crandom() * 18, cent->lerpOrigin[1] + crandom() * 18, cent->lerpOrigin[2] + crandom() * 22 );
 		VectorSet( v, crandom() * 40, crandom() * 40, random() * 25 );
+		GORE_TURN( v, org );
 		CG_SmokePuff( org, v, 24, 0.75f, 0.9f, 1, 0.4f, 1300, cg.time, 0, 0, cgs.media.smokePuffShader );
 	}
 }
@@ -2131,8 +2219,8 @@ static void CG_GoreKick( void ) {
 			VectorCopy( cent->lerpOrigin, org[n] );
 			VectorCopy( cent->currentState.pos.trDelta, vel[n] );
 		}
-		vel[n][2] = 0;
-		org[n][2] -= 20;		// feet
+		GORE_THROW( vel[n], org[n], 0 );
+		GORE_SINK( org[n], 20 );		// feet
 		if ( VectorLength( vel[n] ) > 120 ) {
 			n++;
 		}
@@ -2147,17 +2235,19 @@ static void CG_GoreKick( void ) {
 			le->leFlags &= ~LEF_TUMBLE;
 			VectorSet( angles, 0, random() * 360, 0 );
 			AnglesToAxis( angles, le->refEntity.axis );
-			le->refEntity.origin[2] += 2;
+			GORE_STAND( le->refEntity.axis, le->refEntity.origin );
+			GORE_LIFT( le->refEntity.origin, 2 );
 		} else if ( le->pos.trType == TR_STATIONARY && le->goreKind && ( le->leFlags & LEF_TUMBLE ) ) {
 			le->leFlags &= ~LEF_TUMBLE;
 			VectorSet( angles, kindInfo[le->goreKind].pitch, random() * 360, 0 );
 			if ( le->goreKind == GK_BODY ) {
 				angles[YAW] = le->angles.trBase[YAW];
-				le->refEntity.origin[2] += le->goreRest;
+				GORE_LIFT( le->refEntity.origin, le->goreRest );
 			}
 			AnglesToAxis( angles, le->refEntity.axis );
+			GORE_STAND( le->refEntity.axis, le->refEntity.origin );
 			CG_GoreGibScale( le );
-			le->refEntity.origin[2] += kindInfo[le->goreKind].height * ( le->radius ? le->radius : 1 );
+			GORE_LIFT( le->refEntity.origin, kindInfo[le->goreKind].height * ( le->radius ? le->radius : 1 ) );
 		}
 		if ( le->pos.trType != TR_STATIONARY && cg.time - le->angles.trTime < 600 ) {
 			continue;		// just came off somebody, or just got kicked
@@ -2178,12 +2268,12 @@ static void CG_GoreKick( void ) {
 				le->endTime = cg.time;
 				break;
 			}
-			le->refEntity.origin[2] += 2;
+			GORE_LIFT( le->refEntity.origin, 2 );
 			VectorCopy( le->refEntity.origin, le->pos.trBase );
 			VectorScale( vel[i], 1.1f + random() * 0.5f, le->pos.trDelta );
 			le->pos.trDelta[0] += crandom() * 60;
 			le->pos.trDelta[1] += crandom() * 60;
-			le->pos.trDelta[2] = 130 + random() * 110;
+			GORE_THROW( le->pos.trDelta, le->refEntity.origin, 130 + random() * 110 );
 			le->pos.trType = TR_GRAVITY;
 			le->pos.trTime = cg.time;
 			le->leFlags |= LEF_TUMBLE;
@@ -2252,7 +2342,7 @@ static void CG_GoreBlackHoles( float dt ) {
 			}
 			if ( le->pos.trType == TR_STATIONARY ) {
 				VectorClear( vel );
-				le->refEntity.origin[2] += 1;
+				GORE_LIFT( le->refEntity.origin, 1 );
 			} else {
 				BG_EvaluateTrajectoryDelta( &le->pos, cg.time, vel );
 			}
@@ -2287,7 +2377,7 @@ static void CG_GoreImplode( const vec3_t org, int clientNum ) {
 	im = &implosions[nextImplosion];
 	nextImplosion = ( nextImplosion + 1 ) % MAX_IMPLOSIONS;
 	VectorCopy( org, im->org );
-	im->org[2] += 16;
+	GORE_LIFT( im->org, 16 );
 	im->clientNum = clientNum;
 	im->startTime = cg.time;
 	im->nextDrops = cg.time;
@@ -2322,11 +2412,13 @@ static void CG_RunImplosions( void ) {
 			for ( i = 0 ; i < 60 * GORE_AMOUNT ; i++ ) {
 				angle = i * 2 * M_PI / ( 60 * GORE_AMOUNT );
 				VectorSet( vel, cos( angle ) * 800, sin( angle ) * 800, 90 );
+				GORE_TURN( vel, im->org );
 				CG_GoreDrop( im->org, vel, 1 + random() * 0.6f, 0 );
 			}
 			CG_GoreGibs( im->org, zero, 350, 300, 2, 0, body != NULL );
 			// what's left of them, pressed into a ball
 			VectorSet( vel, crandom() * 60, crandom() * 60, 120 );
+			GORE_TURN( vel, im->org );
 			CG_GoreBit( im->org, vel, GK_MEATBALL, qfalse );
 			CG_GoreLoose( im->org, zero, GK_EYEBALL, 2, 220 );
 			CG_GoreScreen( im->org, 350, 6 );
@@ -2364,6 +2456,7 @@ static void CG_RunImplosions( void ) {
 
 			if ( cg.time >= im->nextDrops ) {
 				VectorSet( vel, -s * 180 - c * 260, c * 180 - s * 260, 120 );
+				GORE_TURN( vel, im->org );
 				CG_GoreDrop( re.origin, vel, 0.6f + random() * 0.8f, 0 );
 			}
 		}
@@ -2525,6 +2618,7 @@ static void CG_GoreShotDir( const vec3_t org, int victim, int killer, vec3_t dir
 		}
 	}
 	VectorSet( dir, crandom(), crandom(), 0.3f );
+	GORE_TURN( dir, org );
 	VectorNormalize( dir );
 }
 
@@ -2541,7 +2635,7 @@ static void CG_GoreWound( const vec3_t origin, int style, const vec3_t dir ) {
 	int			i;
 
 	VectorCopy( origin, org );
-	org[2] += 12;
+	GORE_LIFT( org, 12 );
 
 	switch ( style ) {
 	case GORE_RAIL:
@@ -2596,7 +2690,7 @@ static void CG_GoreOrgans( const vec3_t origin, int style, const vec3_t dir ) {
 		return;
 	}
 	VectorCopy( origin, org );
-	org[2] += 10;
+	GORE_LIFT( org, 10 );
 	switch ( style ) {
 	case GORE_RAIL:
 		if ( CG_GoreIs( SPF_NOFLESH ) ) {
@@ -2604,7 +2698,7 @@ static void CG_GoreOrgans( const vec3_t origin, int style, const vec3_t dir ) {
 		}
 		// shot right through the heart: it's on that wall now, still beating
 		VectorScale( dir, 750, v );
-		v[2] += 60;
+		GORE_LIFTV( v, org, 60 );
 		le = CG_GoreBit( org, v, GK_HEART, qfalse );
 		le->leFlags |= LEF_PINNED;
 		CG_GoreRope( org, 120 );
@@ -2631,10 +2725,10 @@ static void CG_GoreOrgans( const vec3_t origin, int style, const vec3_t dir ) {
 		break;
 	default:
 		VectorScale( dir, 90, v );
-		org[2] += 14;
+		GORE_LIFT( org, 14 );
 		CG_GoreLoose( org, v, GK_EYEBALL, 2, 100 );
 		CG_GoreLoose( org, v, GK_JAW, 1, 90 );
-		org[2] -= 14;
+		GORE_SINK( org, 14 );
 		CG_GoreRope( org, 140 );
 		break;
 	}
@@ -3090,7 +3184,7 @@ qboolean CG_GoreGibPlayer( centity_t *cent, int killer ) {
 		CG_GoreBones( cent, push, 90, 120, qfalse, CG_GoreIs( SPF_NOSKELETON ) );
 		// the spine is pulled out with the skull still on it
 		VectorScale( dir, 700, push );
-		push[2] += 60;
+		GORE_LIFTV( push, org, 60 );
 		if ( !CG_GoreIs( SPF_NOSKELETON ) ) {
 			CG_GoreBit( org, push, GK_SKULLSPINE, qfalse )->leFlags |= LEF_PINNED;
 		}
@@ -3104,6 +3198,7 @@ qboolean CG_GoreGibPlayer( centity_t *cent, int killer ) {
 		CG_GoreGibs( org, push, 380, 60, NUM_GIB_MODELS, 0, body != NULL );
 		for ( i = 0 ; i < 60 * GORE_AMOUNT ; i++ ) {
 			VectorSet( dir, crandom() * 600, crandom() * 600, 20 + random() * 60 );
+			GORE_TURN( dir, org );
 			CG_GoreDrop( org, dir, 0.8f + random(), 0 );
 		}
 		CG_GorePool( org, POOL_RADIUS * 2, 250 );
@@ -3169,6 +3264,7 @@ static void CG_GoreSpark( const vec3_t org ) {
 	int			i, j;
 
 	VectorSet( a, org[0] + crandom() * 24, org[1] + crandom() * 24, org[2] - 18 );
+	GORE_TURNMORE( a, org, org );
 	for ( i = 0 ; i < 5 ; i++ ) {
 		VectorSet( b, a[0] + crandom() * 13, a[1] + crandom() * 13, a[2] + crandom() * 9 + 2 );
 		VectorSubtract( b, a, side );
@@ -3265,8 +3361,9 @@ static void CG_RunBleeders( void ) {
 				VectorCopy( b->org, dir );
 				dir[0] += crandom() * 22;
 				dir[1] += crandom() * 22;
-				dir[2] -= 14;
+				GORE_SINK( dir, 14 );
 				VectorSet( up, 0, 0, 35 + random() * 20 );
+				GORE_TURN( up, b->org );
 				CG_SmokePuff( dir, up, 16, 0.2f, 0.2f, 0.2f, 0.5f * ( 1 - age / 6000.0f ), 1600, cg.time, 0, 0,
 					cgs.media.smokePuffShader );
 			}
@@ -3282,14 +3379,16 @@ static void CG_RunBleeders( void ) {
 				trap_R_AddLightToScene( b->org, 90 + random() * 50, 0.45f, 0.2f, 1 );
 				if ( rand() & 1 ) {		// steam
 					VectorSet( up, crandom() * 8, crandom() * 8, 40 + random() * 25 );
+					GORE_TURN( up, b->org );
 					CG_SmokePuff( dir, up, 9 + random() * 7, 0.75f, 0.6f, 0.8f, 0.3f, 1100, cg.time, 0, 0,
 						cgs.media.smokePuffShader );
 				}
 				VectorCopy( b->org, dir );
 				dir[0] += crandom() * 24;
 				dir[1] += crandom() * 24;
-				dir[2] -= 18;
+				GORE_SINK( dir, 18 );
 				VectorSet( up, crandom() * 30, crandom() * 30, 60 + random() * 90 );
+				GORE_TURN( up, b->org );
 				CG_GoreDrop( dir, up, 0.8f + random(), 0 );
 			}
 			continue;
@@ -3301,10 +3400,11 @@ static void CG_RunBleeders( void ) {
 		b->nextSpurt = cg.time + 380 + age / 8;
 		VectorSet( angles, -62 + crandom() * 6, b->yaw + age * 0.02f, 0 );
 		AngleVectors( angles, dir, NULL, NULL );
+		GORE_TURN( dir, b->org );
 		n = ( style == GORE_SAW ) ? 26 : 12;
 		n -= n * age / 6000;
 		VectorCopy( b->org, up );
-		up[2] -= ( age < 700 ) ? 0 : 14;
+		GORE_SINK( up, ( age < 700 ) ? 0 : 14 );
 		CG_GoreSpray( up, dir, 0.12f, 170 * ( 1 - age / 7000.0f ), ( style == GORE_SAW ? 420 : 300 ) * ( 1 - age / 7000.0f ), n );
 	}
 }
@@ -3380,7 +3480,7 @@ qboolean CG_GoreCorpse( centity_t *cent, refEntity_t *legs, refEntity_t *torso, 
 			f = 1 - (float)age / TWITCH_TIME;
 			legs->origin[0] += crandom() * 2.5f * f;
 			legs->origin[1] += crandom() * 2.5f * f;
-			legs->origin[2] += random() * 5 * f;
+			GORE_LIFT( legs->origin, random() * 5 * f );
 			VectorCopy( legs->origin, legs->oldorigin );
 			return qfalse;
 		}
@@ -3408,7 +3508,7 @@ qboolean CG_GoreCorpse( centity_t *cent, refEntity_t *legs, refEntity_t *torso, 
 	VectorScale( legs->axis[1], wide, legs->axis[1] );
 	VectorScale( legs->axis[2], flat, legs->axis[2] );
 	// the model's floor is 24 below its origin
-	legs->origin[2] -= 24 * ( 1 - flat );
+	GORE_SINK( legs->origin, 24 * ( 1 - flat ) );
 	VectorCopy( legs->origin, legs->oldorigin );
 	legs->nonNormalizedAxes = torso->nonNormalizedAxes = head->nonNormalizedAxes = qtrue;
 	return qfalse;
@@ -3442,6 +3542,7 @@ static void CG_GoreWounded( centity_t *cent ) {
 	org[0] += crandom() * 9;
 	org[1] += crandom() * 9;
 	VectorSet( vel, crandom() * 25, crandom() * 25, 0 );
+	GORE_TURN( vel, org );
 	CG_GoreVictim( cent );
 	CG_GoreDrop( org, vel, 0.6f + random() * 0.8f, 0 );
 }
@@ -3466,17 +3567,31 @@ static void CG_GoreFootprint( centity_t *cent ) {
 	}
 	sh = &shoes[cent->currentState.number];
 	VectorSubtract( cent->lerpOrigin, sh->lastPos, move );
-	move[2] = 0;
+	GORE_THROW( move, cent->lerpOrigin, 0 );
 	dist = VectorNormalize( move );
 	if ( dist < 30 ) {
 		return;
 	}
 	VectorCopy( cent->lerpOrigin, sh->lastPos );
 	for ( i = 0 ; i < MAX_POOLS ; i++ ) {
+#ifdef GORE_GRAVITY
+		if ( cg.time < pools[i].endTime && cg.time > pools[i].startTime + 500 ) {
+			vec3_t	down;
+			float	h;
+
+			VectorSubtract( cent->lerpOrigin, pools[i].org, end );
+			GORE_DOWNWARD( down, cent->lerpOrigin );
+			h = DotProduct( end, down );
+			if ( h > 0 || h < -44 ) {
+				continue;
+			}
+			VectorMA( end, -h, down, end );
+#else
 		if ( cg.time < pools[i].endTime && cg.time > pools[i].startTime + 500
 			&& fabs( cent->lerpOrigin[2] - 24 - pools[i].org[2] ) < 20 ) {
 			VectorSubtract( cent->lerpOrigin, pools[i].org, end );
 			end[2] = 0;
+#endif
 			if ( VectorLength( end ) < pools[i].radius + 8 ) {
 				sh->steps = FOOTPRINTS;
 				sh->blood = pools[i].blood;
@@ -3487,10 +3602,10 @@ static void CG_GoreFootprint( centity_t *cent ) {
 	if ( sh->steps <= 0 || dist > 120 ) {
 		return;		// clean, or just teleported
 	}
-	VectorSet( right, move[1], -move[0], 0 );
+	GORE_RIGHT( right, move, cent->lerpOrigin );
 	VectorMA( cent->lerpOrigin, ( sh->steps & 1 ) ? 7 : -7, right, spot );
 	VectorCopy( spot, end );
-	end[2] -= 40;
+	GORE_SINK( end, 40 );
 	CG_Trace( &tr, spot, NULL, NULL, end, -1, CONTENTS_SOLID );
 	if ( tr.fraction < 1 && !tr.startsolid ) {
 		bloodNow = sh->blood;

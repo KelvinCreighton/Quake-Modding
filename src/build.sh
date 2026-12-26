@@ -6,6 +6,7 @@
 #               maps src/slagworks/maps, the rest src/slagworks/mod
 #               -> mods/slagworks/slagworks.pk3
 #   zerohour:   the same in src/zerohour -> mods/zerohour/zerohour.pk3
+#   zerog:      the same in src/zerog -> mods/zerog/zerog.pk3
 # QVMs run on both Linux and Windows, so building on Linux is enough.
 #   ./src/build.sh          build
 #   ./src/build.sh clean    delete build output first
@@ -49,7 +50,7 @@ for f in qagame cgame ui; do
     cp "$VM/$f.qvm" "$STAGE/vm/"
 done
 
-# The same for slagworks and zerohour. The code of those is a whole Quake 3 of its own
+# The same for the others. The code of those is a whole Quake 3 of its own
 # (src/MOD/code instead of game/, cgame/ and q3_ui/) and a few files of shatteredvoid,
 # put together in src/ioq3/build/MOD-src.
 #   build_mod MOD "OWN CGAME FILES" "OWN GAME FILES" [SHARED CGAME FILES...]
@@ -89,6 +90,7 @@ build_mod() {
 }
 build_mod slagworks "cg_gore cg_smoke cg_slagguns" "g_foundry g_slagguns g_live" cg_gore.c cg_smoke.c
 build_mod zerohour "cg_gore cg_clock" "g_clock g_clockguns g_live" cg_gore.c
+build_mod zerog "cg_gore cg_zerog bg_gravity" "g_zerog g_gravguns g_gravbot g_live bg_gravity" cg_gore.c
 
 # Maps: each src/maps/NAME.py writes NAME.map, which q3map2 compiles to
 # maps/NAME.bsp (+ NAME.aas so bots can play it). Only rebuilt when the
@@ -99,7 +101,7 @@ LOCAL_STAGE="$SRC/build/local-stage"
 LOCAL_MAPS="shattered_void"
 rm -rf "$LOCAL_STAGE"
 mkdir -p "$MAPS" "$STAGE/maps" "$STAGE/levelshots" "$LOCAL_STAGE/maps" "$LOCAL_STAGE/levelshots"
-for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py; do
+for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py "$PWD"/zerog/maps/*.py; do
     [ -e "$py" ] || continue
     name=$(basename "$py" .py)
     [ "$name" = breakable ] && continue         # not a map: used by shattered_void.py
@@ -107,6 +109,7 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py;
     case "$py" in
     */slagworks/*) mod=slagworks; assets="$PWD/slagworks/mod" ;;
     */zerohour/*) mod=zerohour; assets="$PWD/zerohour/mod" ;;
+    */zerog/*) mod=zerog; assets="$PWD/zerog/mod" ;;
     esac
     case " $LOCAL_MAPS " in *" $name "*)
         shot=jpg; dest="$LOCAL_STAGE"
@@ -124,7 +127,7 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py;
         # q3map2 looks for textures in baseq3 and in the mod's source folder
         # (fs/shatteredvoid is a real folder: map scripts can write files there)
         [ -L "$MAPS/fs/shatteredvoid" ] && rm "$MAPS/fs/shatteredvoid"
-        mkdir -p "$MAPS/fs/shatteredvoid" "$MAPS/fs/slagworks" "$MAPS/fs/zerohour"
+        mkdir -p "$MAPS/fs/shatteredvoid" "$MAPS/fs/slagworks" "$MAPS/fs/zerohour" "$MAPS/fs/zerog"
         ln -sfn "$PWD/../game/baseq3" "$MAPS/fs/baseq3"
         for d in scripts textures env; do [ ! -d "$assets/$d" ] || ln -sfn "$assets/$d" "$MAPS/fs/$mod/$d"; done
         Q=("$BIN/q3map2.x86_64" -game quake3 -fs_basepath "$MAPS/fs" -fs_game $mod)
@@ -184,6 +187,8 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py;
         fi
     fi
     cp "$MAPS/$name.bsp" "$MAPS/$name.aas" "$dest/maps/"
+    # (a photo next to the map script: also when only that changed)
+    [ ! -f "${py%.py}.$shot" ] || cp "${py%.py}.$shot" "$MAPS/$name.$shot"
     cp "$MAPS/$name.$shot" "$dest/levelshots/"
     if [ -d "$MAPS/break/$name" ]; then
         mkdir -p "$dest/break" "$dest/scripts"
@@ -218,21 +223,21 @@ fi
 # switches to that mod (q3_ui/ui_modswitch.c). (shattered_void isn't in the public
 # files, so play.sh gives the other mods a copy of shattered_void.pk3.)
 mkdir -p "$STAGE/scripts"
-for mod in slagworks zerohour; do
+for mod in slagworks zerohour zerog; do
     for arena in "$PWD"/$mod/maps/*.arena; do
         name=$(basename "$arena" .arena)
-        for other in shatteredvoid slagworks zerohour; do
+        for other in shatteredvoid slagworks zerohour zerog; do
             [ $other = $mod ] && continue
             cp "$arena" "$SRC/build/$other-stage/scripts/"
             cp "$SRC/build/$mod-stage/levelshots/$name.tga" "$SRC/build/$other-stage/levelshots/"
         done
     done
 done
-for mod in slagworks zerohour; do
+for mod in slagworks zerohour zerog; do
     # The gore of these is the one of shatteredvoid
     cp -r "$PWD/shatteredvoid/models/gore" "$SRC/build/$mod-stage/models/"
     cp "$PWD/shatteredvoid/scripts/shatteredvoid.shader" "$SRC/build/$mod-stage/scripts/"
-    if [ $mod = zerohour ]; then
+    if [ $mod != slagworks ]; then
         mkdir -p "$SRC/build/$mod-stage/sound/slagworks"
         cp "$PWD/slagworks/mod/sound/slagworks/squish.wav" "$SRC/build/$mod-stage/sound/slagworks/"
     fi

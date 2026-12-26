@@ -1,14 +1,14 @@
 # The shared server, and updates during a match
 
-The server at home runs three matches next to each other, one for each mod:
+The server at home runs four matches next to each other, one for each mod:
 
-| | Shattered Void | Slag Works | Zero Hour |
-|---|---|---|---|
-| Port | 27960 | 27961 | 27962 |
-| Service | `quake-server` | `quake-slagworks` | `quake-zerohour` |
-| Settings in `/etc/quake-server/` | `config.json` | `slagworks.json` | `zerohour.json` |
-| Writes in `/srv/quake/` | `state` | `state-slagworks` | `state-zerohour` |
-| Players find it with | `live/server.txt` | `live/server-slagworks.txt` | `live/server-zerohour.txt` |
+| | Shattered Void | Slag Works | Zero Hour | Zero G |
+|---|---|---|---|---|
+| Port | 27960 | 27961 | 27962 | 27963 |
+| Service | `quake-server` | `quake-slagworks` | `quake-zerohour` | `quake-zerog` |
+| Settings in `/etc/quake-server/` | `config.json` | `slagworks.json` | `zerohour.json` | `zerog.json` |
+| Writes in `/srv/quake/` | `state` | `state-slagworks` | `state-zerohour` | `state-zerog` |
+| Players find it with | `live/server.txt` | `live/server-slagworks.txt` | `live/server-zerohour.txt` | `live/server-zerog.txt` |
 
 They don't touch each other: an update of one leaves the other matches alone. A new version of the mod or the map can go
 live in the middle of a match: the server and all players switch at the same
@@ -20,7 +20,7 @@ still for roughly half a second. Things in flight, smoke, mines and gore are gon
 |---|---|
 | `./src/server/setup.sh HOST SUBNET` | install the server (again) |
 | `./src/server/update.sh HOST "Spiders come out of walls" "More ammo"` | go live with what's in `mods/shatteredvoid/` now; each text is a line in the players' chat |
-| `./src/server/update.sh HOST slagworks "New gun"` | the same for Slag Works (or `zerohour`) |
+| `./src/server/update.sh HOST slagworks "New gun"` | the same for Slag Works (or `zerohour`, `zerog`) |
 | `./src/server/update.sh HOST status` | who is playing, and can they get updates? |
 
 Changing the server program itself needs `setup.sh`, and that ends the matches.

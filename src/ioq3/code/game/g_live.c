@@ -525,8 +525,15 @@ void G_LiveWorld( void ) {
 // is there room for a player here?
 static qboolean Live_Fits( gentity_t *ent, vec3_t origin ) {
 	trace_t		tr;
+#ifdef MAX_GRAV_ZONES
+	vec3_t		mins, maxs;
 
+	// zerog: they may be standing on a wall
+	BG_BoxToWorld( livePlayers[ent - g_entities].stats[STAT_DOWN], playerMins, playerMaxs, mins, maxs );
+	trap_Trace( &tr, origin, mins, maxs, origin, ent->s.number, MASK_PLAYERSOLID );
+#else
 	trap_Trace( &tr, origin, playerMins, playerMaxs, origin, ent->s.number, MASK_PLAYERSOLID );
+#endif
 	return !tr.startsolid && !tr.allsolid;
 }
 
@@ -638,6 +645,11 @@ void G_LiveInventory( gentity_t *ent ) {
 	ps->pm_flags = lp->pmFlags;
 	// (0 until the first move otherwise, and the view would visibly rise)
 	ps->viewheight = ( ps->pm_flags & PMF_DUCKED ) ? CROUCH_VIEWHEIGHT : DEFAULT_VIEWHEIGHT;
+#ifdef MAX_GRAV_ZONES
+	if ( ps->stats[STAT_DOWN] ) {
+		ps->viewheight = 0;		// see BG_ViewHeight
+	}
+#endif
 	ps->pm_time = 0;
 	VectorCopy( lp->velocity, ps->velocity );
 	ent->client->airOutTime = level.time + lp->airLeft;
