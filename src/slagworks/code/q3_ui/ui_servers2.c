@@ -821,6 +821,28 @@ static void ArenaServers_StopRefresh( void )
 
 
 /*
+The game only looks for servers on ports 27960 to 27963, and our computer runs more matches than
+that. So for each one that answers there, ask the next four ports of that computer too. (Where
+nobody answers, nothing gets into the list)
+*/
+static void ArenaServers_MorePorts( void ) {
+	int		i, port, count = trap_LAN_GetServerCount( AS_LOCAL );
+	char	adr[MAX_ADDRESSLENGTH], *colon;
+
+	for ( i = 0 ; i < count ; i++ ) {
+		trap_LAN_GetServerAddressString( AS_LOCAL, i, adr, sizeof( adr ) );
+		colon = strrchr( adr, ':' );
+		if ( !colon || atoi( colon + 1 ) < 27960 || atoi( colon + 1 ) > 27963 ) {
+			continue;
+		}
+		*colon = 0;
+		for ( port = 27964 ; port < 27968 ; port++ ) {
+			trap_LAN_AddServer( AS_LOCAL, "", va( "%s:%i", adr, port ) );
+		}
+	}
+}
+
+/*
 =================
 ArenaServers_DoRefresh
 =================
@@ -927,6 +949,9 @@ static void ArenaServers_DoRefresh( void )
 	if (g_servertype == UIAS_FAVORITES) {
 	  g_arenaservers.numqueriedservers = g_arenaservers.numfavoriteaddresses;
 	} else {
+	  if (g_servertype == UIAS_LOCAL) {
+		ArenaServers_MorePorts();
+	  }
 	  g_arenaservers.numqueriedservers = trap_LAN_GetServerCount(ArenaServers_SourceForLAN());
 	}
 

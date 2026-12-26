@@ -226,17 +226,16 @@ fi
 # switches to that mod (q3_ui/ui_modswitch.c). (shattered_void isn't in the public
 # files, so play.sh gives the other mods a copy of shattered_void.pk3.)
 mkdir -p "$STAGE/scripts"
-for mod in slagworks zerohour zerog; do
+for mod in slagworks zerohour zerog gravemoon; do
     for arena in "$PWD"/$mod/maps/*.arena; do
         name=$(basename "$arena" .arena)
-        for other in shatteredvoid slagworks zerohour zerog; do
+        for other in shatteredvoid slagworks zerohour zerog gravemoon; do
             [ $other = $mod ] && continue
             cp "$arena" "$SRC/build/$other-stage/scripts/"
             cp "$SRC/build/$mod-stage/levelshots/$name.tga" "$SRC/build/$other-stage/levelshots/"
         done
     done
 done
-# (gravemoon is still a test: the menus of the others don't list it yet)
 for mod in slagworks zerohour zerog gravemoon; do
     # The gore of these is the one of shatteredvoid
     cp -r "$PWD/shatteredvoid/models/gore" "$SRC/build/$mod-stage/models/"

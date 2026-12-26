@@ -83,12 +83,12 @@ home/                  your configs, screenshots, demos, logs (made on first run
 ## Playing on our server
 
 1. Start the game: `./play.sh`, or double-click `play.bat` on Windows.
-2. **Multiplayer** → pick **Shattered Void**, **Slag Works**, **Zero Hour** or **Zero G** in the list → **Fight**.
+2. **Multiplayer** → pick **Shattered Void**, **Slag Works**, **Zero Hour**, **Zero G** or **Grave Moon** in the list → **Fight**.
    Each has a match of its own, and the game changes to the right mod by itself.
 
 There is no password. The addresses are in `live/server*.txt`.
 `./play.sh join` / `play.bat join` skips the menu and goes straight into Shattered Void,
-`./play.sh join slagworks` into Slag Works, `./play.sh join zerohour` into Zero Hour, `./play.sh join zerog` into Zero G.
+`./play.sh join slagworks` into Slag Works, `./play.sh join zerohour` into Zero Hour, `./play.sh join zerog` into Zero G, `./play.sh join gravemoon` into Grave Moon.
 
 New versions of the mod and the map arrive by themselves, even in the
 middle of a match: a small helper downloads them while you play, and then everybody
