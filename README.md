@@ -18,7 +18,7 @@ cd Quake-Modding
 | Linux    | `./play.sh`      |
 | Windows  | double-click `play.bat` |
 
-This starts the Minimods mod. For normal Quake 3 without mods, use
+This starts the Shattered Void mod. For normal Quake 3 without mods, use
 `./play.sh baseq3` or `play.bat baseq3`. To play another mod, add its folder name
 from `mods/`: `./play.sh example` or `play.bat example`. See [mods/README.md](mods/README.md) for how to make one.
 
@@ -60,13 +60,13 @@ game/                  the game install, shared by both platforms
     *.so / *.dll       same game code as native libraries
 mods/                  YOUR MODS: one folder per mod (see mods/README.md)
   example/             starter mod (low gravity)
-  minimods/            collection of code mini mods with on/off switches
-    minimods.pk3       built by src/build.sh, don't edit
+  shatteredvoid/       Shattered Void: its map and all the new guns, spiders, ...
+    shatteredvoid.pk3  built by src/build.sh, don't edit
   slagworks/           Slag Works: a mod of its own for the map with that name
     slagworks.pk3      built by src/build.sh, don't edit
 src/
   ioq3/                ioquake3 game source (game rules, client effects, menus)
-  minimods/            minimods files you edit (shaders, map .add files)
+  shatteredvoid/       Shattered Void: files you edit (shaders, map .add files)
   slagworks/           Slag Works: its code, map, pictures and sounds
   build.sh             compiles the code and packs both mods (Linux)
 home/                  your configs, screenshots, demos, logs (made on first run, not in git)
@@ -75,10 +75,12 @@ home/                  your configs, screenshots, demos, logs (made on first run
 ## Playing on our server
 
 1. Start the game: `./play.sh`, or double-click `play.bat` on Windows.
-2. **Multiplayer** → pick **Minimods** in the list → **Fight**.
+2. **Multiplayer** → pick **Shattered Void** or **Slag Works** in the list → **Fight**.
+   Each has a match of its own, and the game changes to the right mod by itself.
 
-There is no password. The address of the server is in `live/server.txt`.
-`./play.sh join` / `play.bat join` skips the menu and goes straight into the match.
+There is no password. The addresses are in `live/server.txt` and `live/server-slagworks.txt`.
+`./play.sh join` / `play.bat join` skips the menu and goes straight into Shattered Void,
+`./play.sh join slagworks` into Slag Works.
 
 New versions of the mod and the map arrive by themselves, even in the
 middle of a match: a small helper downloads them while you play, and then everybody
@@ -93,9 +95,9 @@ the others get the host's version of the mod and its maps automatically when the
 
 **Host**
 1. Start the game (`./play.sh` or `play.bat`).
-2. **Mods** → **Minimods** → **Load**.
-3. **Multiplayer** → **Create** → pick a map (e.g. *The Very End of You*,
-   q3tourney6), add bots if you like, then **Fight**.
+2. **Mods** → **Shattered Void** → **Load**.
+3. **Multiplayer** → **Create** → pick a map (e.g. *Shattered Void*,
+   *Slag Works*), add bots if you like, then **Fight**.
 4. Tell the others your IP address (`hostname -I` on Linux, `ipconfig` on Windows).
 
 **Everyone else**
@@ -128,7 +130,7 @@ extra search path (`fs_steampath`) at `mods/`, so it reads mods straight from th
 The game code lives in `src/ioq3/code/` (`game/` = server rules,
 `cgame/` = what players see and hear). After editing, run `./src/build.sh`.
 It needs `gcc`, `make` and `python3` (`sudo apt install build-essential python3`),
-and builds `mods/minimods/minimods.pk3`, which runs on Linux and Windows.
+and builds `mods/shatteredvoid/shatteredvoid.pk3`, which runs on Linux and Windows.
 
 ## Versions
 

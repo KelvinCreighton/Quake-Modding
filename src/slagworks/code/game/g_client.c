@@ -24,8 +24,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 // g_client.c -- client functions that don't happen every frame
 
-static vec3_t	playerMins = {-15, -15, -24};
-static vec3_t	playerMaxs = {15, 15, 32};
+vec3_t	playerMins = {-15, -15, -24};
+vec3_t	playerMaxs = {15, 15, 32};
 
 /*QUAKED info_player_deathmatch (1 0 1) (-16 -16 -24) (16 16 32) initial
 potential spawning position for deathmatch games.
@@ -960,6 +960,7 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 
 	// don't do the "xxx connected" messages if they were caried over from previous level
 	if ( firstTime ) {
+		G_LiveForget( clientNum );		// slagworks
 		trap_SendServerCommand( -1, va("print \"%s" S_COLOR_WHITE " connected\n\"", client->pers.netname) );
 	}
 
@@ -992,6 +993,7 @@ void ClientBegin( int clientNum ) {
 	gentity_t	*ent;
 	gclient_t	*client;
 	int			flags;
+	qboolean	live;
 
 	ent = g_entities + clientNum;
 
@@ -1018,10 +1020,14 @@ void ClientBegin( int clientNum ) {
 	memset( &client->ps, 0, sizeof( client->ps ) );
 	client->ps.eFlags = flags;
 
+	live = G_LiveScores( ent );		// slagworks
+	G_NewsJoin( clientNum );
+
 	// locate ent at a spawn point
 	ClientSpawn( ent );
+	G_LiveForget( clientNum );
 
-	if ( client->sess.sessionTeam != TEAM_SPECTATOR ) {
+	if ( !live && client->sess.sessionTeam != TEAM_SPECTATOR ) {
 		if ( g_gametype.integer != GT_TOURNAMENT  ) {
 			trap_SendServerCommand( -1, va("print \"%s" S_COLOR_WHITE " entered the game\n\"", client->pers.netname) );
 		}
@@ -1057,6 +1063,7 @@ void ClientSpawn(gentity_t *ent) {
 	int		accuracy_hits, accuracy_shots;
 	int		eventSequence;
 	char	userinfo[MAX_INFO_STRING];
+	qboolean	live;
 
 	index = ent - g_entities;
 	client = ent->client;
@@ -1095,6 +1102,9 @@ void ClientSpawn(gentity_t *ent) {
 		}
 	}
 	client->pers.teamState.state = TEAM_ACTIVE;
+
+	// slagworks: continue in the same place after a live update
+	live = G_LivePlayer( ent, spawn_origin, spawn_angles );
 
 	// always clear the kamikaze flag
 	ent->s.eFlags &= ~EF_KAMIKAZE;
@@ -1198,7 +1208,11 @@ void ClientSpawn(gentity_t *ent) {
 	client->ps.torsoAnim = TORSO_STAND;
 	client->ps.legsAnim = LEGS_IDLE;
 
-	if (!level.intermissiontime) {
+	if ( live ) {	// slagworks
+		G_LiveInventory( ent );
+		VectorCopy( client->ps.origin, ent->r.currentOrigin );
+		trap_LinkEntity( ent );
+	} else if (!level.intermissiontime) {
 		if (ent->client->sess.sessionTeam != TEAM_SPECTATOR) {
 			G_KillBox(ent);
 			// force the base weapon up

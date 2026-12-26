@@ -174,6 +174,9 @@ struct gentity_s {
 	float		random;
 
 	gitem_t		*item;			// for bonus items
+
+	int			numSpotGuns;		// slagworks: always 0 (g_live.c looks at it)
+	gitem_t		*spotGuns[1];
 };
 
 
@@ -529,6 +532,30 @@ gentity_t *fire_prox( gentity_t *self, vec3_t start, vec3_t aimdir );
 //
 void G_RunMover( gentity_t *ent );
 void Touch_DoorTrigger( gentity_t *ent, gentity_t *other, trace_t *trace );
+
+//
+// g_live.c (slagworks: the same file as in minimods, see src/build.sh)
+//
+void G_LiveSwitch( void );
+void G_LiveCountdown( void );
+void G_LiveLoad( void );
+void G_LiveWorld( void );
+void G_NewsJoin( int clientNum );
+void G_NewsLoad( void );
+void G_NewsFrame( void );
+void G_PureCheck( qboolean shutdown );
+qboolean G_LivePlayer( gentity_t *ent, vec3_t origin, vec3_t angles );
+qboolean G_LiveScores( gentity_t *ent );
+void G_LiveInventory( gentity_t *ent );
+void G_LiveForget( int clientNum );
+char *ConcatArgs( int start );
+void ReturnToPos1( gentity_t *ent );
+void Reached_BinaryMover( gentity_t *ent );
+// things of minimods that it knows about, and that don't exist here
+#define STAT_ROPE			STAT_CLIENTS_READY
+#define STAT_MIRV_ACTIVE	STAT_CLIENTS_READY
+#define G_BreakSave( put )
+#define G_BreakLoad( chunk, count, text )	COM_Parse( &liveWorld )
 
 //
 // g_foundry.c (slagworks)

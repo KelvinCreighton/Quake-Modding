@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Gets new versions of the mod from the server you joined, while you play.
 # play.sh starts it; you never have to.
-#   helper.sh once ADDRESS  get what the server plays right now, then stop
+#   helper.sh once ADDRESS [MOD]  get what the server plays right now, then stop
 #                           (1 = can't reach it, 2 = didn't get every file)
-#   helper.sh PID ADDRESS   keep doing that, and the next version, until PID ends
-# It only ever adds .pk3 files to home/minimods/, and only if they're complete.
+#   helper.sh PID ADDRESS [MOD]   keep doing that, and the next version, until PID ends
+# It only ever adds .pk3 files to home/MOD/ (shatteredvoid), and only if they're complete.
 set -u
 cd "$(dirname "$(readlink -f "$0")")/.."
-DIR=home/minimods
+MOD="${3:-shatteredvoid}"
+DIR="home/$MOD"
 ADDRESS="${2:?which server?}"
 URL="http://$ADDRESS"
 [[ "$ADDRESS" == *:* ]] || URL="$URL:27960"
@@ -20,7 +21,7 @@ look_around() {         # what do we have already?
     local sum file
     while read -r sum file; do
         if [ -n "$sum" ]; then HAVE[$sum]="$file"; fi
-    done < <(sha256sum "$DIR"/*.pk3 mods/minimods/*.pk3 2>/dev/null)
+    done < <(sha256sum "$DIR"/*.pk3 "mods/$MOD"/*.pk3 2>/dev/null)
 }
 
 get() {                 # get SHA SIZE NAME PATH VERSION

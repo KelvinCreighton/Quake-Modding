@@ -2,6 +2,7 @@
 rem Launch Quake III Arena (ioquake3) from this repo on Windows.
 rem   play.bat                      open the game; our server is under Multiplayer
 rem   play.bat join                 go straight into the match on our server
+rem   play.bat join slagworks       the same for our Slag Works server
 rem   play.bat join ADDRESS         the same for another server
 rem   play.bat baseq3               play normal Quake 3 (no mod)
 rem   play.bat example              play the mod in mods\example
@@ -34,10 +35,12 @@ exit /b 1
 
 :run
 rem Optional first argument: name of a mod folder in mods\, or baseq3 for no mod
-set "MODARG=+set fs_game minimods"
-rem The address of our server is in live\server.txt
+set "MODARG=+set fs_game shatteredvoid"
+rem The addresses of our servers, one for each mod, are in live\
 set "SERVER="
 if exist live\server.txt set /p "SERVER=" < live\server.txt
+set "SLAGSERVER="
+if exist live\server-slagworks.txt set /p "SLAGSERVER=" < live\server-slagworks.txt
 set "JOIN="
 set "JOINARG="
 if /i "%~1"=="join" goto join
@@ -63,6 +66,7 @@ set "JOIN=yes"
 set "FIRST=%~1"
 if not defined FIRST goto afterjoin
 if "%FIRST:~0,1%"=="+" goto afterjoin
+if /i "%FIRST%"=="slagworks" goto afterjoin
 set "SERVER=%FIRST%"
 shift
 goto afterjoin
@@ -83,6 +87,14 @@ goto argloop
 
 rem Keep configs, screenshots and logs inside the repo (home\, ignored by git)
 if not exist home mkdir home
+rem The mod Shattered Void used to be called minimods: take your keys and settings along,
+rem and the map, which isn't in git
+if not exist home\shatteredvoid mkdir home\shatteredvoid
+if exist home\minimods\q3config.cfg (
+    move /y home\minimods\q3config.cfg home\shatteredvoid\ >nul
+    echo Minimods is now called Shattered Void. Your settings came along.
+)
+for %%D in (home mods) do for %%F in (%%D\minimods\shattered_void*.pk3) do if not exist "home\shatteredvoid\%%~nxF" move "%%F" home\shatteredvoid\ >nul
 rem When you join someone, the game downloads their version of the mod into home\.
 rem Copies there win over the ones in mods\, so keep only the newest: a download
 rem stays until "git pull" (or you) put something newer in mods\. The others are
@@ -91,13 +103,13 @@ rem (Later downloads of X.pk3 are called X.12ab34cd.pk3.)
 for /d %%M in (mods\*) do for /f "delims=" %%P in ('dir /b /a-d "home\%%~nxM\*.pk3" 2^>nul') do for %%N in ("%%~nP") do call :tidy "%%~nxM" "%%~nN"
 
 rem Picking a map in the menu can change to the mod Slag Works. It has settings of its
-rem own: the first time it gets your keys, name and screen size from minimods. And it
+rem own: the first time it gets your keys, name and screen size from shatteredvoid. And it
 rem gets a copy of shattered_void.pk3, which lists that map in its menu too (and has the
 rem cut-up player models for the gore). xcopy /d only copies what's newer.
 if not exist mods\slagworks goto noslag
 if not exist home\slagworks mkdir home\slagworks
-if not exist home\slagworks\q3config.cfg if exist home\minimods\q3config.cfg copy home\minimods\q3config.cfg home\slagworks\ >nul
-for %%D in (mods home) do if exist %%D\minimods\shattered_void.pk3 xcopy /d /y %%D\minimods\shattered_void.pk3 home\slagworks\ >nul
+if not exist home\slagworks\q3config.cfg if exist home\shatteredvoid\q3config.cfg copy home\shatteredvoid\q3config.cfg home\slagworks\ >nul
+for %%D in (mods home) do if exist %%D\shatteredvoid\shattered_void.pk3 xcopy /d /y %%D\shatteredvoid\shattered_void.pk3 home\slagworks\ >nul
 :noslag
 
 rem Get mod files from the host when you join, and hand them out when you host.
@@ -106,19 +118,32 @@ rem default is 100; it can't do more than about 1000 per player).
 rem (ui_browserMaster 0: Multiplayer opens with the servers at home, not the internet)
 set "DLARGS=+set ui_browserMaster 0 +set cl_allowDownload 1 +set sv_allowDownload 1 +set sv_dlRate 100000"
 
-rem The server's newest files, now and while you play (live\helper.ps1), so it can
-rem update the mod in the middle of a match.
-if not defined SERVER goto start
-if not "%MODARG%"=="+set fs_game minimods" goto start
+rem The servers' newest files, now and while you play (live\helper.ps1), so they can
+rem update the mod in the middle of a match. (Of both: you can go from one to the other.)
+if /i "%MODARG%"=="+set fs_game shatteredvoid" goto helpers
+if /i "%MODARG%"=="+set fs_game slagworks" goto helpers
+goto start
+:helpers
 set "HELPER=powershell -NoProfile -ExecutionPolicy Bypass -File live\helper.ps1"
+if not defined SERVER goto slaghelper
 %HELPER% once "%SERVER%"
 if "%ERRORLEVEL%"=="1" (
     echo Can't reach the server right now. You can still play without it.
     goto helper
 )
-if defined JOIN set "JOINARG=+connect %SERVER%"
+if defined JOIN if /i "%MODARG%"=="+set fs_game shatteredvoid" set "JOINARG=+connect %SERVER%"
 :helper
 start "" /min %HELPER% loop "%SERVER%"
+:slaghelper
+if not defined SLAGSERVER goto start
+%HELPER% once "%SLAGSERVER%" -Mod slagworks
+if "%ERRORLEVEL%"=="1" (
+    echo Can't reach the Slag Works server right now. You can still play without it.
+    goto slagloop
+)
+if defined JOIN if /i "%MODARG%"=="+set fs_game slagworks" set "JOINARG=+connect %SLAGSERVER%"
+:slagloop
+start "" /min %HELPER% loop "%SLAGSERVER%" -Mod slagworks
 
 :start
 rem fs_steampath is the engine's extra search path; we point it at mods\ so the

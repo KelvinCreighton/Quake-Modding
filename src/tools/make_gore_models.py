@@ -4,7 +4,7 @@
     python3 src/tools/make_gore_models.py          (needs numpy)
 
 Everything is computed here, nothing comes from id's files. The results in
-src/minimods/models/gore/ are committed, so this only has to run again to
+src/shatteredvoid/models/gore/ are committed, so this only has to run again to
 change them. Directions: x = forward, y = left, z = up. Units: a player is 56 high.
 
 Most shapes are "distance fields" (a function that says how far any point is
@@ -15,7 +15,7 @@ import os
 import struct
 import numpy as np
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../minimods/models/gore")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../shatteredvoid/models/gore")
 MAX_VERTS = 900      # the engine's limit is 1000 per surface
 rng = np.random.default_rng(3)
 

@@ -9,14 +9,14 @@ play.bat example         (Windows)
 ```
 
 A mod shows up in the game's **Mods** menu only if its folder contains a
-`.pk3` file (like `minimods/`). Loose-file mods like `example/` still work
+`.pk3` file (like `shatteredvoid/`). Loose-file mods like `example/` still work
 from the command line.
 
 ## Maps that belong to a mod
 
 Every map of ours says which mod it needs (`mod "slagworks"` in its `.arena` file).
 Pick it under **Multiplayer > Create** and the game changes to that mod by itself:
-Shattered Void plays in minimods, Slag Works in slagworks. Quake 3's own maps
+Shattered Void plays in `shatteredvoid`, Slag Works in `slagworks`. Quake 3's own maps
 play in the mod you're in.
 
 ## Start a new mod
@@ -51,9 +51,9 @@ install. Never include files from `pak0.pk3` in a mod you share.
 
 ## Mods that change game code
 
-`minimods/` holds mini mods that change the game's code (new weapons,
+`shatteredvoid/` holds mini mods that change the game's code (new weapons,
 different rules). The code is in `src/ioq3/code/` and gets compiled with
-`./src/build.sh`. See [minimods/README.md](minimods/README.md).
+`./src/build.sh`. See [shatteredvoid/README.md](shatteredvoid/README.md).
 
 ## Notes
 

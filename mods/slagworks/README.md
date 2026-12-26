@@ -1,8 +1,8 @@
 # Slag Works
 
 A foundry with machines that kill, for the map `slag_works`. Normal Quake 3 guns and
-rules, plus the gore of minimods. New guns and rules for this map go in here, and
-don't touch minimods.
+rules, plus the gore of Shattered Void. New guns and rules for this map go in here, and
+don't touch Shattered Void.
 
 **Play it:** Multiplayer > Create, pick SLAG_WORKS. The game changes to this mod by
 itself. (Or `./play.sh slagworks +map slag_works`.)
@@ -36,9 +36,9 @@ itself. (Or `./play.sh slagworks +map slag_works`.)
 ## For changing it
 
 - Code: `src/slagworks/code/` (all of Quake 3's game code; only the changed places say
-  `slagworks`). The machines: `game/g_foundry.c`. `cg_gore.c` and `ui_modswitch.c` come
+  `slagworks`). The machines: `game/g_foundry.c`. `cg_gore.c`, `g_live.c` and `ui_modswitch.c` come
   from `src/ioq3/code/`, so a change there changes both mods.
 - Map: `src/slagworks/maps/slag_works.py`. Pictures and sounds:
   `src/slagworks/tools/make_assets.py`.
 - `./src/build.sh` builds both mods.
-- The shared server and its live updates only run minimods for now.
+- Our server runs a match of it too: `./src/server/update.sh u1 slagworks "what's new"`.

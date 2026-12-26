@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Makes the sounds of the breakable map (cg_break.c): stone that cracks, starts to
-fall, and crashes; the hum of the lasers that repair it, and a piece that's back. All computed here. Results in src/minimods/sound/break/ are committed.
+fall, and crashes; the hum of the lasers that repair it, and a piece that's back. All computed here. Results in src/shatteredvoid/sound/break/ are committed.
 
     python3 src/tools/make_break_sounds.py          (needs numpy)"""
 import os
 import wave
 import numpy as np
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../minimods/sound/break")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../shatteredvoid/sound/break")
 RATE = 22050
 rng = np.random.default_rng(7)
 

@@ -3,11 +3,11 @@
 #   helper.ps1 once ADDRESS    get what the server plays right now, then stop
 #                           (1 = can't reach it, 2 = didn't get every file)
 #   helper.ps1 loop ADDRESS    keep doing that, and the next version, until the game ends
-# It only ever adds .pk3 files to home\minimods\, and only if they're complete.
-param([string]$Mode = "once", [string]$Address = "", [string]$Game = "ioquake3.x86_64")
+# It only ever adds .pk3 files to home\MOD\ (-Mod, else shatteredvoid), and only if they're complete.
+param([string]$Mode = "once", [string]$Address = "", [string]$Game = "ioquake3.x86_64", [string]$Mod = "shatteredvoid")
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
-$Dir = Join-Path (Get-Location).Path "home/minimods"
+$Dir = Join-Path (Get-Location).Path "home/$Mod"
 if (-not $Address.Contains(":")) { $Address = $Address + ":27960" }
 $Url = "http://$Address"
 $Limit = 3MB            # bytes per second, so the download can't make your game stutter
@@ -106,7 +106,7 @@ function Check($Loop) {      # one round
     $script:Done = "$now $next"
 }
 
-foreach ($file in @(Get-ChildItem -Path $Dir, "mods/minimods" -Filter "*.pk3" -ErrorAction SilentlyContinue)) {
+foreach ($file in @(Get-ChildItem -Path $Dir, "mods/$Mod" -Filter "*.pk3" -ErrorAction SilentlyContinue)) {
     $Have[(Get-Sha $file.FullName)] = $file.FullName
 }
 if ($Mode -eq "once") {

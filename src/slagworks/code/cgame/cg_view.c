@@ -875,6 +875,11 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	// actually issue the rendering calls
 	CG_DrawActive( stereoView );
 
+	CG_NewsFrame();		// slagworks
+	if ( CG_LiveSwitching() ) {
+		CG_LiveSaveView();
+	}
+
 	if ( cg_stats.integer ) {
 		CG_Printf( "cg.clientFrame:%i\n", cg.clientFrame );
 	}

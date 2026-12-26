@@ -2,6 +2,7 @@
 # Launch Quake III Arena (ioquake3) from this repo on Linux.
 #   ./play.sh                      open the game; our server is under Multiplayer
 #   ./play.sh join                 go straight into the match on our server
+#   ./play.sh join slagworks       the same for our Slag Works server
 #   ./play.sh join ADDRESS         the same for another server
 #   ./play.sh baseq3               play normal Quake 3 (no mod)
 #   ./play.sh example              play the mod in mods/example
@@ -42,21 +43,26 @@ if ldd ./game/ioquake3.x86_64 2>/dev/null | grep -q 'libSDL2.*not found'; then
     exit 1
 fi
 
-# The address of our server is in live/server.txt
-SERVER="$(head -1 live/server.txt 2>/dev/null | tr -d '\r')"
+# The addresses of our servers, one for each mod, are in live/
+SERVER="$(head -1 live/server.txt 2>/dev/null | tr -d '\r' || true)"
+SLAG_SERVER="$(head -1 live/server-slagworks.txt 2>/dev/null | tr -d '\r' || true)"
+START_MOD=shatteredvoid
 JOIN=no
 JOIN_ARGS=()
 if [ "${1:-}" = join ]; then
     shift
     JOIN=yes
-    if [ $# -gt 0 ] && [[ "$1" != +* ]]; then
+    if [ "${1:-}" = slagworks ]; then
+        START_MOD=slagworks
+        shift
+    elif [ $# -gt 0 ] && [[ "$1" != +* ]]; then
         SERVER="$1"
         shift
     fi
 fi
 
 # Optional first argument: name of a mod folder in mods/, or baseq3 for no mod
-MOD_ARGS=(+set fs_game minimods)
+MOD_ARGS=(+set fs_game $START_MOD)
 if [ "${1:-}" = baseq3 ]; then
     MOD_ARGS=()
     shift
@@ -72,6 +78,19 @@ fi
 
 # Keep configs, screenshots and logs inside the repo (home/, ignored by git)
 mkdir -p home
+# The mod Shattered Void used to be called minimods: take your keys and settings along,
+# and the map, which isn't in git
+if [ -f home/minimods/q3config.cfg ]; then
+    mkdir -p home/shatteredvoid
+    mv -f home/minimods/q3config.cfg home/shatteredvoid/
+    echo "Minimods is now called Shattered Void. Your settings came along."
+fi
+for file in home/minimods/shattered_void*.pk3 mods/minimods/shattered_void.pk3; do
+    if [ -f "$file" ]; then
+        mkdir -p home/shatteredvoid
+        mv -n "$file" home/shatteredvoid/
+    fi
+done
 # When you join someone, the game downloads their version of the mod into home/.
 # Copies there win over the ones in mods/, so keep only the newest: a download
 # stays until "git pull" (or you) put something newer in mods/. The others are
@@ -102,15 +121,15 @@ for dir in mods/*/; do
 done
 
 # Picking a map in the menu can change to the mod Slag Works. It has settings of its
-# own: the first time it gets your keys, name and screen size from minimods. And it
+# own: the first time it gets your keys, name and screen size from shatteredvoid. And it
 # gets a copy of shattered_void.pk3, which lists that map in its menu too (and has the
 # cut-up player models for the gore).
 if [ -d mods/slagworks ]; then
     mkdir -p home/slagworks
-    if [ ! -f home/slagworks/q3config.cfg ] && [ -f home/minimods/q3config.cfg ]; then
-        cp home/minimods/q3config.cfg home/slagworks/
+    if [ ! -f home/slagworks/q3config.cfg ] && [ -f home/shatteredvoid/q3config.cfg ]; then
+        cp home/shatteredvoid/q3config.cfg home/slagworks/
     fi
-    for file in mods/minimods/shattered_void.pk3 home/minimods/shattered_void.pk3; do
+    for file in mods/shatteredvoid/shattered_void.pk3 home/shatteredvoid/shattered_void.pk3; do
         if [ "$file" -nt home/slagworks/shattered_void.pk3 ]; then cp -p "$file" home/slagworks/; fi
     done
 fi
@@ -121,17 +140,25 @@ fi
 # (ui_browserMaster 0: Multiplayer opens with the servers at home, not the internet)
 DOWNLOAD_ARGS=(+set ui_browserMaster 0 +set cl_allowDownload 1 +set sv_allowDownload 1 +set sv_dlRate 100000)
 
-# The server's newest files, now and while you play
-# (live/helper.sh), so it can update the mod in the middle of a match.
-if [ -n "$SERVER" ] && [ "${MOD_ARGS[2]:-}" = minimods ]; then
+# The servers' newest files, now and while you play (live/helper.sh), so they can
+# update the mod in the middle of a match. (Of both: you can go from one to the other.)
+MOD="${MOD_ARGS[2]:-}"
+if [ "$MOD" = shatteredvoid ] || [ "$MOD" = slagworks ]; then
+    slag=0
+    if [ -n "$SLAG_SERVER" ]; then
+        live/helper.sh once "$SLAG_SERVER" slagworks & slag_pid=$!
+    fi
     status=0
-    live/helper.sh once "$SERVER" || status=$?
+    if [ -n "$SERVER" ]; then live/helper.sh once "$SERVER" || status=$?; fi
+    if [ -n "$SLAG_SERVER" ]; then wait $slag_pid || slag=$?; fi
+    if [ "$MOD" = slagworks ]; then SERVER_TO_JOIN="$SLAG_SERVER"; status=$slag; else SERVER_TO_JOIN="$SERVER"; fi
     if [ $status = 1 ]; then
         echo "Can't reach the server right now. You can still play without it."
-    elif [ "$JOIN" = yes ]; then
-        JOIN_ARGS=(+connect "$SERVER")
+    elif [ "$JOIN" = yes ] && [ -n "$SERVER_TO_JOIN" ]; then
+        JOIN_ARGS=(+connect "$SERVER_TO_JOIN")
     fi
-    live/helper.sh $$ "$SERVER" > home/helper.log 2>&1 &
+    if [ -n "$SERVER" ]; then live/helper.sh $$ "$SERVER" > home/helper.log 2>&1 & fi
+    if [ -n "$SLAG_SERVER" ]; then live/helper.sh $$ "$SLAG_SERVER" slagworks > home/helper-slagworks.log 2>&1 & fi
 fi
 
 # fs_steampath is the engine's extra search path; we point it at mods/ so the

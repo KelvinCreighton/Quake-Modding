@@ -1,22 +1,23 @@
 [Unit]
-Description=Quake server (minimods) with live updates
+Description=Quake server (@MOD@) with live updates
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 User=quake
 Group=quake
+Environment=QUAKE_CONFIG=@CONFIG@
 ExecStart=/usr/bin/python3 -B /srv/quake/bin/quake_server.py run
 Restart=always
 RestartSec=3
-RuntimeDirectory=quake-server
+RuntimeDirectory=@SERVICE@
 Nice=-5
 MemoryMax=1500M
 TasksMax=400
 
 # If somebody finds a hole in the game server, this is all they get:
 ProtectSystem=strict
-ReadWritePaths=/srv/quake/state
+ReadWritePaths=@STATE@
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes

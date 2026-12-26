@@ -4,14 +4,14 @@ from the edges of the screen, clear in the middle.
 
     python3 src/tools/make_frost.py          (needs numpy)
 
-Writes src/minimods/gfx/minimods/frost.tga, which is committed.
+Writes src/shatteredvoid/gfx/minimods/frost.tga, which is committed.
 """
 import os
 import struct
 import numpy as np
 
 SIZE = 512
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../minimods/gfx/minimods/frost.tga")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../shatteredvoid/gfx/minimods/frost.tga")
 rng = np.random.default_rng(11)
 ice = np.zeros((SIZE, SIZE))
 

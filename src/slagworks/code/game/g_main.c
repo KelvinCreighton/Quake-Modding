@@ -494,6 +494,9 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	SaveRegisteredItems();
 
+	G_LiveLoad();		// slagworks
+	G_NewsLoad();
+
 	G_Printf ("-----------------------------------\n");
 
 	if( g_gametype.integer == GT_SINGLE_PLAYER || trap_Cvar_VariableIntegerValue( "com_buildScript" ) ) {
@@ -520,6 +523,8 @@ G_ShutdownGame
 */
 void G_ShutdownGame( int restart ) {
 	G_Printf ("==== ShutdownGame ====\n");
+
+	G_PureCheck( qtrue );	// slagworks
 
 	if ( level.logFile ) {
 		G_LogPrintf("ShutdownGame:\n" );
@@ -1868,6 +1873,10 @@ void G_RunFrame( int levelTime ) {
 			ClientEndFrame( ent );
 		}
 	}
+
+	G_LiveWorld();		// slagworks
+	G_NewsFrame();
+	G_PureCheck( qfalse );
 
 	// see if it is time to do a tournement restart
 	CheckTournament();

@@ -3,7 +3,7 @@
 
     python3 src/tools/make_ice.py          (needs numpy)
 
-Writes src/minimods/gfx/minimods/ice_patch.tga and src/minimods/sound/minimods/ice_*.wav,
+Writes src/shatteredvoid/gfx/minimods/ice_patch.tga and src/shatteredvoid/sound/minimods/ice_*.wav,
 which are committed.
 """
 import os
@@ -12,7 +12,7 @@ import wave
 import numpy as np
 
 SIZE = 512
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../minimods/gfx/minimods/ice_patch.tga")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../shatteredvoid/gfx/minimods/ice_patch.tga")
 rng = np.random.default_rng(5)
 yy, xx = np.meshgrid(np.arange(SIZE), np.arange(SIZE), indexing="ij")
 px, py = (xx + 0.5) / SIZE * 2 - 1, (yy + 0.5) / SIZE * 2 - 1

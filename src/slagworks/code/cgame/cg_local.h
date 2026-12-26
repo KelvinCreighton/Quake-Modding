@@ -1737,3 +1737,9 @@ void		CG_GoreGibScale( localEntity_t *le );
 void		CG_GoreGibTrail( localEntity_t *le );
 qboolean	CG_GoreGibHit( localEntity_t *le, trace_t *tr );
 qboolean	CG_GoreGibStuck( localEntity_t *le );
+
+// slagworks: cg_info.c, switching to a new version during a match
+qboolean	CG_LiveSwitching( void );
+void		CG_LiveSaveView( void );
+void		CG_News( const char *text );
+void		CG_NewsFrame( void );

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build the mods: compile the game code (QVMs) and the maps, and pack them.
-#   minimods:   code src/ioq3, maps src/maps, the rest src/minimods
-#               -> mods/minimods/minimods.pk3
-#   slagworks:  code src/slagworks/code (and the gore of minimods),
+#   shatteredvoid:   code src/ioq3, maps src/maps, the rest src/shatteredvoid
+#               -> mods/shatteredvoid/shatteredvoid.pk3
+#   slagworks:  code src/slagworks/code (and the gore of shatteredvoid),
 #               maps src/slagworks/maps, the rest src/slagworks/mod
 #               -> mods/slagworks/slagworks.pk3
 # QVMs run on both Linux and Windows, so building on Linux is enough.
@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 SRC="$PWD/ioq3"
-OUT="$PWD/../mods/minimods/minimods.pk3"
+OUT="$PWD/../mods/shatteredvoid/shatteredvoid.pk3"
 
 if [ "${1:-}" = clean ]; then
     rm -rf "$SRC/build"
@@ -41,7 +41,7 @@ if [ "$MAKE_STATUS" -ne 0 ]; then
 fi
 
 VM=$(ls -d "$SRC"/build/release-*/baseq3/vm)
-STAGE="$SRC/build/minimods-stage"
+STAGE="$SRC/build/shatteredvoid-stage"
 rm -rf "$STAGE" && mkdir -p "$STAGE/vm"
 for f in qagame cgame ui; do
     [ -f "$VM/$f.qvm" ] || { echo "BUILD FAILED: $f.qvm missing. Full log: src/ioq3/build/build.log"; exit 1; }
@@ -57,6 +57,7 @@ rsync -a --delete --exclude=/build --exclude=/code "$SRC/" "$SW_SRC/"
 rsync -a --delete --exclude=/game --exclude=/cgame --exclude=/q3_ui "$SRC/code/" "$SW_SRC/code/"
 for d in game cgame q3_ui; do
     shared=()
+    [ $d = game ] && shared=("$SRC/code/game/g_live.c")
     [ $d = cgame ] && shared=("$SRC/code/cgame/cg_gore.c")
     [ $d = q3_ui ] && shared=("$SRC/code/q3_ui/ui_modswitch.c")
     # (first the shared files: they aren't in src/slagworks/code, so --delete would remove them)
@@ -71,7 +72,7 @@ for qvm in "$SW_SRC"/build/release-*/slagworks; do
     fi
 done
 LOG="$SRC/build/build-slagworks.log"
-if ! make -C "$SW_SRC" -j"$(nproc)" BASEGAME=slagworks MOD_CGOBJ=cg_gore MOD_GOBJ=g_foundry \
+if ! make -C "$SW_SRC" -j"$(nproc)" BASEGAME=slagworks MOD_CGOBJ=cg_gore MOD_GOBJ="g_foundry g_live" \
     BUILD_CLIENT=0 BUILD_SERVER=0 BUILD_GAME_SO=0 BUILD_GAME_QVM=1 \
     BUILD_MISSIONPACK=0 BUILD_AUTOUPDATER=0 > "$LOG" 2>&1; then
     grep -E '\.[ch]:[0-9]+|\.asm:[0-9]+|[Ee]rror' "$LOG" | head -40 || true
@@ -94,12 +95,12 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py; do
     [ -e "$py" ] || continue
     name=$(basename "$py" .py)
     [ "$name" = breakable ] && continue         # not a map: used by shattered_void.py
-    mod=minimods; assets="$PWD/minimods"
+    mod=shatteredvoid; assets="$PWD/shatteredvoid"
     case "$py" in */slagworks/*) mod=slagworks; assets="$PWD/slagworks/mod" ;; esac
     case " $LOCAL_MAPS " in *" $name "*)
         shot=jpg; dest="$LOCAL_STAGE"
         [ -f "$PWD/../game/baseq3/pak0.pk3" ] || { echo "Skipping $name: needs game/baseq3/pak0.pk3"; continue; } ;;
-    *) shot=tga; dest="$STAGE"; [ $mod = minimods ] || dest="$SW_STAGE" ;;
+    *) shot=tga; dest="$STAGE"; [ $mod = shatteredvoid ] || dest="$SW_STAGE" ;;
     esac
     # (Local maps don't use our shaders. Leave them alone when only those change:
     # a rebuilt map is never exactly the same file, and then everybody needs it again.)
@@ -110,9 +111,9 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py; do
         "$PWD/tools/get-map-tools.sh"
         BIN="$PWD/tools/netradiant/usr/bin"
         # q3map2 looks for textures in baseq3 and in the mod's source folder
-        # (fs/minimods is a real folder: map scripts can write files there)
-        [ -L "$MAPS/fs/minimods" ] && rm "$MAPS/fs/minimods"
-        mkdir -p "$MAPS/fs/minimods" "$MAPS/fs/slagworks"
+        # (fs/shatteredvoid is a real folder: map scripts can write files there)
+        [ -L "$MAPS/fs/shatteredvoid" ] && rm "$MAPS/fs/shatteredvoid"
+        mkdir -p "$MAPS/fs/shatteredvoid" "$MAPS/fs/slagworks"
         ln -sfn "$PWD/../game/baseq3" "$MAPS/fs/baseq3"
         for d in scripts textures; do ln -sfn "$assets/$d" "$MAPS/fs/$mod/$d"; done
         Q=("$BIN/q3map2.x86_64" -game quake3 -fs_basepath "$MAPS/fs" -fs_game $mod)
@@ -137,15 +138,15 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py; do
             mkdir -p "$MAPS/break/$name"
             g++ -O2 -std=c++17 -o "$MAPS/shatter" "$PWD/tools/shatter.cpp" &&
             "$MAPS/shatter" "$MAPS/$name.bsp" "$MAPS/break/$name" &&
-            cp "$MAPS/fs/minimods/models/$name/skull.dat" "$MAPS/break/$name/" &&
+            cp "$MAPS/fs/shatteredvoid/models/$name/skull.dat" "$MAPS/break/$name/" &&
             python3 -I "$PWD/tools/make_break_shaders.py" "$name" "$MAPS/break/$name/names.txt" \
-                "$PWD/../game/baseq3/pak0.pk3" "$PWD/minimods/scripts/minimods.shader" "$MAPS/break/$name.shader"
+                "$PWD/../game/baseq3/pak0.pk3" "$PWD/shatteredvoid/scripts/shatteredvoid.shader" "$MAPS/break/$name.shader"
         }
         # If only items/spawn points etc. changed (not brushes or lights), just
         # swap the entity list into the old .bsp instead of a full compile.
         geo=$(python3 -I "$PWD/tools/geometry_hash.py" "$MAPS/$name.map")
         # (the lamps and so on are in .obj files that the map script writes)
-        [ ! -d "$MAPS/fs/minimods/models/$name" ] || geo="$geo $(cat "$MAPS/fs/minimods/models/$name"/*.obj | sha256sum | cut -c1-16)"
+        [ ! -d "$MAPS/fs/shatteredvoid/models/$name" ] || geo="$geo $(cat "$MAPS/fs/shatteredvoid/models/$name"/*.obj | sha256sum | cut -c1-16)"
         if [ -f "$MAPS/$name.bsp" ] && [ "$(cat "$MAPS/$name.geo" 2>/dev/null)" = "$geo" ]; then
             echo "Updating items in map $name (log: src/ioq3/build/maps/$name.log)"
             # (bot navigation is tied to the exact .bsp, so it's rebuilt too)
@@ -198,8 +199,8 @@ if [ -f "$PWD/../game/baseq3/pak0.pk3" ]; then
 fi
 
 if [ -n "$(ls "$LOCAL_STAGE/maps")" ]; then
-    echo "Packing mods/minimods/shattered_void.pk3 (local only, not committed):"
-    python3 -I "$PWD/pack.py" "$PWD/../mods/minimods/shattered_void.pk3" "$LOCAL_STAGE"
+    echo "Packing mods/shatteredvoid/shattered_void.pk3 (local only, not committed):"
+    python3 -I "$PWD/pack.py" "$PWD/../mods/shatteredvoid/shattered_void.pk3" "$LOCAL_STAGE"
 fi
 
 # Each mod lists the maps of the other one in its menu too; picking one of those
@@ -211,11 +212,11 @@ for arena in "$PWD"/slagworks/maps/*.arena; do
     cp "$arena" "$STAGE/scripts/"
     cp "$SW_STAGE/levelshots/$name.tga" "$STAGE/levelshots/"
 done
-# The gore of slagworks is the one of minimods
-cp -r "$PWD/minimods/models/gore" "$SW_STAGE/models/"
-cp "$PWD/minimods/scripts/minimods.shader" "$SW_STAGE/scripts/"
+# The gore of slagworks is the one of shatteredvoid
+cp -r "$PWD/shatteredvoid/models/gore" "$SW_STAGE/models/"
+cp "$PWD/shatteredvoid/scripts/shatteredvoid.shader" "$SW_STAGE/scripts/"
 
 echo "Packing mods/slagworks/slagworks.pk3:"
 python3 -I "$PWD/pack.py" "$PWD/../mods/slagworks/slagworks.pk3" "$PWD/slagworks/mod" "$SW_STAGE"
-echo "Packing mods/minimods/minimods.pk3:"
-python3 -I "$PWD/pack.py" "$OUT" "$PWD/minimods" "$STAGE"
+echo "Packing mods/shatteredvoid/shatteredvoid.pk3:"
+python3 -I "$PWD/pack.py" "$OUT" "$PWD/shatteredvoid" "$STAGE"

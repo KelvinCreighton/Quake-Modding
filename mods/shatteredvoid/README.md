@@ -1,6 +1,7 @@
-# Minimods
+# Shattered Void
 
-A collection of small mods that run together. Each one has its own on/off
+The mod of the map Shattered Void: a collection of small mods that run together.
+(It used to be called minimods; comments in the code still say so.) Each one has its own on/off
 setting (a *cvar*) that you can change in the console (press `~`).
 
 ```
@@ -12,7 +13,7 @@ setting (a *cvar*) that you can change in the console (press `~`).
 | Mini mod        | Switch          | Default | What it does |
 |-----------------|-----------------|---------|--------------|
 | Spiders         | `mm_spiders`    | 1 (on)  | When a piece of the map breaks off, a mechanical spider sometimes crawls out of the hole: a chance of 5% per piece, at least 2.5 seconds apart and at most 8 at a time. It crawls over floors, walls and ceilings to whoever is nearest, a little slower than you run, then leaps and explodes with half the damage of a mine (`SPIDER_DAMAGE`, 50 at most). It needs 3 seconds to push itself out, with its red eyes first: until then it can't hurt anyone or be hit, so run. Keep moving and the leap misses. One shot, or an explosion close to it, blows it up. If it has not got anyone 10 seconds after that, it explodes. They are nobody's: they hunt everyone. Only on maps that can break. All numbers are `SPIDER_*` in `bg_public.h`; the code is `game/g_spider.c` and `cgame/cg_spider.c`, the model and sounds are made by `src/tools/make_spider.py`. |
-| Mine launcher   | `mm_mines`      | 1 (on)  | A grenade launcher (weapon 11, key `g`) whose grenades become land mines. A mine sticks wherever it first hits: floor, wall or ceiling, no bouncing (it does bounce off players). 1 second later it arms (a blinking red light) and then explodes like a grenade when anyone, you included, comes within 96 units in sight of it. Shooting a mine with anything, or an explosion near it, sets it off too, so mines chain. You can have 10 out: firing an 11th removes your oldest. They disappear after 2 minutes. 10 shots per pickup. On maps where it's placed as a pickup (see `src/minimods/maps/`), that's the only way to get it. On other maps everyone spawns with it. |
+| Mine launcher   | `mm_mines`      | 1 (on)  | A grenade launcher (weapon 11, key `g`) whose grenades become land mines. A mine sticks wherever it first hits: floor, wall or ceiling, no bouncing (it does bounce off players). 1 second later it arms (a blinking red light) and then explodes like a grenade when anyone, you included, comes within 96 units in sight of it. Shooting a mine with anything, or an explosion near it, sets it off too, so mines chain. You can have 10 out: firing an 11th removes your oldest. They disappear after 2 minutes. 10 shots per pickup. On maps where it's placed as a pickup (see `src/shatteredvoid/maps/`), that's the only way to get it. On other maps everyone spawns with it. |
 | MIRV launcher   | `mm_mirv`       | 1 (on)  | A glowing orange rocket launcher (weapon 12, key `h`). Its rocket flies in a shallow arc and splits into 36 small rockets that pop up and rain down in steep arcs. You can have as many in the air as you like: each press of the **zoom key** splits your oldest one ("ZOOM TO SPLIT (3)" shows how many are waiting; zoom only zooms when none are in the air). They also split by themselves after 1.5 seconds. One that hits something before that just explodes, without the small rockets. 5 shots per pickup. Same pickup/spawn rules as the mine launcher. |
 | Swap gun        | `mm_swap`       | 1 (on)  | A purple railgun (weapon 13, key `j`): like the railgun, but twice as fast (a shot every 0.75 seconds) and with a much thicker beam (`SWAP_BEAM_WIDTH` in `cg_weapons.c`). Instead of doing damage you completely swap with the first player you hit: position, view direction, speed, crouch and everything you carry (guns, ammo, personal teleporters, armor, power-ups; not health). So they get your swap gun, and you get what they had. Holds 50 shots, and picking up another never gives more than 50. It is a bit forgiving: a beam that passes within 10 units of a player still hits. It shoots through everything: walls, floors, doors, corpses. While you hold it, players glow purple right through walls, floors and smoke (not invisible ones). Its pickup is back after 2 seconds instead of 5. Same pickup/spawn rules as the mine launcher. |
 | Freeze gun      | `mm_freeze`     | 1 (on)  | An icy shotgun (weapon 14, key `k`): shotgun spread and fire rate, no damage. Every player a pellet hits is frozen in ice for 1 second: they keep sliding or flying with the speed they had (no friction, gravity still pulls) and can't move, jump, turn, shoot, switch weapons or use items. Their screen turns blue and ices over from the edges, then melts when they thaw (`CG_DrawFrost()` in `cgame/cg_draw.c`). While frozen nothing can hurt or push them: no damage, no knockback, no black-hole pull, no swapping, no refreezing, and they don't set off mines. Only the map itself still counts (falling into the void, lava, crushers). 10 shots per pickup. Same pickup/spawn rules as the mine launcher. |
@@ -36,12 +37,12 @@ The files you edit live in `src/`, and this folder only holds the result:
 | Where | What |
 |-------|------|
 | `src/ioq3/code/` | game code; mini mod changes are marked with `minimods` comments |
-| `src/minimods/scripts/minimods.shader` | materials for the mini mods' effects |
-| `src/minimods/maps/<map>.add` | extra items added to maps (see below) |
-| `mods/minimods/minimods.pk3` | **built** by `./src/build.sh`: the compiled code plus everything in `src/minimods/` |
-| `mods/minimods/autoexec.cfg` | settings run when the mod loads (must stay outside the .pk3) |
+| `src/shatteredvoid/scripts/shatteredvoid.shader` | materials for the mini mods' effects |
+| `src/shatteredvoid/maps/<map>.add` | extra items added to maps (see below) |
+| `mods/shatteredvoid/shatteredvoid.pk3` | **built** by `./src/build.sh`: the compiled code plus everything in `src/shatteredvoid/` |
+| `mods/shatteredvoid/autoexec.cfg` | settings run when the mod loads (must stay outside the .pk3) |
 | `src/ioq3/code/q3_ui/ui_controls2.c` | the CONTROLS menu, with the keys of the new guns (SHOOT section). First-time keys: `Controls_FirstBinds()` |
-| `mods/minimods/description.txt` | name shown in the Mods menu |
+| `mods/shatteredvoid/description.txt` | name shown in the Mods menu |
 
 After changing anything in `src/`, run:
 
@@ -50,7 +51,7 @@ After changing anything in `src/`, run:
 ```
 
 then restart the map. The .pk3 runs on Linux and Windows, so building on
-Linux is enough. Commit the new `minimods.pk3` so others get the change.
+Linux is enough. Commit the new `shatteredvoid.pk3` so others get the change.
 
 The maps in `src/maps/` are Python scripts: edit the script and build. The first
 time, that downloads the map tools into `src/tools/netradiant/` (needs `7z`:
@@ -58,7 +59,7 @@ time, that downloads the map tools into `src/tools/netradiant/` (needs `7z`:
 
 ## Adding items to maps (`maps/<map>.add`)
 
-`src/minimods/maps/q3tourney6.add` puts a freeze gun, mine launcher, MIRV launcher and smoke launcher
+`src/shatteredvoid/maps/q3tourney6.add` puts a freeze gun, mine launcher, MIRV launcher and smoke launcher
 on the floor between the pillars in each base of q3tourney6. A `.add` file lists extra entities in the same format a map file
 uses, so it works for any item or entity:
 
@@ -145,7 +146,7 @@ every gun in it 3 times (`GUN_SLOTS` in `bg_public.h`), goes through it one resp
 a time, then shuffles a new list. Any map or `.add` file can do this: give a weapon
 the key `"guns" "weapon_a weapon_b ..."` (up to 8), or any other item the key
 `"items" "item_a item_b ..."`. Code: `G_NextSpotGun()` in
-`g_items.c`. `./src/build.sh` writes it to `mods/minimods/shattered_void.pk3`, which
+`g_items.c`. `./src/build.sh` writes it to `mods/shatteredvoid/shattered_void.pk3`, which
 is not committed: copy that file to other computers yourself. To change which
 guns go where, edit `THEMES` in the script (`MEGA` for the walled rooms).
 
@@ -307,7 +308,7 @@ Too much, or too slow on an old computer? `GORE_AMOUNT` at the top of
 |-----------------------------|------|
 | `cgame/cg_gore.c`           | everything you see; the settings are at the top |
 | `cgame/cg_event.c`, `cg_effects.c`, `cg_localents.c`, `cg_players.c` | call it for deaths, hits, flying pieces and corpses |
-| `src/tools/make_gore_models.py` (not in `code/`) | makes the skeleton, heart, eye, ... in `src/minimods/models/gore/`. Our own, nothing from id's files |
+| `src/tools/make_gore_models.py` (not in `code/`) | makes the skeleton, heart, eye, ... in `src/shatteredvoid/models/gore/`. Our own, nothing from id's files |
 | `game/g_combat.c`           | tells the players what killed someone (`generic1`) |
 
 It is only drawn on your own screen, so each player can switch it on or off.

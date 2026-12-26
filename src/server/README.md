@@ -1,6 +1,16 @@
 # The shared server, and updates during a match
 
-Everybody plays on one server at home. A new version of the mod or the map can go
+The server at home runs two matches next to each other, one for each mod:
+
+| | Shattered Void | Slag Works |
+|---|---|---|
+| Port | 27960 | 27961 |
+| Service | `quake-server` | `quake-slagworks` |
+| Settings in `/etc/quake-server/` | `config.json` | `slagworks.json` |
+| Writes in `/srv/quake/` | `state` | `state-slagworks` |
+| Players find it with | `live/server.txt` | `live/server-slagworks.txt` |
+
+They don't touch each other: an update of one leaves the other match alone. A new version of the mod or the map can go
 live in the middle of a match: the server and all players switch at the same
 moment, and the match continues with the same scores, time, positions, health,
 armor, guns, ammo, power-ups, items and platforms. Everybody's screen stands
@@ -9,10 +19,11 @@ still for roughly half a second. Things in flight, smoke, mines and gore are gon
 | Command | What it does |
 |---|---|
 | `./src/server/setup.sh HOST SUBNET` | install the server (again) |
-| `./src/server/update.sh HOST "Spiders come out of walls" "More ammo"` | go live with what's in `mods/minimods/` now; each text is a line in the players' chat |
+| `./src/server/update.sh HOST "Spiders come out of walls" "More ammo"` | go live with what's in `mods/shatteredvoid/` now; each text is a line in the players' chat |
+| `./src/server/update.sh HOST slagworks "New gun"` | the same for Slag Works |
 | `./src/server/update.sh HOST status` | who is playing, and can they get updates? |
 
-Changing the server program itself needs `setup.sh`, and that ends the match.
+Changing the server program itself needs `setup.sh`, and that ends the matches.
 
 ## What happens in an update
 
@@ -53,6 +64,6 @@ Other time: `"sleep_after": SECONDS` in `config.json` (0 = never sleep).
 write in `/srv/quake/state`. Log: `journalctl -u quake-server`. First map:
 `/etc/quake-server/config.json`. Game settings: `server.cfg`. Old versions stay in
 `/srv/quake/versions/` and can be deleted, except the one that's being played.
-UDP port 27960 is the game, TCP port 27960 the downloads. There is no password:
+UDP is the game, TCP on the same port the downloads. There is no password:
 everybody the firewall lets in can play, so only open it for a network you trust.
 The players' games find the server through `live/server.txt`.

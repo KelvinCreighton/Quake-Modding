@@ -5,6 +5,8 @@
   quake_server.py update VERSION   switch to /srv/quake/versions/VERSION
   quake_server.py status           who is playing, which version, helpers seen
 
+Each mod has a service and a config file of its own (QUAKE_CONFIG says which).
+
 How a switch works is described in README.md in this folder.
 """
 import collections, hashlib, http.server, json, os, re, shutil, socket
@@ -14,10 +16,6 @@ ROOT = os.environ.get("QUAKE_ROOT", "/srv/quake")
 CONFIG = os.environ.get("QUAKE_CONFIG", "/etc/quake-server/config.json")
 GAME = ROOT + "/game"
 VERSIONS = ROOT + "/versions"
-STATE = ROOT + "/state"             # the only folder the service can write to
-CURRENT = STATE + "/current"        # link to the version being played
-HOME = STATE + "/home"
-MOD = "minimods"
 DOWNLOAD_TIME = 5               # seconds the players' helpers get; the players see nothing
 VERSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]{0,60}")
 STATUS_RE = re.compile(r"^\s*(\d+)\s+(-?\d+)\s+(\S+)\s+(.*?)\s*(?:\^7)?(\S+)\s+(\d+)$")
@@ -25,6 +23,10 @@ STATUS_RE = re.compile(r"^\s*(\d+)\s+(-?\d+)\s+(\S+)\s+(.*?)\s*(?:\^7)?(\S+)\s+(
 with open(CONFIG) as f:
     config = json.load(f)
 PORT = config.get("port", 27960)
+MOD = config.get("mod", "shatteredvoid")
+STATE = config.get("state", ROOT + "/state")    # the only folder the service can write to
+CURRENT = STATE + "/current"                    # link to the version being played
+HOME = STATE + "/home"
 SLEEP_AFTER = config.get("sleep_after", 300)    # seconds without players; 0 = never sleep
 OOB = b"\xff\xff\xff\xff"                       # starts every Quake packet outside a match
 SOCKET = config.get("socket", "/run/quake-server/control.sock")
@@ -218,7 +220,12 @@ class Server:
 
     def start_game(self, mapname=None, live=False):
         os.makedirs(f"{HOME}/{MOD}", exist_ok=True)
-        shutil.copyfile(os.path.dirname(os.path.abspath(__file__)) + "/server.cfg", f"{HOME}/{MOD}/server.cfg")
+        with open(os.path.dirname(os.path.abspath(__file__)) + "/server.cfg") as f:
+            settings = f.read()
+        if "name" in config:
+            settings += f'\nset sv_hostname "{config["name"]}"\n'
+        with open(f"{HOME}/{MOD}/server.cfg", "w") as f:
+            f.write(settings)
         self.game = Game(CURRENT, HOME, [
             "+set", "net_port", str(PORT), "+set", "mm_live", "1" if live else "0",
             "+exec", "server.cfg", "+map", mapname or config["map"]])

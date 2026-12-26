@@ -7,7 +7,7 @@ health are set in THEMES and HEALTH below; the moving platforms run in a tunnel
 The map itself is id Software's and is NOT in this repo. This script takes
 q3tourney6 out of your own game/baseq3/pak0.pk3, turns it back into an
 editable .map with q3map2, and applies our changes (see EDITS below).
-src/build.sh then compiles it into mods/minimods/shattered_void.pk3, which git
+src/build.sh then compiles it into mods/shatteredvoid/shattered_void.pk3, which git
 ignores. Friends who join your game download that pk3 from you.
 
 Run by src/build.sh as:  python3 shattered_void.py OUT.map OUT.levelshot
@@ -125,7 +125,7 @@ def bake_models(bsp, text):
         mv = [(mx(v[0]),) + tuple(v[1:7]) + (-v[7],) + tuple(v[8:10]) for v in vs]
         if max(v[0] for v in vs) <= MIRROR_X and (sh, len(mv), centre(mv)) not in have:
             surfaces.append((sh, mv, tuple(ix[k + j] for k in range(0, len(ix), 3) for j in (0, 2, 1))))
-    folder = os.path.join(os.environ["Q3FS"], "minimods", "models", NAME)
+    folder = os.path.join(os.environ["Q3FS"], "shatteredvoid", "models", NAME)
     os.makedirs(folder, exist_ok=True)
     write_skull(os.path.join(folder, "skull.dat"), skull)
     write_obj(os.path.join(folder, "decorations.obj"), surfaces)
@@ -778,5 +778,5 @@ text = edits(text)
 # the bots' navigation is made from the map in one piece (see src/build.sh)
 open(out_map[:-4] + "_whole.map", "w", encoding="latin1").write(text)
 ents = parse(text)
-breakable(ents, os.path.join(os.environ["Q3FS"], "minimods", "models", NAME), NAME)
+breakable(ents, os.path.join(os.environ["Q3FS"], "shatteredvoid", "models", NAME), NAME)
 open(out_map, "w", encoding="latin1").write(write(ents))

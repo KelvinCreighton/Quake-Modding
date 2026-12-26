@@ -17,4 +17,4 @@ src/ioq3/build/
 src/tools/netradiant/
 
 # Maps built from id maps in your own pak0 (src/maps/shattered_void.py): never commit
-mods/minimods/shattered_void.pk3
+mods/shatteredvoid/shattered_void.pk3

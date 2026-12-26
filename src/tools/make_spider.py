@@ -3,7 +3,7 @@
 
     python3 src/tools/make_spider.py          (needs numpy)
 
-All computed here, nothing from id's files. The results in src/minimods/ are committed.
+All computed here, nothing from id's files. The results in src/shatteredvoid/ are committed.
 Frames 0-7: walking, 8: leaping. x = forward, y = left, z = up, z 0 = the floor.
 """
 import math
@@ -14,8 +14,8 @@ import wave
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MODELS = os.path.join(HERE, "../minimods/models/spider")
-SOUNDS = os.path.join(HERE, "../minimods/sound/spider")
+MODELS = os.path.join(HERE, "../shatteredvoid/models/spider")
+SOUNDS = os.path.join(HERE, "../shatteredvoid/sound/spider")
 WALK = 8
 
 
