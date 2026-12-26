@@ -17,6 +17,7 @@
 typedef struct {
 	gentity_t	*ent;
 	int			code[2];			// what each eye repairs, -1 = nothing
+	int			pad;				// the jump pad it repairs, -1 = something else
 	int			next;				// when that's done, or when to look for work again
 	float		yaw, pitch;
 	vec3_t		last;				// where it was busy
@@ -48,7 +49,7 @@ void SP_misc_repairskull( gentity_t *ent ) {
 	}
 	s = &skulls[numSkulls++];
 	s->ent = ent;
-	s->code[0] = s->code[1] = -1;
+	s->code[0] = s->code[1] = s->pad = -1;
 	s->next = 0;
 	s->yaw = ent->s.angles[YAW];
 	s->pitch = 0;
@@ -60,6 +61,18 @@ void SP_misc_repairskull( gentity_t *ent ) {
 	ent->s.apos.trType = TR_INTERPOLATE;
 	VectorCopy( ent->s.angles, ent->s.apos.trBase );
 	trap_LinkEntity( ent );
+}
+
+// is one of them repairing this piece?
+qboolean G_SkullFixing( int code ) {
+	int		i;
+
+	for ( i = 0 ; i < numSkulls ; i++ ) {
+		if ( skulls[i].code[0] == code || skulls[i].code[1] == code ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
 }
 
 static float G_SkullStep( float from, float to, float most ) {
@@ -158,7 +171,7 @@ static void G_SkullRun( skull_t *s, float seconds ) {
 	const float	*other;
 	gentity_t	*ent = s->ent;
 	vec3_t		dir, angles, a, b;
-	int			i;
+	int			i, otherPad;
 	qboolean	busy;
 
 	// still something to do there?
@@ -178,7 +191,14 @@ static void G_SkullRun( skull_t *s, float seconds ) {
 	}
 	if ( s->code[0] < 0 && s->code[1] < 0 && ( ent->s.generic1 || level.time >= s->next ) ) {
 		other = G_SkullOther( s );
-		if ( G_BreakToFix( s->last, -1, other, &s->code[0] ) ) {
+		s->pad = -1;
+		for ( i = 0, otherPad = -1 ; i < numSkulls ; i++ ) {
+			if ( skulls[i].pad >= 0 ) {
+				otherPad = skulls[i].pad;
+			}
+		}
+		s->pad = G_BreakToFixPads( s->last, otherPad, s->code );
+		if ( s->pad < 0 && G_BreakToFix( s->last, -1, other, &s->code[0] ) ) {
 			G_BreakCodeMiddle( s->code[0], a );
 			G_BreakToFix( a, s->code[0], other, &s->code[1] );
 		}

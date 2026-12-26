@@ -594,6 +594,8 @@ qboolean CheckGauntletAttack( gentity_t *ent );
 void G_BreakInit( void );
 void G_BreakFrame( void );
 qboolean G_BreakToFix( const vec3_t near, int avoid, const float *other, int *code );
+int			G_BreakToFixPads( const vec3_t near, int otherPad, int *codes );
+qboolean	G_SkullFixing( int code );
 qboolean G_BreakCanFix( int code );
 void G_BreakFix( int code );
 void G_BreakCodeMiddle( int code, vec3_t mid );

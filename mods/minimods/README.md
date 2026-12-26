@@ -196,7 +196,8 @@ whole map (`LIGHTNING_RANGE`), and every hit breaks up to 5 pieces (`BREAK_EXTRA
 The skull lights next to the crusher repair the map with green lasers from their eyes,
 piece by piece, starting 10 seconds after a section was last hit (`mm_repairwait`, in
 seconds, 0 = they never repair). They don't build right next to a player, so nobody gets
-locked in. The two work in different places (`BREAK_APART` in `game/g_break.c`); when only
+locked in. Jump pads go first: those that stopped working, then those that are only damaged (flat, ramp or slanted),
+then the rest of the map (`G_BreakToFixPads()`). The two work in different places (`BREAK_APART` in `game/g_break.c`); when only
 one spot is broken, they start at opposite ends of it. Speed: `SKULL_FIX` in `game/g_skull.c`.
 A laser heals the players within 100 units of it (`SKULL_WIDE`): 50 health per second, up to
 100 (`SKULL_HEAL`).

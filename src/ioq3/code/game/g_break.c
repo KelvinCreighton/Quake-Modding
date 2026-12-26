@@ -31,6 +31,7 @@
 
 #define PAD_GRID			5			// points on a jump pad, in both directions
 #define MAX_PADS			48
+#define PAD_AROUND			48			// this much around a pad is repaired with it, if it needs that
 
 #define NODE_COMP			0x10000		// a node: a piece (BRK_CODE), or this + a loose part of a whole section
 
@@ -65,6 +66,7 @@ static int			numPads;
 static struct {
 	gentity_t	*ent;
 	int			num;						// how many of the points are on it
+	int			lost;						// ...and are gone now
 	float		z[PAD_GRID * PAD_GRID];		// how high it is there, when whole
 	qboolean	used[PAD_GRID * PAD_GRID];
 } pads[MAX_PADS];
@@ -282,7 +284,7 @@ static void G_BreakLearnPads( void ) {
 			continue;
 		}
 		pads[numPads].ent = ent;
-		pads[numPads].num = 0;
+		pads[numPads].num = pads[numPads].lost = 0;
 		for ( k = 0 ; k < PAD_GRID * PAD_GRID ; k++ ) {
 			pads[numPads].used[k] = G_BreakPadPoint( ent, k, &pads[numPads].z[k] );
 			pads[numPads].num += pads[numPads].used[k];
@@ -306,11 +308,16 @@ static void G_BreakPads( void ) {
 	for ( i = 0 ; i < numPads ; i++ ) {
 		ent = pads[i].ent;
 		lost = 0;
+		if ( !ent->inuse || ent->s.eType != ET_PUSH_TRIGGER ) {
+			pads[i].lost = 0;		// (one without a target removes itself)
+			continue;
+		}
 		for ( k = 0 ; k < PAD_GRID * PAD_GRID ; k++ ) {
 			if ( pads[i].used[k] && ( !G_BreakPadPoint( ent, k, &z ) || z < pads[i].z[k] - 4 ) ) {
 				lost++;
 			}
 		}
+		pads[i].lost = lost;
 		if ( lost && lost * 3 >= pads[i].num ) {
 			if ( ent->r.linked ) {
 				trap_UnlinkEntity( ent );
@@ -925,16 +932,17 @@ G_BreakToFixIn
 The missing piece of section c that's closest to "near" and touches something that's
 still there: repairs grow, nothing hangs in the air. "loose": any missing piece will do.
 "other" is where the other skull works: stay away from there ("apart"), or else take
-the piece that's furthest from it.
+the piece that's furthest from it. "box": only what touches that (NULL: anything).
 ============
 */
-static int G_BreakToFixIn( int c, const vec3_t near, int avoid, const float *other, qboolean apart, qboolean loose, qboolean *blocked ) {
+static int G_BreakToFixIn( int c, const vec3_t near, int avoid, const float *other, qboolean apart, qboolean loose,
+						   vec3_t *box, qboolean *blocked ) {
 	static byte		touches[BRK_PIECES];
 	int				i, k, best;
 	brkLink_t		*l;
 	brkPiece_t		*piece;
 	unsigned short	*n;
-	vec3_t			mid;
+	vec3_t			mid, lo, hi;
 	float			d, bestDist;
 
 	memset( touches, loose, sizeof( touches ) );
@@ -966,6 +974,16 @@ static int G_BreakToFixIn( int c, const vec3_t near, int avoid, const float *oth
 			touches[i] = G_BreakThere( n[k] );
 		}
 		if ( !touches[i] ) {
+			continue;
+		}
+		if ( box ) {
+			BG_BreakBounds( c, i, lo, hi );
+			if ( !BoundsIntersect( lo, hi, box[0], box[1] ) ) {
+				continue;
+			}
+		}
+		if ( G_SkullFixing( BRK_CODE( c, i ) ) ) {
+			*blocked = qtrue;
 			continue;
 		}
 		G_BreakCodeMiddle( BRK_CODE( c, i ), mid );
@@ -1038,7 +1056,7 @@ qboolean G_BreakToFix( const vec3_t near, int avoid, const float *other, int *co
 				break;
 			}
 			done[best] = 1;
-			i = G_BreakToFixIn( best, near, avoid, other, pass == 0, pass == 2, &blocked );
+			i = G_BreakToFixIn( best, near, avoid, other, pass == 0, pass == 2, NULL, &blocked );
 			if ( i >= 0 ) {
 				*code = i;
 				return qtrue;
@@ -1046,6 +1064,143 @@ qboolean G_BreakToFix( const vec3_t near, int avoid, const float *other, int *co
 		}
 	}
 	return qfalse;
+}
+
+// the surface of a jump pad
+static void G_BreakPadBox( int pad, vec3_t *box ) {
+	int		k;
+	float	z;
+
+	VectorCopy( pads[pad].ent->r.absmin, box[0] );
+	VectorCopy( pads[pad].ent->r.absmax, box[1] );
+	box[0][2] = 99999;
+	box[1][2] = -99999;
+	for ( k = 0 ; k < PAD_GRID * PAD_GRID ; k++ ) {
+		if ( pads[pad].used[k] ) {
+			z = pads[pad].z[k];
+			box[0][2] = z - 2 < box[0][2] ? z - 2 : box[0][2];
+			box[1][2] = z + 1 > box[1][2] ? z + 1 : box[1][2];
+		}
+	}
+}
+
+// is a skull repairing something in this box?
+static qboolean G_BreakTaken( vec3_t *box ) {
+	int			i, k, c, num;
+	vec3_t		lo, hi;
+	byte		near[BRK_CHUNKS];
+
+	num = BG_BreakNear( box[0], box[1], near );
+	for ( i = 0 ; i < num ; i++ ) {
+		c = near[i];
+		for ( k = 0 ; brk.state[c] == BRK_BROKEN && k < brk.chunk[c].numPieces ; k++ ) {
+			if ( !brk.alive[c][k] && G_SkullFixing( BRK_CODE( c, k ) ) ) {
+				BG_BreakBounds( c, k, lo, hi );
+				if ( BoundsIntersect( lo, hi, box[0], box[1] ) ) {
+					return qtrue;
+				}
+			}
+		}
+	}
+	return qfalse;
+}
+
+// The best missing piece in this box
+static int G_BreakToFixBox( vec3_t *box, const vec3_t mid, int avoid, qboolean loose, qboolean *blocked ) {
+	int			i, c, num, code;
+	byte		near[BRK_CHUNKS];
+
+	num = BG_BreakNear( box[0], box[1], near );
+	for ( i = 0 ; i < num ; i++ ) {
+		c = near[i];
+		if ( brk.state[c] == BRK_WHOLE || level.time - lastHit[c] <= mm_repairwait.integer * 1000 ) {
+			continue;
+		}
+		code = G_BreakToFixIn( c, mid, avoid, NULL, qfalse, loose, box, blocked );
+		if ( code >= 0 ) {
+			return code;
+		}
+	}
+	return -1;
+}
+
+// Something to repair for this pad. -1: nothing, or it has to wait
+static int G_BreakToFixPad( int pad, int avoid ) {
+	int			code, i;
+	qboolean	blocked = qfalse, ignore = qfalse;
+	vec3_t		box[2], around[2], mid;
+
+	G_BreakPadBox( pad, box );
+	VectorAdd( box[0], box[1], mid );
+	VectorScale( mid, 0.5f, mid );
+	code = G_BreakToFixBox( box, mid, avoid, qfalse, &blocked );
+	if ( code >= 0 || !pads[pad].lost || ( blocked && !G_BreakTaken( box ) ) ) {
+		return code;			// (only its edge, or someone stands there: do something else)
+	}
+	// Nothing there to hold on to, or the other lasers do all that can be done now: what's
+	// right around it, and if that doesn't help just put it back
+	for ( i = 0 ; i < 3 ; i++ ) {
+		around[0][i] = box[0][i] - PAD_AROUND;
+		around[1][i] = box[1][i] + PAD_AROUND;
+	}
+	code = G_BreakToFixBox( around, mid, avoid, qfalse, &ignore );
+	if ( code < 0 ) {
+		code = G_BreakToFixBox( box, mid, avoid, qtrue, &ignore );
+	}
+	return code;
+}
+
+/*
+============
+G_BreakToFixPads
+
+Jump pads go first: those that don't work, then those with some of it gone, then the
+closest to "near". The pad that the other skull works on ("otherPad") only when it's the
+only one. Returns the pad, -1 = none has something to do.
+============
+*/
+int G_BreakToFixPads( const vec3_t near, int otherPad, int *codes ) {
+	static byte	done[MAX_PADS];
+	int			i, best;
+	float		d, bestDist;
+	vec3_t		mid;
+
+	if ( !breakable || mm_repairwait.integer <= 0 ) {
+		return -1;
+	}
+	memset( done, 0, sizeof( done ) );
+	while ( 1 ) {
+		best = -1;
+		bestDist = 0;
+		for ( i = 0 ; i < numPads ; i++ ) {
+			if ( done[i] || !pads[i].num || !pads[i].ent->inuse ) {
+				continue;
+			}
+			VectorAdd( pads[i].ent->r.absmin, pads[i].ent->r.absmax, mid );
+			VectorScale( mid, 0.5f, mid );
+			d = Distance( mid, near );
+			if ( pads[i].ent->r.linked ) {
+				d += pads[i].lost ? 100000 : 400000;	// (400000: at most a bit of its edge)
+			}
+			if ( i == otherPad ) {
+				d += 200000;
+			}
+			if ( best < 0 || d < bestDist ) {
+				best = i;
+				bestDist = d;
+			}
+		}
+		if ( best < 0 ) {
+			return -1;
+		}
+		done[best] = 1;
+		codes[0] = G_BreakToFixPad( best, -1 );
+		if ( codes[0] >= 0 ) {
+			codes[1] = G_BreakToFixPad( best, codes[0] );
+			return best;
+		}
+	}
+	return -1;
 }
 
 // a piece is back
