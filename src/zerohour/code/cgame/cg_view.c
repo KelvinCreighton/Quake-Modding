@@ -682,6 +682,7 @@ static int CG_CalcViewValues( void ) {
 		CG_OffsetFirstPersonView();
 	}
 	CG_GorePressView( cg.refdef.vieworg, cg.refdefViewAngles );		// zerohour
+	CG_ClockShake( cg.refdef.vieworg, cg.refdefViewAngles );
 
 	// position eye relative to origin
 	AnglesToAxis( cg.refdefViewAngles, cg.refdef.viewaxis );

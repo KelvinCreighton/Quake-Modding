@@ -101,6 +101,7 @@ the others get the host's version of the mod and its maps automatically when the
 2. **Mods** → **Shattered Void** → **Load**.
 3. **Multiplayer** → **Create** → pick a map (e.g. *Shattered Void*,
    *Slag Works*, *Zero Hour*), add bots if you like, then **Fight**.
+   In a match on our server everybody can add and remove bots too (Esc > Add Bots, Remove Bots).
 4. Tell the others your IP address (`hostname -I` on Linux, `ipconfig` on Windows).
 
 **Everyone else**

@@ -235,7 +235,7 @@ def push(area, z, land, apex, high=64):
     t_up = math.sqrt((apex - z - high / 2) / (0.5 * GRAV))
     t_down = math.sqrt((apex - land[2] - 24) / (0.5 * GRAV))
     k = t_up / (t_up + t_down)
-    ent("trigger_push", [box(*area[:2], z, *area[2:], z + high, TRIGGER, detail=False)], target="push%d" % pads)
+    ent("trigger_push", [box(*area[:2], z, *area[2:], z + high, TRIGGER, detail=False)], target="push%d" % pads, land=vec(*land))
     ent("target_position", targetname="push%d" % pads, origin=vec(px + (land[0] - px) * k, py + (land[1] - py) * k, apex))
 
 
@@ -358,7 +358,7 @@ L2_PADS = [(-666, 734, -464, 866), (464, -866, 666, -734)]
 # the core: a hub that stands still, a cage that turns round it, and the mainspring
 world.append(tube(2, 0, 0, HALL - 24, HALL, 104, BRASS, 16, FLOOR))
 clock("gear", 0, ring(2, 0, 0, 1, 118, 86, 97, 12, STEEL, BRASS, skip=(0, 1, 6, 7)) + ring(2, 0, 0, 118, 126, 82, 100, 12, MAMBER, BRASS), (0, 0, HALL), ratio=-24)
-item("item_quad", 0, 0, HALL, count=100)
+item("item_haste", 0, 0, HALL)
 TURN = 12
 for i in range(6 * TURN + 1):
     r = lambda k: 34 + 26 * math.sin(math.pi * k / (6 * TURN))
@@ -439,8 +439,8 @@ world += ring(1, 0, FACE_Z, -976, -960, 516, 540, 48, BRASS)
 world += ring(1, 0, FACE_Z, -896, -888, 506, 530, 48, BRASS)
 for i in range(12):                                          # the hours: something to stand on
     x, z = 444 * sin(30 * i), FACE_Z + 444 * cos(30 * i)
-    world.append(box(x - 34, -1040, z - 6, x + 34, -932, z + 4, BRASS, top=GRATE))
-    world.append(box(x - 36, -1044, z - 4, x + 36, -1040, z + 2, PINK if i % 3 else CYAN))
+    world.append(box(x - 52, -1040, z - 6, x + 52, -932, z + 4, BRASS, top=GRATE))
+    world.append(box(x - 54, -1044, z - 4, x + 54, -1040, z + 2, PINK if i % 3 else CYAN))
 world.append(tube(1, 0, FACE_Z, -1046, -924, 40, BRASS, 12))
 
 
@@ -457,7 +457,7 @@ def hand(long, w, y1, y2, neon, tail):
 clock("hand", 0, hand(330, 15, -36, 28, MPINK, 90), (0, -1086, FACE_Z), axis="y", strike=0)
 clock("hand", 0, hand(478, 11, -32, 32, MCYAN, 130), (0, -1156, FACE_Z), axis="y", strike=1)
 world.append(tube(1, 0, FACE_Z, -1196, -1040, 17, STEEL, 10, CYAN))
-item("item_haste", -444, -986, FACE_Z + 4)          # on the IX: ride a hand up from the balcony
+item("item_quad", -444, -986, FACE_Z + 4, count=100)          # on the IX: up the stairs from the balcony
 
 # the balcony. Open in front of the clock face
 BAL = WALLS + 192
@@ -481,6 +481,18 @@ for s in (-1, 1):
     rail(s * e, -e, s * e, -200, PINK if s < 0 else CYAN)
     rail(s * 660, -e, s * e, -e, PINK)
     world.append(box(s * 548, -BAL, DIAL - 16, s * 544, -WALLS, DIAL - 8, PINK))
+    # stairs along the edge, up to the IX (with the quad) and the III. The long hand passes
+    # just inside of the landing
+    for i in range(12):
+        x, z = 912 - 27 * i, DIAL + 16 * (i + 1)
+        world.append(box(s * x, -BAL, z - 8, s * (x - 30), -1076, z, STEEL, top=GRATE))
+        if i % 3 == 0:
+            world.append(box(s * x, -1076, z - 6, s * (x - 30), -1073, z - 1, AMBER))
+    world.append(box(s * 588, -BAL, FACE_Z - 6, s * 486, -1040, FACE_Z + 4, BRASS, top=GRATE))
+    world.append(box(s * 588, -1040, FACE_Z - 6, s * 490, -1008, FACE_Z + 4, BRASS, top=GRATE))
+    world.append(box(s * 588, -BAL - 3, FACE_Z - 4, s * 486, -BAL, FACE_Z + 2, AMBER))
+    world.append(bar((s * 560, -WALLS, FACE_Z - 110), (s * 560, -1080, FACE_Z - 12), 12, 12, STEEL))
+    light(s * 540, -1090, FACE_Z + 70, 150, GOLD)
     pad(s * 300, 1098, DIAL, (s * 300, 800, ROOF), 1900, 44)
     for y in (-900, -480, 480, 900):                          # what holds it
         world.append(bar((s * WALLS, y, DIAL - 170), (s * (BAL - 20), y, DIAL - 24), 14, 14, STEEL))

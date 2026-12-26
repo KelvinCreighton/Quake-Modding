@@ -536,3 +536,8 @@ t = T(4.24)     # the tower: slow machinery, and a tick in it
 tk = sum(np.where(t >= k * .5, ring(np.maximum(t - k * .5, 0), ((900 if k % 2 else 760, 45, .5), (1720, 70, .25))), 0) for k in range(9))
 save("tower", loop(tk * .55 + sin(41, t) * .55 + noise(len(t), 40, 260) * .7, .24), .45)
 save("rain", loop(noise(len(t), 900, 7000) * (.8 + .2 * clouds(1, len(t), (1, 9000))[0]) + noise(len(t), 60, 300) * .35, .24), .3)
+t = T(1.2)      # just before it strikes: everything is sucked in, and stops
+save("still", (noise(len(t), 200, 5000) * .7 + sweep(900, 60, 1.1, t) * .5 + sweep(45, 180, 1.1, t) * .7) * (t / 1.2) ** 2.5 * np.clip((1.2 - t) * 25, 0, 1), .85)
+t = T(5)        # and the blow: a thunderclap with a long, deep tail
+save("boom", (noise(len(t), 30, 900) * np.exp(-t * 2.2) * 1.5 + noise(len(t), 400, 7000) * np.exp(-t * 11) + sweep(95, 26, 1.5, t) * np.exp(-t * 1.1) * 1.3
+     + noise(len(t), 25, 180) * np.exp(-t * .8) * .9) * np.clip((5 - t) * 1, 0, 1), .98)

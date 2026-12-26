@@ -562,6 +562,7 @@ void G_SlagGunsPrecache( void );
 // g_live.c (slagworks: the same file as in minimods, see src/build.sh)
 //
 void G_LiveSwitch( void );
+qboolean G_BotCommand( gentity_t *ent, const char *cmd );
 void G_LiveCountdown( void );
 void G_LiveLoad( void );
 void G_LiveWorld( void );

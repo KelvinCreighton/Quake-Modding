@@ -36,7 +36,7 @@ static int				nextRidingPool;
 static const entityState_t	*clockState;
 static int				clockSeen;
 
-static qhandle_t	holoShader, sparkShader, glowShader, beamShader, laserShader, rainShader, whiteShader;
+static qhandle_t	holoShader, sparkShader, glowShader, beamShader, laserShader, rainShader, whiteShader, waveShader;
 static qhandle_t	bubbleShader, bubbleModel, cogModel, droneModel, gunShaders[3], icons[3];
 static sfxHandle_t	rewindSound, cutSound, grindSound, cogRollSound;
 
@@ -48,6 +48,7 @@ void CG_ClockRegister( void ) {
 	laserShader = trap_R_RegisterShader( "zerohour/laser" );
 	rainShader = trap_R_RegisterShader( "zerohour/rain" );
 	whiteShader = trap_R_RegisterShader( "white" );
+	waveShader = trap_R_RegisterShader( "zerohour/wave" );
 	bubbleShader = trap_R_RegisterShader( "zerohour/bubble" );
 	bubbleModel = trap_R_RegisterModel( "models/zerohour/ball.md3" );
 	cogModel = trap_R_RegisterModel( "models/zerohour/cog.md3" );
@@ -557,6 +558,331 @@ void CG_Bubble( centity_t *cent ) {
 	trap_R_AddLightToScene( cent->lerpOrigin, 260 * k, 0.45f, 0.1f, 0.7f );
 }
 
+// ------------------------------------------------------------ the clock strikes
+
+static qboolean Clock_Known( void ) {
+	return clockState && cg.time - clockSeen <= 1000;
+}
+
+// ms that the clock still stands still, since somebody hit the bell
+static int Clock_Pause( void ) {
+	return Clock_Known() && clockState->apos.trTime > cg.time ? clockState->apos.trTime - cg.time : 0;
+}
+
+static qboolean Clock_Still( void ) {
+	return Clock_Known() && clockState->time > cg.time && clockState->time - cg.time < STILL_TIME;
+}
+
+// ms since it struck, -1 = that's long ago
+static int Clock_Struck( void ) {
+	int		t;
+
+	if ( !Clock_Known() || !clockState->time2 ) {
+		return -1;
+	}
+	t = cg.time - clockState->time2;
+	return t >= 0 && t < TOLLS * TOLL_TIME + 1500 ? t : -1;
+}
+
+// how hard the bell hits just now, 0 to 1. "sharp" = how quickly that's over
+static float Clock_Blow( float msec ) {
+	int		t = Clock_Struck(), n;
+	float	f;
+
+	if ( t < 0 ) {
+		return 0;
+	}
+	n = t / TOLL_TIME;
+	if ( n >= TOLLS ) {
+		return 0;
+	}
+	f = 1 - ( t - n * TOLL_TIME ) / msec;
+	return f <= 0 ? 0 : f * f * ( n ? 0.55f : 1 );
+}
+
+void CG_ClockShake( vec3_t origin, vec3_t angles ) {
+	float	k = 4.5f * Clock_Blow( 1500 ), t = cg.time * 0.001f;
+	int		left;
+
+	if ( Clock_Pause() > PAUSE_TIME - 900 ) {
+		k += 2 * ( Clock_Pause() - PAUSE_TIME + 900 ) / 900.0f;
+	}
+
+	if ( Clock_Known() && !Clock_Still() ) {
+		left = clockState->time - cg.time;
+		if ( left > 0 && left < 5000 ) {
+			k += 0.45f * ( 1 - left / 5000.0f );
+		}
+	}
+	if ( k <= 0 ) {
+		return;
+	}
+	angles[PITCH] += k * sin( t * 61 ) * 0.8f;
+	angles[YAW] += k * sin( t * 47 + 1 ) * 0.5f;
+	angles[ROLL] += k * sin( t * 39 + 2 );
+}
+
+static void Wave_Quad( const vec3_t a, const vec3_t b, const vec3_t c, const vec3_t d, const float *rgb, float bright ) {
+	polyVert_t	v[4];
+	int			i, k;
+
+	VectorCopy( a, v[0].xyz );
+	VectorCopy( b, v[1].xyz );
+	VectorCopy( c, v[2].xyz );
+	VectorCopy( d, v[3].xyz );
+	for ( i = 0 ; i < 4 ; i++ ) {
+		// (across the soft edges of the picture)
+		v[i].st[0] = i == 1 || i == 2;
+		v[i].st[1] = i > 1;
+		for ( k = 0 ; k < 3 ; k++ ) {
+			v[i].modulate[k] = 255 * rgb[k] * bright;
+		}
+		v[i].modulate[3] = 255;
+	}
+	trap_R_AddPolyToScene( waveShader, 4, v );
+}
+
+// a line that always turns its broad side to you
+static void Wave_Line( const vec3_t from, const vec3_t to, float width, const float *rgb, float bright ) {
+	vec3_t	dir, eye, side, a, b, c, d;
+
+	VectorSubtract( to, from, dir );
+	VectorSubtract( from, cg.refdef.vieworg, eye );
+	CrossProduct( dir, eye, side );
+	if ( VectorNormalize( side ) < 1 ) {
+		return;
+	}
+	VectorMA( from, -width, side, a );
+	VectorMA( to, -width, side, b );
+	VectorMA( to, width, side, c );
+	VectorMA( from, width, side, d );
+	Wave_Quad( a, b, c, d, rgb, bright );
+}
+
+#define WAVE_PARTS		48
+#define BOLT_PARTS		9
+#define BELL_Z			( CLOCK_ROOF + 220 )
+
+// the ring that runs out from the bell over the city
+static void CG_WaveRing( float radius, float thick, const float *rgb, float bright ) {
+	int		i;
+	float	s, c, s2 = 0, c2 = 1;
+	vec3_t	p[4];
+
+	for ( i = 1 ; i <= WAVE_PARTS ; i++ ) {
+		s = s2;
+		c = c2;
+		s2 = sin( i * 2 * M_PI / WAVE_PARTS );
+		c2 = cos( i * 2 * M_PI / WAVE_PARTS );
+		// standing up, so you see it from the side too
+		VectorSet( p[0], c * radius, s * radius, BELL_Z - thick );
+		VectorSet( p[1], c2 * radius, s2 * radius, BELL_Z - thick );
+		VectorSet( p[2], c2 * radius, s2 * radius, BELL_Z + thick );
+		VectorSet( p[3], c * radius, s * radius, BELL_Z + thick );
+		Wave_Quad( p[0], p[1], p[2], p[3], rgb, bright );
+		VectorSet( p[2], c2 * ( radius + 2 * thick ), s2 * ( radius + 2 * thick ), BELL_Z );
+		VectorSet( p[3], c * ( radius + 2 * thick ), s * ( radius + 2 * thick ), BELL_Z );
+		VectorSet( p[0], c * ( radius - 2 * thick ), s * ( radius - 2 * thick ), BELL_Z );
+		VectorSet( p[1], c2 * ( radius - 2 * thick ), s2 * ( radius - 2 * thick ), BELL_Z );
+		Wave_Quad( p[0], p[1], p[2], p[3], rgb, bright * 0.6f );
+	}
+}
+
+// the light that runs down the walls of the tower, inside and outside
+static void CG_WaveDown( float z, const float *rgb, float bright ) {
+	static const float	corner[5][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 } };
+	static const float	at[2] = { CLOCK_HALF - 72, CLOCK_HALF + 8 };
+	int		i, k;
+	vec3_t	p[4];
+
+	for ( k = 0 ; k < 2 ; k++ ) {
+		for ( i = 0 ; i < 4 ; i++ ) {
+			VectorSet( p[0], corner[i][0] * at[k], corner[i][1] * at[k], z - 70 );
+			VectorSet( p[1], corner[i + 1][0] * at[k], corner[i + 1][1] * at[k], z - 70 );
+			VectorCopy( p[1], p[2] );
+			VectorCopy( p[0], p[3] );
+			p[2][2] = p[3][2] = z + 70;
+			Wave_Quad( p[0], p[1], p[2], p[3], rgb, bright );
+		}
+	}
+	VectorSet( p[0], cg.refdef.vieworg[0], cg.refdef.vieworg[1], z );
+	trap_R_AddLightToScene( p[0], 700, rgb[0] * bright, rgb[1] * bright, rgb[2] * bright );
+}
+
+// from the clouds into the bell or a mast. "seed" = which one
+static void CG_Bolt( int seed, float bright ) {
+	static const float	blue[3] = { 0.55f, 0.8f, 1 }, white[3] = { 1, 1, 1 };
+	vec3_t	from, to, p, last;
+	int		i;
+	float	f;
+
+	if ( seed & 1 ) {
+		VectorSet( to, seed & 2 ? 900 : -900, seed & 4 ? 900 : -900, CLOCK_ROOF + 430 );
+	} else {
+		VectorSet( to, 0, 0, BELL_Z + 90 );
+	}
+	VectorSet( from, to[0] + Q_crandom( &seed ) * 900, to[1] + Q_crandom( &seed ) * 900, 2900 );
+	VectorCopy( from, last );
+	for ( i = 1 ; i <= BOLT_PARTS ; i++ ) {
+		f = i / (float)BOLT_PARTS;
+		VectorSubtract( to, from, p );
+		VectorMA( from, f, p, p );
+		if ( i < BOLT_PARTS ) {
+			p[0] += Q_crandom( &seed ) * 110;
+			p[1] += Q_crandom( &seed ) * 110;
+			p[2] += Q_crandom( &seed ) * 40;
+		}
+		Wave_Line( last, p, 34, blue, bright * 0.6f );
+		Wave_Line( last, p, 9, white, bright );
+		VectorCopy( p, last );
+	}
+	CG_Sprite( to, 130 * bright, glowShader, 0.6f * bright, 0.8f * bright, bright );
+	trap_R_AddLightToScene( to, 1100, 0.6f * bright, 0.8f * bright, bright );
+}
+
+static void CG_AddStrike( void ) {
+	static const float	cyan[3] = { 0.25f, 0.95f, 1 }, pink[3] = { 1, 0.25f, 0.75f };
+	vec3_t	bell;
+	int		t = Clock_Struck(), left, n, age, seed;
+	float	f;
+
+	if ( !Clock_Known() ) {
+		return;
+	}
+	VectorSet( bell, 0, 0, BELL_Z );
+	if ( Clock_Pause() ) {
+		static const float	gold[3] = { 1, 0.75f, 0.25f };
+
+		age = PAUSE_TIME - Clock_Pause();
+		if ( age < 1900 ) {
+			f = age / 1900.0f;
+			CG_WaveRing( 60 + 3300 * f, 60 + 90 * f, gold, 1 - f );
+			CG_WaveDown( CLOCK_ROOF - CLOCK_ROOF * f * 1.1f, gold, 1 - f * 0.6f );
+		}
+		return;
+	}
+	left = clockState->time - cg.time;
+	if ( left > 0 && left < 10000 ) {
+		// it gathers: more and more light round the bell, and up into the clouds
+		f = 1 - left / 10000.0f;
+		CG_Sprite( bell, 60 + 260 * f * f + 12 * sin( cg.time * 0.03f ), glowShader, f, 0.2f * f, 0.6f * f );
+		trap_R_AddLightToScene( bell, 300 + 600 * f, f, 0.2f * f, 0.6f * f );
+		if ( left < 5000 ) {
+			vec3_t	up;
+
+			VectorSet( up, 0, 0, 2900 );
+			f = 1 - left / 5000.0f;
+			Wave_Line( bell, up, 10 + 60 * f, pink, f );
+		}
+		if ( left < 4000 && !Clock_Still() ) {
+			seed = cg.time / 110 * 7919;
+			if ( !( ( seed >> 4 ) & 3 ) ) {
+				CG_Bolt( seed, 0.7f );
+			}
+		}
+		return;
+	}
+	if ( t < 0 ) {
+		return;
+	}
+	for ( n = 0 ; n < TOLLS ; n++ ) {
+		age = t - n * TOLL_TIME;
+		if ( age < 0 || age > 1900 ) {
+			continue;
+		}
+		f = age / 1900.0f;
+		CG_WaveRing( 60 + 3300 * f, 60 + 90 * f, n & 1 ? pink : cyan, ( 1 - f ) * ( n ? 0.7f : 1 ) );
+		CG_WaveDown( CLOCK_ROOF - CLOCK_ROOF * f * 1.1f, n & 1 ? pink : cyan, ( 1 - f * 0.6f ) * ( n ? 0.55f : 1 ) );
+	}
+	f = Clock_Blow( 900 );
+	if ( f > 0 ) {
+		CG_Sprite( bell, 200 + 700 * f, glowShader, f, f, f );
+		trap_R_AddLightToScene( bell, 1600, f, f, f );
+		// so that you see it wherever you are in there
+		trap_R_AddLightToScene( cg.refdef.vieworg, 900, 0.5f * f, 0.9f * f, f );
+	}
+	seed = cg.time / 90 * 7919;
+	if ( t < 300 || ( t < 5000 && !( ( seed >> 4 ) & 3 ) ) ) {
+		CG_Bolt( seed, 1 );
+		if ( t < 900 ) {
+			CG_Bolt( seed + 1, 1 );
+			CG_Bolt( seed + 6, 1 );
+		}
+	}
+}
+
+// how it looks on the screen
+static void CG_DrawStrike( void ) {
+	vec4_t	c;
+	int		left, t = Clock_Struck(), beat;
+	float	f, w;
+	char	*s;
+
+	if ( !Clock_Known() ) {
+		return;
+	}
+	left = Clock_Pause();
+	if ( left ) {
+		// all in the colour of old brass
+		f = left > PAUSE_TIME - 400 ? ( PAUSE_TIME - left ) / 400.0f : left < 400 ? left / 400.0f : 1;
+		VectorSet( c, 1, 0.68f, 0.2f );
+		c[3] = 0.13f * f;
+		CG_FillRect( 0, 0, 640, 480, c );
+		s = "TIME STOPPED";
+		VectorSet( c, 1, 0.75f, 0.25f );
+		c[3] = 0.9f;
+		CG_DrawStringExt( 320 - strlen( s ) * 9, 44, s, c, qfalse, qtrue, 18, 26, 0 );
+		s = va( "%i", ( left + 999 ) / 1000 );
+		CG_DrawStringExt( 320 - strlen( s ) * 12, 74, s, c, qfalse, qtrue, 24, 34, 0 );
+		return;
+	}
+	left = clockState->time - cg.time;
+	if ( left > 0 && left < 10000 ) {
+		if ( Clock_Still() ) {
+			VectorSet( c, 0.55f, 0.85f, 1 );
+			c[3] = 0.2f;
+			CG_FillRect( 0, 0, 640, 480, c );
+			return;
+		}
+		// it gets darker, and every second a beat
+		f = 1 - left / 10000.0f;
+		VectorSet( c, 0, 0, 0 );
+		c[3] = 0.34f * f;
+		CG_FillRect( 0, 0, 640, 480, c );
+		beat = 1000 - left % 1000;
+		w = 1 - beat / 450.0f;
+		if ( w > 0 ) {
+			VectorSet( c, 1, 0.05f, 0.3f );
+			c[3] = w * ( 0.06f + 0.16f * f );
+			CG_FillRect( 0, 0, 640, 480, c );
+		}
+		if ( left < 5000 ) {
+			s = va( "%i", ( left + 999 ) / 1000 );
+			w = 34 + 40 * ( w > 0 ? w : 0 );
+			VectorSet( c, 1, 0.12f, 0.35f );
+			c[3] = 0.75f;
+			CG_DrawStringExt( 320 - w / 2, 120 - w * 0.7f, s, c, qtrue, qtrue, w, w * 1.4f, 0 );
+		}
+		return;
+	}
+	if ( t < 0 ) {
+		return;
+	}
+	f = Clock_Blow( 700 );
+	if ( f > 0 ) {
+		VectorSet( c, 1, 1, 1 );
+		c[3] = f * 0.85f;
+		CG_FillRect( 0, 0, 640, 480, c );
+	}
+	if ( t < 3000 ) {
+		s = "ZERO HOUR";
+		w = 38 + 30 * Clock_Blow( 500 );
+		VectorSet( c, 0.3f, 0.95f, 1 );
+		c[3] = t < 2000 ? 1 : ( 3000 - t ) / 1000.0f;
+		CG_DrawStringExt( 320 - strlen( s ) * w / 2, 130 - w * 0.6f, s, c, qtrue, qtrue, w, w * 1.3f, 0 );
+	}
+}
+
 // ------------------------------------------------------------ rain
 
 #define RAIN_DROPS		170
@@ -573,7 +899,18 @@ static void CG_AddRain( void ) {
 	int			i;
 	polyVert_t	v[4];
 	vec3_t		p, side, eye;
-	float		fall = ( cg.time % 1000000 ) * 0.001f * RAIN_SPEED;
+	static float	fall;
+	static int		last;
+
+	// (in the last moment before the clock strikes the drops hang in the air)
+	i = cg.time - last;
+	last = cg.time;
+	if ( i > 0 && i < 1000 ) {
+		fall += i * 0.001f * RAIN_SPEED * ( Clock_Still() ? STILL_SLOW : Clock_Pause() ? 0.03f : 1 );
+	}
+	if ( fall > 1000000 ) {
+		fall -= 1000000;
+	}
 
 	VectorCopy( cg.refdef.vieworg, eye );
 	if ( fabs( eye[0] ) < CLOCK_HALF - RAIN_BOX && fabs( eye[1] ) < CLOCK_HALF - RAIN_BOX && eye[2] < CLOCK_ROOF - RAIN_BOX ) {
@@ -616,6 +953,7 @@ void CG_AddClock( void ) {
 	CG_AddRidingPools();
 	CG_AddGlitches();
 	CG_AddRain();
+	CG_AddStrike();
 }
 
 // ------------------------------------------------------------ on the screen
@@ -626,15 +964,22 @@ void CG_DrawClock( void ) {
 	char				*s;
 	vec4_t				c, back;
 
-	if ( cg.snap->ps.stats[STAT_SLOW] ) {
+	if ( cg.snap->ps.stats[STAT_SLOW] == 1 ) {
 		VectorSet( c, 0.45f, 0.1f, 0.7f );
 		c[3] = 0.16f;
 		CG_FillRect( 0, 0, 640, 480, c );
 	}
-	if ( !clockState || cg.time - clockSeen > 1000 || cg.showScores ) {
+	if ( cg.showScores ) {
 		return;
 	}
-	left = ( clockState->time - cg.time + 999 ) / 1000;
+	if ( cg.snap->ps.pm_type != PM_DEAD ) {		// (the scores are there)
+		CG_DrawStrike();
+	}
+	if ( !Clock_Known() ) {
+		return;
+	}
+	// (while it stands still, s.time moves along with the time of the server)
+	left = ( clockState->time - ( Clock_Pause() ? cg.snap->serverTime : cg.time ) + 999 ) / 1000;
 	if ( left < 0 ) {
 		left = 0;
 	}
@@ -644,7 +989,7 @@ void CG_DrawClock( void ) {
 		// here it comes
 		VectorSet( c, 1, 0.12f, 0.35f );
 		c[3] = 0.55f + 0.45f * sin( cg.time * 0.0125f );
-		s = va( "THE CLOCK STRIKES IN %i", left );
+		s = Clock_Still() ? "TIME STANDS STILL" : va( "THE CLOCK STRIKES IN %i", left );
 		CG_DrawStringExt( 320 - strlen( s ) * 5, 34, s, c, qfalse, qtrue, 10, 16, 0 );
 	} else {
 		VectorSet( c, 0.25f, 0.95f, 1 );
@@ -660,10 +1005,6 @@ void CG_DrawClock( void ) {
 		c[3] = 1 - ( cg.time - clockState->time2 ) / 2500.0f;
 		s = "EVERYTHING TURNS THE OTHER WAY";
 		CG_DrawStringExt( 320 - strlen( s ) * 4, 54, s, c, qfalse, qtrue, 8, 14, 0 );
-		c[3] *= 0.35f;
-		if ( cg.time - clockState->time2 < 350 ) {
-			CG_FillRect( 0, 0, 640, 480, c );
-		}
 	}
 	y = 26;
 	VectorSet( c, 1, 0.45f, 0.1f );
@@ -672,7 +1013,7 @@ void CG_DrawClock( void ) {
 		n += ( clockState->frame & ( 1 << i ) ) ? strlen( names[i] ) + 9 : 0;
 	}
 	x = 320 - n * 3;
-	for ( i = 0 ; i < 4 && left > 10 ; i++ ) {
+	for ( i = 0 ; i < 4 && left > 10 && !Clock_Pause() ; i++ ) {
 		if ( clockState->frame & ( 1 << i ) ) {
 			s = va( "%s STOPPED ", names[i] );
 			CG_DrawStringExt( x, y, s, c, qfalse, qtrue, 6, 10, 0 );

@@ -858,6 +858,10 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 		G_AxleDamage( targ, attacker, damage );
 		return;
 	}
+	if ( targ->s.eType == ET_MOVER && targ->s.generic1 == MOVER_BELL ) {
+		G_RingBell( attacker );
+		return;
+	}
 	if ( !attacker->client && G_SentBy( targ ) ) {	// zerohour: with the rewind gun
 		attacker = G_SentBy( targ );
 	}

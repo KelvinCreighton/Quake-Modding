@@ -142,6 +142,7 @@ typedef enum {
 // pmove->pm_flags
 #define	PMF_DUCKED			1
 #define	PMF_JUMP_HELD		2
+#define	PMF_PAD_FLIGHT		4		// zerohour: thrown by a jump pad, steer only a little until you land
 #define	PMF_BACKWARDS_JUMP	8		// go into backwards land
 #define	PMF_BACKWARDS_RUN	16		// coast down to backwards run
 #define	PMF_TIME_LAND		32		// pm_time is time before rejump
@@ -153,6 +154,9 @@ typedef enum {
 #define PMF_FOLLOW			4096	// spectate following another player
 #define PMF_SCOREBOARD		8192	// spectate as a scoreboard
 #define PMF_INVULEXPAND		16384	// invulnerability sphere set to full size
+
+#define	PMF_RING_FLIGHT		32768	// zerohour: thrown by a ring in the void, no steering at all
+#define	PMF_PAD_STEER		0.05f
 
 #define	PMF_ALL_TIMES	(PMF_TIME_WATERJUMP|PMF_TIME_LAND|PMF_TIME_KNOCKBACK)
 
@@ -194,6 +198,18 @@ typedef struct {
 // zerohour: the clock (g_clock.c)
 #define MOVER_AXLE			2		// s.generic1 of such an ET_MOVER. s.frame 1 = broken, since s.time
 #define STRIKE_TIME			180000	// ms between two strikes
+// when it strikes: time nearly stands still, then the bell, and everything runs wild
+#define STILL_TIME			1200
+#define STILL_SLOW			0.06f
+#define WILD_TIME			6000
+#define WILD_SPEED			2.0f
+#define TOLLS				3
+#define TOLL_TIME			1700
+// somebody hits the bell: the clock stops, and they find themselves in the pit
+#define MOVER_VAULT			4		// a door you can always get out of, but not in: BG_VaultSide
+#define MOVER_BELL			3
+#define PAUSE_TIME			10000
+#define PAUSE_REST			20000	// after that nobody can do it for a while
 #define CLOCK_ROOF			1500	// the roof of the tower is a bit above this...
 #define CLOCK_HALF			960		// ...and it's this wide to each side
 
@@ -738,6 +754,7 @@ void	BG_EvaluateTrajectoryDelta( const trajectory_t *tr, int atTime, vec3_t resu
 
 void	BG_AddPredictableEventToPlayerstate( int newEvent, int eventParm, playerState_t *ps );
 
+int		BG_VaultSide( const vec3_t door, const vec3_t player );
 void	BG_TouchJumpPad( playerState_t *ps, entityState_t *jumppad );
 
 void	BG_PlayerStateToEntityState( playerState_t *ps, entityState_t *s, qboolean snap );

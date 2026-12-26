@@ -633,7 +633,11 @@ static void PM_AirMove( void ) {
 	wishspeed *= scale;
 
 	// not on ground, so little effect on velocity
-	PM_Accelerate (wishdir, wishspeed, pm_airaccelerate);
+	// zerohour: even less on the way from a jump pad, or you miss where it aims
+	if ( pm->ps->pm_flags & PMF_RING_FLIGHT ) {
+		wishspeed = 0;
+	}
+	PM_Accelerate (wishdir, wishspeed, ( pm->ps->pm_flags & PMF_PAD_FLIGHT ) ? pm_airaccelerate * PMF_PAD_STEER : pm_airaccelerate );
 
 	// we may have a ground plane that is very steep, even
 	// though we don't have a groundentity
@@ -1918,8 +1922,8 @@ void PmoveSingle (pmove_t *pmove) {
 
 	// zerohour: inside a time bubble everything you do takes longer
 	if ( pm->ps->stats[STAT_SLOW] && pm->ps->pm_type != PM_SPECTATOR ) {
-		pml.frametime *= BUBBLE_SLOW;
-		pml.msec = pml.msec * BUBBLE_SLOW + 0.5f;
+		pml.frametime *= pm->ps->stats[STAT_SLOW] == 2 ? STILL_SLOW : BUBBLE_SLOW;
+		pml.msec = pml.msec * ( pm->ps->stats[STAT_SLOW] == 2 ? STILL_SLOW : BUBBLE_SLOW ) + 0.5f;
 		if ( pml.msec < 1 ) {
 			pml.msec = 1;
 		}
@@ -1978,6 +1982,9 @@ void PmoveSingle (pmove_t *pmove) {
 
 	// set groundentity
 	PM_GroundTrace();
+	if ( pm->ps->groundEntityNum != ENTITYNUM_NONE ) {
+		pm->ps->pm_flags &= ~( PMF_PAD_FLIGHT | PMF_RING_FLIGHT );
+	}
 
 	if ( pm->ps->pm_type == PM_DEAD ) {
 		PM_DeadMove ();

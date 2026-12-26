@@ -110,6 +110,16 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 			cmodel = trap_CM_InlineModel( ent->modelindex );
 			VectorCopy( cent->lerpAngles, angles );
 			BG_EvaluateTrajectory( &cent->currentState.pos, cg.physicsTime, origin );
+			if ( ent->generic1 == MOVER_VAULT && ent->eType == ET_MOVER && ( mask & CONTENTS_PLAYERCLIP ) && mins ) {
+				x = BG_VaultSide( origin, start );		// the same as G_PlayerTrace
+				if ( x == 1 ) {
+					trap_CM_TransformedBoxTrace( &trace, start, start, mins, maxs, cmodel, mask, origin, angles );
+					x = trace.startsolid ? 2 : 0;
+				}
+				if ( x ) {
+					continue;
+				}
+			}
 		} else {
 			// encoded bbox
 			x = (ent->solid & 255);

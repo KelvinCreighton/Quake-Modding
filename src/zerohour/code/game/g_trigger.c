@@ -206,6 +206,10 @@ void SP_trigger_push( gentity_t *self ) {
 	G_SoundIndex("sound/world/jumppad.wav");
 
 	self->s.eType = ET_PUSH_TRIGGER;
+	// zerohour: where a player's origin comes down (BG_TouchJumpPad)
+	if ( G_SpawnVector( "land", "0 0 0", self->s.angles2 ) ) {
+		self->s.angles2[2] += 24;
+	}
 	self->touch = trigger_push_touch;
 	self->think = AimAtTarget;
 	self->nextthink = level.time + FRAMETIME;

@@ -745,3 +745,74 @@ void G_NewsFrame( void ) {
 		}
 	}
 }
+
+/*
+============
+G_BotCommand
+
+"addbot" and "removebot" from a player, not from the server itself (the menu sends those):
+everybody may add bots and take bots out again, but not kick people
+============
+*/
+#define MAX_ADDED_BOTS		8		// and there's always room for:
+#define FREE_PLACES			4
+
+qboolean G_BotCommand( gentity_t *ent, const char *cmd ) {
+	char		name[MAX_TOKEN_CHARS], arg[MAX_TOKEN_CHARS];
+	const char	*team;
+	int			i, skill, delay, bots, all;
+
+	if ( !Q_stricmp( cmd, "removebot" ) ) {
+		trap_Argv( 1, arg, sizeof( arg ) );
+		i = atoi( arg );
+		if ( arg[0] < '0' || arg[0] > '9' || i >= level.maxclients || level.clients[i].pers.connected == CON_DISCONNECTED
+			|| !( g_entities[i].r.svFlags & SVF_BOT ) ) {
+			trap_SendServerCommand( ent - g_entities, "print \"Only bots can be removed.\n\"" );
+			return qtrue;
+		}
+		trap_SendServerCommand( -1, va( "print \"%s" S_COLOR_WHITE " removed a bot\n\"", ent->client->pers.netname ) );
+		trap_SendConsoleCommand( EXEC_APPEND, va( "clientkick %i\n", i ) );
+		return qtrue;
+	}
+	if ( Q_stricmp( cmd, "addbot" ) ) {
+		return qfalse;
+	}
+	if ( !trap_Cvar_VariableIntegerValue( "bot_enable" ) || level.intermissiontime ) {
+		return qtrue;
+	}
+	bots = all = 0;
+	for ( i = 0 ; i < level.maxclients ; i++ ) {
+		if ( level.clients[i].pers.connected != CON_DISCONNECTED ) {
+			all++;
+			if ( g_entities[i].r.svFlags & SVF_BOT ) {
+				bots++;
+			}
+		}
+	}
+	if ( bots >= MAX_ADDED_BOTS || all >= level.maxclients - FREE_PLACES ) {
+		trap_SendServerCommand( ent - g_entities, "print \"There are enough bots. Remove one first.\n\"" );
+		return qtrue;
+	}
+	// this goes into the console of the server, so only what a bot can really be called
+	trap_Argv( 1, name, sizeof( name ) );
+	for ( i = 0 ; name[i] ; i++ ) {
+		if ( !( ( name[i] >= 'a' && name[i] <= 'z' ) || ( name[i] >= 'A' && name[i] <= 'Z' ) || ( name[i] >= '0' && name[i] <= '9' ) || name[i] == '_' ) ) {
+			break;
+		}
+	}
+	if ( !name[0] || name[i] || ( Q_stricmp( name, "random" ) && !G_GetBotInfoByName( name ) ) ) {
+		trap_SendServerCommand( ent - g_entities, "print \"There's no bot with that name.\n\"" );
+		return qtrue;
+	}
+	trap_Argv( 2, arg, sizeof( arg ) );
+	skill = arg[0] ? atoi( arg ) : 3;
+	skill = skill < 1 ? 1 : skill > 5 ? 5 : skill;
+	trap_Argv( 3, arg, sizeof( arg ) );
+	team = !Q_stricmp( arg, "red" ) ? "red" : !Q_stricmp( arg, "blue" ) ? "blue" : "free";
+	trap_Argv( 4, arg, sizeof( arg ) );
+	delay = atoi( arg );
+	delay = delay < 0 ? 0 : delay > 10000 ? 10000 : delay;
+	trap_SendServerCommand( -1, va( "print \"%s" S_COLOR_WHITE " added a bot\n\"", ent->client->pers.netname ) );
+	trap_SendConsoleCommand( EXEC_APPEND, va( "addbot %s %i %s %i\n", name, skill, team, delay ) );
+	return qtrue;
+}

@@ -544,6 +544,7 @@ void Touch_DoorTrigger( gentity_t *ent, gentity_t *other, trace_t *trace );
 // g_live.c (zerohour: the same file as in minimods, see src/build.sh)
 //
 void G_LiveSwitch( void );
+qboolean G_BotCommand( gentity_t *ent, const char *cmd );
 void G_LiveCountdown( void );
 void G_LiveLoad( void );
 void G_LiveWorld( void );
@@ -566,6 +567,8 @@ void Reached_BinaryMover( gentity_t *ent );
 
 //
 // g_clock.c, g_clockguns.c (zerohour)
+void G_PlayerTrace( trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, int contentmask );
+qboolean G_ClockGentle( gentity_t *ent, gentity_t *other );
 //
 void InitMover( gentity_t *ent );
 void SetMoverState( gentity_t *ent, moverState_t moverState, int time );
@@ -573,8 +576,10 @@ void G_ClockInit( void );
 void G_ClockFrame( void );
 qboolean G_ClockCommand( const char *cmd );
 char *G_ClockSave( void );
+qboolean G_ClockStill( void );
 void G_ClockLoad( int struck, int left );
 void SP_Clock( gentity_t *ent, const char *kind );
+void G_RingBell( gentity_t *attacker );
 void G_AxleDamage( gentity_t *axle, gentity_t *attacker, int damage );
 void G_ClockCrush( gentity_t *ent, gentity_t *other );
 qboolean G_ClockCut( gentity_t *ent, gentity_t *other );

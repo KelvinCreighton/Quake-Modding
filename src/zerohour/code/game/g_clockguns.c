@@ -368,6 +368,9 @@ void G_SpawnBubble( const vec3_t origin ) {
 static float Bubble_Time( const vec3_t org ) {
 	int		i;
 
+	if ( G_ClockStill() ) {
+		return STILL_SLOW;
+	}
 	for ( i = 0 ; i < MAX_BUBBLES ; i++ ) {
 		if ( bubbles[i] && Distance( org, bubbles[i]->s.origin ) < BUBBLE_RADIUS ) {
 			return BUBBLE_SLOW;
@@ -403,7 +406,8 @@ void G_BubbleFrame( void ) {
 			continue;
 		}
 		if ( i < level.maxclients ) {
-			ent->client->ps.stats[STAT_SLOW] = Bubble_Time( ent->client->ps.origin ) < 1;
+			// 2 = the whole clock holds its breath
+			ent->client->ps.stats[STAT_SLOW] = G_ClockStill() ? 2 : Bubble_Time( ent->client->ps.origin ) < 1;
 			continue;
 		}
 		if ( ent->s.eType != ET_MISSILE || ent->s.weapon == WP_COG || ent->freeAfterEvent ) {

@@ -1527,7 +1527,7 @@ BG_TouchJumpPad
 */
 void BG_TouchJumpPad( playerState_t *ps, entityState_t *jumppad ) {
 	vec3_t	angles;
-	float p;
+	float p, h;
 	int effectNum;
 
 	// spectators don't use jump pads
@@ -1558,6 +1558,16 @@ void BG_TouchJumpPad( playerState_t *ps, entityState_t *jumppad ) {
 	ps->jumppad_frame = ps->pmove_framecount;
 	// give the player the velocity from the jumppad
 	VectorCopy( jumppad->origin2, ps->velocity );
+	// zerohour: "land" of the pad is in angles2. Aim there from where this player is
+	if ( jumppad->angles2[2] ) {
+		h = jumppad->origin2[2] * jumppad->origin2[2] - 2 * ps->gravity * ( jumppad->angles2[2] - ps->origin[2] );
+		if ( ps->gravity > 0 && h > 0 ) {
+			h = ( jumppad->origin2[2] + sqrt( h ) ) / ps->gravity;
+			ps->velocity[0] = ( jumppad->angles2[0] - ps->origin[0] ) / h;
+			ps->velocity[1] = ( jumppad->angles2[1] - ps->origin[1] ) / h;
+			ps->pm_flags = ( ps->pm_flags & ~PMF_RING_FLIGHT ) | PMF_PAD_FLIGHT;
+		}
+	}
 }
 
 /*
@@ -1714,4 +1724,23 @@ void BG_PlayerStateToEntityStateExtraPolate( playerState_t *ps, entityState_t *s
 
 	s->loopSound = ps->loopSound;
 	s->generic1 = ps->generic1;
+}
+
+/*
+========================
+BG_VaultSide
+
+The vault doors are solid from the hall only: whoever is behind one, or in the doorway when it
+shuts, can walk out. 0 = outside, 1 = touching the front (let them out if they're in it), 2 = inside.
+The origin of a door is the middle of its front, on the floor when it's shut.
+========================
+*/
+int BG_VaultSide( const vec3_t door, const vec3_t player ) {
+	float	front;
+
+	if ( player[0] < door[0] - 92 || player[0] > door[0] + 92 || player[1] > door[1] + 240 ) {
+		return 0;
+	}
+	front = player[1] + 15 - door[1];
+	return front > 0 ? 2 : front > -8 ? 1 : 0;
 }

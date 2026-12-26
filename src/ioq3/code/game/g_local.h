@@ -452,6 +452,7 @@ void RespawnItem( gentity_t *ent );
 
 // minimods: g_live.c, switching to a new version during a match
 void G_LiveSwitch( void );
+qboolean G_BotCommand( gentity_t *ent, const char *cmd );
 void G_LiveCountdown( void );
 void G_LiveLoad( void );
 void G_LiveWorld( void );

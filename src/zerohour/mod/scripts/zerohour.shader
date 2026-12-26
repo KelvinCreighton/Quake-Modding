@@ -389,3 +389,17 @@ zerohour/cell_bubble
 		tcMod scroll 0 .5
 	}
 }
+
+// the shock waves and the lightning when the clock strikes
+zerohour/wave
+{
+	nopicmip
+	cull disable
+	sort additive
+	{
+		map textures/zerohour/beam.tga
+		blendFunc GL_ONE GL_ONE
+		tcMod scroll -2 0
+		rgbGen vertex
+	}
+}

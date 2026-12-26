@@ -25,7 +25,7 @@
 #define MAX_RINGS			8
 #define SPEED_UP			1300		// ms from standing still to full speed
 #define SLOW_DOWN			700
-#define AXLE_HEALTH			125
+#define AXLE_HEALTH			45
 #define KICK_HEALTH			100			// damage that starts a broken one
 #define REPAIR_TIME			25000
 #define DRONE_WAIT			3500		// ms after it breaks, the drone leaves
@@ -54,7 +54,11 @@ static gentity_t	*rings[MAX_RINGS];
 static int			numRings;
 static int			direction, strikes, nextStrike, lastStrike, lastTick;
 static gentity_t	*clockEnt;
-static int			breakSound, startSound, tickSound, bellSound, mendSound;
+static int			nextToll, tolls;
+static qboolean		wasStill;
+static int			pausedAt, pausedUntil, ringer;	// somebody hit the bell. ringer = client number + 1
+static qboolean		inPause;
+static int			breakSound, startSound, tickSound, bellSound, mendSound, stillSound, boomSound;
 
 void G_ClockInit( void ) {
 	memset( trains, 0, sizeof( trains ) );
@@ -65,14 +69,39 @@ void G_ClockInit( void ) {
 	lastStrike = 0;
 	lastTick = 0;
 	nextStrike = 0;
+	tolls = 0;
+	wasStill = qfalse;
+	pausedAt = pausedUntil = ringer = 0;
+	inPause = qfalse;
 	clockEnt = NULL;
+}
+
+// the last moment before it strikes: time stands still
+qboolean G_ClockStill( void ) {
+	return clockEnt && nextStrike && nextStrike - level.time < STILL_TIME && !level.intermissiontime;
+}
+
+static qboolean Clock_Paused( void ) {
+	return pausedUntil > level.time;
 }
 
 static float Train_Speed( int n, float speed, float dt ) {
 	const train_t	*t = &trains[n];
 	float			want = t->broken || t->jammed > level.time ? 0 : direction, step;
+	qboolean		still = G_ClockStill();
 
-	step = dt * 1000.0f / ( want == 0 ? SLOW_DOWN : SPEED_UP );
+	if ( Clock_Paused() ) {
+		still = qtrue;
+	}
+	if ( still ) {
+		want = 0;
+	} else if ( lastStrike && level.time - lastStrike < WILD_TIME ) {
+		want *= WILD_SPEED;
+	}
+	step = dt * 1000.0f / ( still ? 350 : want == 0 ? SLOW_DOWN : SPEED_UP );
+	if ( fabs( want ) > 1 || fabs( speed ) > 1 ) {
+		step *= 2;
+	}
 	if ( speed < want ) {
 		speed += step;
 		return speed > want ? want : speed;
@@ -104,13 +133,17 @@ static float Clock_Value( const gentity_t *ent, float ahead ) {
 		return ent->clockRate * sin( run * 2 * M_PI / ent->clockPeriod );
 	case CK_HAND:
 		if ( ent->clockRate ) {
-			return 360 * ( 1 - ( nextStrike - level.time - ahead * 1000 ) / (float)STRIKE_TIME );
+			return 360 * ( 1 - ( nextStrike - level.time - ( Clock_Paused() ? 0 : ahead * 1000 ) ) / (float)STRIKE_TIME );
 		}
 		f = g_timelimit.integer > 0 ? g_timelimit.integer * 60000.0f : 900000.0f;
+		if ( Clock_Paused() ) {
+			return 360 * ( pausedAt - level.startTime ) / f;
+		}
 		return 360 * ( level.time + ahead * 1000 - level.startTime ) / f;
 	case CK_BELL:
-		sec = lastStrike ? ( level.time - lastStrike ) * 0.001f + ahead : 99;
-		return sec > 12 ? 0 : 32 * ( 1 - sec / 12 ) * ( 1 - sec / 12 ) * sin( sec * 3.6f );
+		sec = lastStrike > pausedAt ? lastStrike : pausedAt;
+		sec = sec ? ( level.time - sec ) * 0.001f + ahead : 99;
+		return sec > 12 ? 0 : 46 * ( 1 - sec / 12 ) * ( 1 - sec / 12 ) * sin( sec * 3.6f );
 	case CK_VAULT:
 		sec = lastStrike ? ( level.time - lastStrike ) * 0.001f + ahead : 99;
 		f = sec > 1.5f ? 1 : sec / 1.5f;
@@ -222,6 +255,104 @@ void G_AxleDamage( gentity_t *axle, gentity_t *attacker, int damage ) {
 	}
 }
 
+/*
+From G_Damage: a player hits the bell. The clock and all it drives stand still for a while,
+and so does its countdown. What it does to who did that comes in the next frame (Pause_Frame):
+their shot isn't over yet
+*/
+void G_RingBell( gentity_t *attacker ) {
+	if ( !attacker || !attacker->client || attacker->health <= 0 || !nextStrike || level.intermissiontime
+		|| level.time < pausedUntil + ( pausedUntil ? PAUSE_REST : 0 ) ) {
+		return;
+	}
+	// it's about to strike, or just did
+	if ( nextStrike - level.time < 11000 || ( lastStrike && level.time - lastStrike < 8000 ) ) {
+		return;
+	}
+	pausedAt = level.time;
+	pausedUntil = level.time + PAUSE_TIME;
+	ringer = attacker->s.number + 1;
+	inPause = qtrue;
+	Clock_GlobalSound( bellSound );
+	trap_SendServerCommand( -1, va( "print \"%s" S_COLOR_WHITE " rang the bell: the clock stands still\n\"", attacker->client->pers.netname ) );
+}
+
+// the bottom of the tower, on the side where nobody is
+static void Pause_Teleport( gentity_t *ent ) {
+	static vec3_t	spots[] = { { 480, 480, 25 }, { -480, 480, 25 }, { 480, -480, 25 }, { -480, -480, 25 } };
+	vec3_t	angles;
+	int		i, j, best = 0;
+	float	d, near, far = -1;
+
+	for ( i = 0 ; i < ARRAY_LEN( spots ) ; i++ ) {
+		near = 99999;
+		for ( j = 0 ; j < level.maxclients ; j++ ) {
+			if ( !g_entities[j].inuse || g_entities[j].health <= 0 || &g_entities[j] == ent ) {
+				continue;
+			}
+			d = Distance( g_entities[j].client->ps.origin, spots[i] );
+			if ( d < near ) {
+				near = d;
+			}
+		}
+		near += random() * 100;
+		if ( near > far ) {
+			far = near;
+			best = i;
+		}
+	}
+	// looking at the middle
+	VectorSet( angles, -spots[best][0], -spots[best][1], 0 );
+	vectoangles( angles, angles );
+	TeleportPlayer( ent, spots[best], angles );
+	VectorClear( ent->client->ps.velocity );
+}
+
+static void Pause_Frame( void ) {
+	int			i, dt = level.time - level.previousTime;
+	gentity_t	*ent;
+
+	if ( !inPause ) {
+		return;
+	}
+	if ( ringer > 0 && level.time > pausedAt ) {
+		ent = &g_entities[ringer - 1];
+		if ( ent->inuse && ent->client && ent->health > 0 && ent->client->sess.sessionTeam != TEAM_SPECTATOR ) {
+			Pause_Teleport( ent );
+		}
+		ringer = -ringer;
+	}
+	if ( !Clock_Paused() ) {
+		// it goes on. Who stands between the teeth now has the one who rang to thank for it
+		inPause = qfalse;
+		dt -= level.time - pausedUntil;
+		level.startTime += PAUSE_TIME;
+		trap_SetConfigstring( CS_LEVEL_START_TIME, va( "%i", level.startTime ) );
+		for ( i = 0 ; i < MAX_TRAINS ; i++ ) {
+			if ( ringer && !trains[i].broken && !trains[i].jammed ) {
+				trains[i].startedBy = abs( ringer );
+				trains[i].startedTime = level.time;
+			}
+		}
+		Clock_GlobalSound( startSound );
+	}
+	// everything that waits for something waits longer
+	nextStrike += dt;
+	for ( i = 0 ; i < MAX_TRAINS ; i++ ) {
+		if ( trains[i].broken ) {
+			trains[i].broken += dt;
+		}
+		if ( trains[i].jammed ) {
+			trains[i].jammed += dt;
+		}
+	}
+	for ( i = MAX_CLIENTS, ent = &g_entities[i] ; i < level.num_entities ; i++, ent++ ) {
+		if ( ent->inuse && ent->s.eType == ET_ITEM && ent->nextthink > level.previousTime ) {
+			ent->nextthink += dt;
+		}
+	}
+}
+
 static void Drone_FlyTo( gentity_t *d, const vec3_t to ) {
 	vec3_t	dir;
 	float	len;
@@ -316,6 +447,46 @@ void G_ClockCrush( gentity_t *ent, gentity_t *other ) {
 	}
 	by = Train_Killer( ent->clockTrain, other );
 	G_Damage( other, ent, by ? by : ent, NULL, NULL, 1000, DAMAGE_NO_PROTECTION, ent->clock == CK_GEAR ? MOD_GEARS : MOD_CRUSH );
+}
+
+// How players move: like trap_Trace, but out of a shut vault you can always go (BG_VaultSide)
+void G_PlayerTrace( trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, int contentmask ) {
+	gentity_t			*open;
+	gentity_t			*ent;
+	vec3_t				lo, hi;
+	int					i, side, contents;
+
+	open = NULL;
+	contents = 0;
+	if ( start[1] > 800 ) {		// (both are at the north wall)
+		for ( i = MAX_CLIENTS ; i < level.num_entities ; i++ ) {
+			ent = &g_entities[i];
+			if ( ent->clock != CK_VAULT || !ent->inuse ) {
+				continue;
+			}
+			side = BG_VaultSide( ent->r.currentOrigin, start );
+			if ( side == 1 ) {
+				VectorAdd( start, mins, lo );
+				VectorAdd( start, maxs, hi );
+				side = trap_EntityContact( lo, hi, ent ) ? 2 : 0;
+			}
+			if ( side ) {
+				open = ent;
+				contents = ent->r.contents;
+				ent->r.contents = 0;
+				break;
+			}
+		}
+	}
+	trap_Trace( results, start, mins, maxs, end, passEntityNum, contentmask );
+	if ( open ) {
+		open->r.contents = contents;
+	}
+}
+
+// From G_MoverPush: a door that shuts doesn't hurt anybody
+qboolean G_ClockGentle( gentity_t *ent, gentity_t *other ) {
+	return ent->clock == CK_VAULT && other->client;
 }
 
 // From G_MoverPush: in the way of something sharp? qtrue = that was it
@@ -416,9 +587,8 @@ static void Ring_Frame( gentity_t *r ) {
 		ent->client->ps.velocity[0] = ( r->pos1[0] - ent->client->ps.origin[0] ) / ( up + down );
 		ent->client->ps.velocity[1] = ( r->pos1[1] - ent->client->ps.origin[1] ) / ( up + down );
 		ent->client->ps.velocity[2] = up * g;
-		// they can't steer for a moment
-		ent->client->ps.pm_time = 250;
-		ent->client->ps.pm_flags |= PMF_TIME_KNOCKBACK;
+		// they can't steer until they land, or they miss the tower
+		ent->client->ps.pm_flags = ( ent->client->ps.pm_flags & ~PMF_PAD_FLIGHT ) | PMF_RING_FLIGHT;
 		G_AddEvent( ent, EV_JUMP_PAD, 0 );
 	}
 }
@@ -450,12 +620,22 @@ static void Clock_Strike( void ) {
 	clockEnt->s.time2 = lastStrike;
 	clockEnt->s.generic1 = strikes & 1;
 	Clock_GlobalSound( bellSound );
+	Clock_GlobalSound( boomSound );
+	tolls = TOLLS - 1;
+	nextToll = level.time + TOLL_TIME;
 
 	// nobody can stand next to that bell
 	for ( i = 0 ; i < level.maxclients ; i++ ) {
 		ent = &g_entities[i];
-		if ( !ent->inuse || ent->health <= 0 || ent->client->sess.sessionTeam == TEAM_SPECTATOR
-			|| ent->client->ps.origin[2] < CLOCK_ROOF ) {
+		if ( !ent->inuse || ent->health <= 0 || ent->client->sess.sessionTeam == TEAM_SPECTATOR || ent->client->noclip ) {
+			continue;
+		}
+		if ( ent->client->ps.origin[2] < CLOCK_ROOF ) {
+			// the blow goes through the whole tower and lifts everybody off their feet
+			if ( ent->client->ps.groundEntityNum != ENTITYNUM_NONE && ent->client->ps.velocity[2] < 330 ) {
+				ent->client->ps.velocity[2] = 330;
+				ent->client->ps.groundEntityNum = ENTITYNUM_NONE;
+			}
 			continue;
 		}
 		VectorCopy( ent->client->ps.origin, dir );
@@ -488,6 +668,10 @@ qboolean G_ClockCommand( const char *cmd ) {
 
 	if ( !Q_stricmp( cmd, "clockstrike" ) ) {
 		nextStrike = level.time + 10500;
+		return qtrue;
+	}
+	if ( !Q_stricmp( cmd, "clockbell" ) ) {
+		G_RingBell( &g_entities[0] );
 		return qtrue;
 	}
 	if ( !Q_stricmp( cmd, "clockbreak" ) ) {
@@ -524,6 +708,7 @@ void G_ClockFrame( void ) {
 	if ( !nextStrike ) {
 		nextStrike = level.time + STRIKE_TIME;
 	}
+	Pause_Frame();
 	stopped = 0;
 	for ( i = 0, t = trains ; i < MAX_TRAINS ; i++, t++ ) {
 		t->phase += t->speed * dt;
@@ -540,10 +725,19 @@ void G_ClockFrame( void ) {
 			stopped |= 1 << i;
 		}
 	}
+	if ( G_ClockStill() && !wasStill ) {
+		Clock_GlobalSound( stillSound );
+	}
+	wasStill = G_ClockStill();
 	if ( level.time >= nextStrike ) {
 		Clock_Strike();
+	} else if ( tolls && level.time >= nextToll ) {
+		tolls--;
+		nextToll += TOLL_TIME;
+		Clock_GlobalSound( bellSound );
 	}
 	clockEnt->s.time = nextStrike;
+	clockEnt->s.apos.trTime = pausedUntil;
 	clockEnt->s.frame = stopped;
 	left = ( nextStrike - level.time ) / 1000;
 	if ( left < 10 && left != lastTick ) {
@@ -566,7 +760,8 @@ void G_ClockFrame( void ) {
 
 /*QUAKED clock_master (0 .5 .8) (-16 -16 -16) (16 16 16)
 One in the map. It tells the clients about the time: s.time = next strike, s.time2 = last one,
-s.frame = the trains that stand still, s.generic1 = which vault is open
+s.frame = the trains that stand still, s.generic1 = which vault is open,
+s.apos.trTime = the clock stands still until then
 */
 void SP_clock_master( gentity_t *ent ) {
 	clockEnt = ent;
@@ -579,6 +774,8 @@ void SP_clock_master( gentity_t *ent ) {
 	tickSound = G_SoundIndex( "sound/zerohour/tick.wav" );
 	bellSound = G_SoundIndex( "sound/zerohour/bell.wav" );
 	mendSound = G_SoundIndex( "sound/zerohour/mend.wav" );
+	stillSound = G_SoundIndex( "sound/zerohour/still.wav" );
+	boomSound = G_SoundIndex( "sound/zerohour/boom.wav" );
 }
 
 // from SP_func_static
@@ -624,6 +821,13 @@ void SP_Clock( gentity_t *ent, const char *kind ) {
 		if ( trains[ent->clockTrain].drone ) {
 			VectorCopy( ent->s.origin, trains[ent->clockTrain].drone->s.origin2 );
 		}
+	}
+	if ( ent->clock == CK_VAULT ) {
+		ent->s.generic1 = MOVER_VAULT;
+	}
+	if ( ent->clock == CK_BELL ) {
+		ent->takedamage = qtrue;
+		ent->s.generic1 = MOVER_BELL;
 	}
 	if ( ent->clock == CK_GEAR ) {
 		// where it starts

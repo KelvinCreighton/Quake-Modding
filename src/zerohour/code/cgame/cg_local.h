@@ -1766,6 +1766,7 @@ void		CG_Cog( centity_t *cent );
 void		CG_BubbleShot( centity_t *cent );
 void		CG_Bubble( centity_t *cent );
 void		CG_AddClock( void );
+void		CG_ClockShake( vec3_t origin, vec3_t angles );
 void		CG_DrawClock( void );
 const float	*CG_Conveyor( int entityNum );
 float		CG_LavaTop( const vec3_t p );
