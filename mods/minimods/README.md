@@ -20,7 +20,7 @@ setting (a *cvar*) that you can change in the console (press `~`).
 | Swing grapple   | (always on)     |         | Quake's unused grappling hook (weapon 10, key `0`), turned into a swinging rope. Hold fire: a web strand shoots out and sticks to the wall, floor, ceiling or moving platform you aim at (up to 2000 units away; not to the sky). It tugs you off your feet and then you swing; the movement keys push you along. Let go of fire (or change weapon) and you fly on with the speed you had. It also catches players, even if you miss by a bit (`SWING_CATCH`): they're jerked off their feet and reeled in until they're right in front of you, while you can walk about, and they can't get away until you let go, they die or they teleport (`SWING_REEL`, `G_HookPullPlayer()` in `game/g_weapon.c`). No ammo needed. Only as a pickup, on `mm_t6copy`. Tuning: `SWING_*` in `game/bg_public.h`, code: `PM_SwingMove()` in `game/bg_pmove.c`. |
 | Stacking teleporters | (always on) | | You can pick up more personal teleporters while holding one; each use ("use item" key, normally Enter) spends one ("x3" next to the icon shows how many). To make everyone spawn with some: `SPAWN_TELEPORTS` in `bg_public.h`. |
 | BFG recoil      | (always on)     |         | Every BFG shot pushes you backwards and jerks your view up (your aim doesn't move). In the air you fly back further, and shooting down lifts you a bit. Tuning: `BFG_RECOIL*` in `bg_public.h`. |
-| Fast rockets    | (always on)     |         | The rocket launcher fires a rocket every 0.27 seconds, 3 times as fast as in Quake 3 (`ROCKET_FIRE_TIME` in `bg_public.h`). |
+| Fast rockets    | (always on)     |         | The rocket launcher fires a rocket every 0.36 seconds, 2.25 times as fast as in Quake 3 (`ROCKET_FIRE_TIME` in `bg_public.h`). |
 | Guided rockets  | `mm_guided`     | 1 (on)  | Your rocket launcher rockets steer to where you point the mouse, all of them at once. They turn gradually (at most 150 degrees per second), so they lag behind the mouse, then follow the line you are pointing along. They fly straight on while you are dead or frozen. MIRV rockets are not guided. Tuning: `GUIDED_*` in `game/bg_public.h`, code: `G_GuideRocket()` in `game/g_missile.c`. |
 | Black hole BFG  | `mm_blackhole`  | 1 (on)  | BFG balls fly at half speed (1000 instead of 2000) and pull every player towards them while they fly, by the inverse square law: twice as close = 4 times the pull (875 units/s² at 200 units, about normal gravity; capped at 3000 right next to it; nothing past 1200 units). Strong pulls switch off floor friction so you actually slide in. The shooter only gets pulled 0.6 s after firing. **Crouch** (`c`) to brace yourself: only half the pull, but you move at a quarter of running speed, turn slowly (`CROUCH_TURN` in `bg_public.h`, 35% mouse speed) and can't shoot (also when there's no black hole around). You can only crouch on the ground and while you're not shooting. It works in the air too. Falling and jumping stay normal, and bots don't use it. Setting: `BRACE_PULL`. Settings: `BLACKHOLE_*` in `bg_public.h`; code: `G_BlackHolePull()` in `g_missile.c`. |
 | Drop all        | `mm_dropall`    | 1 (on)  | When you die you drop every weapon you carry (not just the one in your hand), spread in a circle. Each keeps exactly the ammo you had, so an empty gun is still empty when picked up. Gauntlet and machine gun don't drop (everyone spawns with those). Your personal teleporters drop too, as one pickup carrying all of them. Off = normal Quake 3 (only the weapon in your hand, with default ammo). |
@@ -165,6 +165,19 @@ the key `"guns" "weapon_a weapon_b ..."` (up to 8), or any other item the key
 is not committed: copy that file to other computers yourself. To change which
 guns go where, edit `THEMES` in the script (`MEGA` for the walled rooms).
 
+## Portals on the lower levels
+
+In the middle of the back edge of each lower level is a teleporter to the lower level of
+the other base, like the ones in q3ctf4 (blue in the south, red in the north). They can't break. Code:
+`portals()` in `src/maps/mm_t6copy.py`.
+
+## Breakable map: explosions
+
+Explosions break the map too. In % of what the lightning gun breaks in a second (about 100
+pieces): rockets, mines and spiders 3.125, the MIRV 3.125 where it splits and 0.625 for each
+small rocket, the BFG 1.25 (parts of a piece are a chance of one). Twice that with quad damage. Settings: `*_BREAK` in `game/bg_public.h`,
+code: `G_BreakBlast()` in `game/g_break.c`.
+
 ## Breakable map: the lightning gun
 
 On `mm_t6copy` the lightning gun breaks the map where it hits: pillars, floors, walls,
@@ -172,14 +185,17 @@ railings, lamps. What isn't connected to the rest any more falls down (cut throu
 pillar and its top tips over), hurts whoever is under it and shatters. Moving platforms,
 the crusher, buttons, doors and the two skull lights can't break. A jump pad that has
 lost a third of its surface doesn't work until it's repaired. The gun reaches across the
-whole map (`LIGHTNING_RANGE`). `mm_break 0` turns it all off.
+whole map (`LIGHTNING_RANGE`), and every hit breaks up to 5 pieces (`BREAK_EXTRA`,
+`BREAK_SPREAD` in `game/g_break.c`). `mm_break 0` turns it all off.
 
 The skull lights next to the crusher repair the map with green lasers from their eyes,
 piece by piece, starting 10 seconds after a section was last hit (`mm_repairwait`, in
 seconds, 0 = they never repair). They don't build right next to a player, so nobody gets
-locked in. Speed: `SKULL_FIX` in `game/g_skull.c`.
+locked in. The two work in different places (`BREAK_APART` in `game/g_break.c`); when only
+one spot is broken, they start at opposite ends of it. Speed: `SKULL_FIX` in `game/g_skull.c`.
+A laser that passes over a player heals them: 50 health per second, up to 100 (`SKULL_HEAL`).
 
-At most 56 of the 185 sections can be broken at the same
+At most 72 of the 185 sections can be broken at the same
 time; after that the one left alone for longest is repaired.
 
 How it works: Quake can't change a map, but it can hide a "brush entity".

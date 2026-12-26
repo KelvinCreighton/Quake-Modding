@@ -1,15 +1,16 @@
 // minimods: the breakable map, server side (see bg_break.h).
 //
-// The lightning gun knocks pieces out of the map where it hits. What isn't
+// The lightning gun and explosions knock pieces out of the map. What isn't
 // connected to the rest any more falls down. The skulls (g_skull.c) put it back,
 // piece by piece, starting mm_repairwait seconds after the last hit.
 
 #include "g_local.h"
 #include "bg_break.h"
 
-#define BREAK_HITS			2			// shots of the lightning gun for one piece
+#define BREAK_HITS			1			// shots of the lightning gun for one piece
 #define BREAK_CRACK			0.6f		// chance that a piece takes a neighbour halfway with it
-#define BREAK_SPREAD		13			// the beam also hits pieces this close to where it lands
+#define BREAK_EXTRA			4			// every piece takes this many others with it (twice that with quad damage)...
+#define BREAK_SPREAD		44			// ...this close to where the beam lands
 #define BREAK_SEND			6			// most config strings per frame: more at once and players lose the connection
 #define BREAK_FALL_MAX		900			// bigger parts than this don't fall
 #define BREAK_FALLS			8
@@ -18,7 +19,15 @@
 #define BREAK_FALL_DAMAGE	40			// and more for every piece
 #define BREAK_HEAL			120000		// ms, on a map without skulls: then a whole section is back at once
 #define BREAK_ROOM			56			// no repairs this close to a player: that would lock them in
+#define BREAK_APART			160			// the skulls work at least this far from each other, if they can
 #define GRAVITY				DEFAULT_GRAVITY
+
+#define BREAK_SECOND		100			// pieces: what the lightning gun breaks in a second (20 shots of 1 + BREAK_EXTRA)
+#define BLAST_PIECES		60			// most for one explosion
+#define BLAST_NEAR			8			// how far an explosion reaches: this...
+#define BLAST_SIZE			22			// ...and this times the cube root of the number of pieces
+#define BLAST_FRAME			4			// most explosions in one frame
+#define MAX_BLASTS			128
 
 #define PAD_GRID			5			// points on a jump pad, in both directions
 #define MAX_PADS			48
@@ -31,6 +40,15 @@ typedef struct {
 	int			pieces;
 	gentity_t	*attacker;
 } breakFall_t;
+
+typedef struct {
+	vec3_t		origin;
+	gentity_t	*attacker;
+	int			pieces;
+} breakBlast_t;
+
+static breakBlast_t	blasts[MAX_BLASTS];		// a queue
+static int			firstBlast, numBlasts;
 
 static qboolean		breakable;
 static gentity_t	*sections[BRK_CHUNKS];
@@ -86,7 +104,7 @@ void G_BreakInit( void ) {
 	memset( falls, 0, sizeof( falls ) );
 	memset( seenPiece, 0, sizeof( seenPiece ) );
 	memset( seenComp, 0, sizeof( seenComp ) );
-	seenStamp = nextDirty = fallId = numPads = 0;
+	seenStamp = nextDirty = fallId = numPads = firstBlast = numBlasts = 0;
 	padsKnown = qfalse;
 	shotChunk = -1;
 	trap_Cvar_VariableStringBuffer( "mapname", map, sizeof( map ) );
@@ -547,61 +565,85 @@ static void G_BreakLand( breakFall_t *f ) {
 
 /*
 ============
-G_BreakRemove
+G_BreakTake
 
-This piece is gone. Whatever it held up falls.
+This piece is gone. What touched it goes in "around", which holds "num" already.
 ============
 */
-static void G_BreakRemove( int c, int piece, vec3_t dir, gentity_t *attacker ) {
-	vec3_t		mins, maxs, mid;
+static int G_BreakTake( int c, int piece, int *around, int num, int max ) {
+	vec3_t		mins, maxs;
 	brkPiece_t	*p;
 	brkLink_t	*l;
-	int			i, k, again, num, list[64];
+	int			i;
 	unsigned short	*near;
 
 	BG_BreakBounds( c, piece, mins, maxs );
-	for ( k = 0 ; k < 3 ; k++ ) {
-		mid[k] = ( mins[k] + maxs[k] ) * 0.5f;
-	}
 	brk.alive[c][piece] = 0;
 	lastHit[c] = level.time;
 	dirty[c] = 1;
 
 	// next to another section: that one has to show what's inside too
 	l = links + brk.chunk[c].firstLink;
-	num = 0;
 	for ( i = 0 ; i < brk.chunk[c].numLinks ; i++, l++ ) {
 		if ( l->piece == piece ) {
 			if ( brk.state[l->other >> 8] == BRK_WHOLE ) {
 				G_BreakOpen( l->other >> 8 );
 			}
-			if ( num < ARRAY_LEN( list ) ) {
-				list[num++] = l->other;
+			if ( num < max ) {
+				around[num++] = l->other;
 			}
 		}
 	}
 	p = BRK_PIECE( brk.col[c] ) + piece;		// (opening another one doesn't move it, repairing one does)
 	near = BRK_NEAR( brk.col[c] ) + p->firstNear;
-	for ( i = 0 ; i < p->numNear && num < ARRAY_LEN( list ) ; i++ ) {
+	for ( i = 0 ; i < p->numNear && num < max ; i++ ) {
 		if ( near[i] >> 8 == c ) {
-			list[num++] = near[i];
+			around[num++] = near[i];
 			if ( random() < BREAK_CRACK && hits[c][near[i] & 255] < BREAK_HITS - 1 ) {
 				hits[c][near[i] & 255]++;		// cracks run into the pieces around it
 			}
 		}
 	}
 	G_BreakLoosen( mins, maxs );
+	return num;
+}
+
+/*
+============
+G_BreakRemove
+
+These pieces are gone. Whatever they held up falls.
+============
+*/
+static void G_BreakRemove( const int *codes, int numCodes, vec3_t dir, gentity_t *attacker ) {
+	static int	around[2048];
+	int			i, k, c, n, again, opened, num;
+	vec3_t		mid;
+
+	if ( !numCodes ) {
+		return;
+	}
+	G_BreakCodeMiddle( codes[0], mid );
+	for ( i = 0 ; i < numCodes ; i++ ) {
+		lastHit[codes[i] >> 8] = level.time;		// so none of these is repaired to make room for another
+	}
+	num = 0;
+	for ( i = 0 ; i < numCodes ; i++ ) {
+		c = codes[i] >> 8;
+		if ( brk.state[c] == BRK_BROKEN && brk.alive[c][codes[i] & 255] ) {
+			num = G_BreakTake( c, codes[i] & 255, around, num, ARRAY_LEN( around ) );
+		}
+	}
 
 	firstStamp = seenStamp + 1;
 	for ( i = 0 ; i < num ; i++ ) {
-		k = list[i];
+		k = around[i];
 		if ( brk.state[k >> 8] != BRK_BROKEN || !brk.alive[k >> 8][k & 255] ) {
 			continue;
 		}
 		for ( again = 0 ; again < 40 && G_BreakLoose( k ) ; again++ ) {
 			// whole sections in it have to be in pieces first: then look again
-			int		n, opened = 0;
-
+			opened = 0;
 			for ( n = 0 ; n < numNodes ; n++ ) {
 				if ( nodes[n] >= NODE_COMP ) {
 					if ( !G_BreakOpen( G_BreakCompChunk( nodes[n] - NODE_COMP ) ) ) {
@@ -616,19 +658,21 @@ static void G_BreakRemove( int c, int piece, vec3_t dir, gentity_t *attacker ) {
 			}
 			if ( opened ) {
 				firstStamp = seenStamp + 1;
-			}
-			if ( !opened ) {
+			} else {
 				G_BreakFall( mid, dir, attacker );
 				break;
 			}
 		}
 	}
 	G_BreakPads();
-	if ( brk.state[c] == BRK_BROKEN ) {
-		for ( k = 0 ; k < brk.chunk[c].numPieces && !brk.alive[c][k] ; k++ ) {
-		}
-		if ( k == brk.chunk[c].numPieces ) {
-			BG_BreakClose( c, BRK_GONE );
+	for ( i = 0 ; i < numCodes ; i++ ) {
+		c = codes[i] >> 8;
+		if ( brk.state[c] == BRK_BROKEN ) {
+			for ( k = 0 ; k < brk.chunk[c].numPieces && !brk.alive[c][k] ; k++ ) {
+			}
+			if ( k == brk.chunk[c].numPieces ) {
+				BG_BreakClose( c, BRK_GONE );
+			}
 		}
 	}
 }
@@ -641,7 +685,7 @@ The lightning gun hit something: call this right after the trap_Trace that found
 ============
 */
 void G_BreakShot( const vec3_t point, vec3_t dir, gentity_t *attacker, int power ) {
-	int			c = shotChunk, piece = shotPiece, i;
+	int			c = shotChunk, piece = shotPiece, i, extra, num, codes[16];
 	vec3_t		p, lo, hi;
 	float		d, best, a;
 
@@ -675,31 +719,152 @@ void G_BreakShot( const vec3_t point, vec3_t dir, gentity_t *attacker, int power
 	lastHit[c] = level.time;
 	hits[c][piece] += power;
 	if ( hits[c][piece] >= BREAK_HITS ) {
-		G_BreakRemove( c, piece, dir, attacker );
-		// one more, close to it: a beam makes a hole that you can see through
-		best = BREAK_SPREAD * BREAK_SPREAD;
-		piece = -1;
-		for ( i = 0 ; brk.state[c] == BRK_BROKEN && i < brk.chunk[c].numPieces ; i++ ) {
-			int		k;
+		// more, close to it: the beam makes a hole that you can walk through
+		codes[0] = BRK_CODE( c, piece );
+		num = 1;
+		for ( extra = BREAK_EXTRA * power ; extra > 0 && num < ARRAY_LEN( codes ) ; extra-- ) {
+			best = BREAK_SPREAD * BREAK_SPREAD;
+			piece = -1;
+			for ( i = 0 ; i < brk.chunk[c].numPieces ; i++ ) {
+				int		k;
 
-			if ( !brk.alive[c][i] || hits[c][i] + power < BREAK_HITS ) {
+				if ( !brk.alive[c][i] || hits[c][i] + power < BREAK_HITS ) {
+					continue;
+				}
+				for ( k = 0 ; k < num && codes[k] != BRK_CODE( c, i ) ; k++ ) {
+				}
+				if ( k < num ) {
+					continue;
+				}
+				BG_BreakBounds( c, i, lo, hi );
+				d = 0;
+				for ( k = 0 ; k < 3 ; k++ ) {
+					a = point[k] < lo[k] ? lo[k] - point[k] : point[k] > hi[k] ? point[k] - hi[k] : 0;
+					d += a * a;
+				}
+				if ( d < best ) {
+					best = d;
+					piece = i;
+				}
+			}
+			if ( piece < 0 ) {
+				break;
+			}
+			codes[num++] = BRK_CODE( c, piece );
+		}
+		G_BreakRemove( codes, num, dir, attacker );
+	}
+}
+
+// ------------------------------------------------------------ explosions
+
+/*
+============
+G_BreakBlast
+
+Something exploded here. "percent" of what the lightning gun breaks in a second.
+Not right away: mines can set off each other, and a MIRV has 36 explosions at once.
+============
+*/
+void G_BreakBlast( const vec3_t origin, gentity_t *attacker, float percent ) {
+	breakBlast_t	*b;
+	float			pieces = percent * BREAK_SECOND / 100;
+
+	if ( !breakable || !mm_break.integer || numBlasts == MAX_BLASTS || percent <= 0 ) {
+		return;
+	}
+	if ( attacker && attacker->client && attacker->client->ps.powerups[PW_QUAD] > level.time ) {
+		pieces *= 2;
+	}
+	// 3.125 pieces: 3, and sometimes 4
+	if ( random() < pieces - (int)pieces ) {
+		pieces += 1;
+	}
+	if ( pieces < 1 ) {
+		return;
+	}
+	b = &blasts[( firstBlast + numBlasts++ ) % MAX_BLASTS];
+	VectorCopy( origin, b->origin );
+	b->attacker = attacker && attacker->client ? attacker : NULL;
+	b->pieces = pieces;
+	if ( b->pieces > BLAST_PIECES ) {
+		b->pieces = BLAST_PIECES;
+	}
+}
+
+static void G_BreakRunBlast( breakBlast_t *b ) {
+	int			codes[BLAST_PIECES];
+	float		range[BLAST_PIECES];
+	int			c, i, k, num;
+	float		radius, d;
+	vec3_t		lo, hi, mid, dir;
+
+	// a hole of about that many pieces, and a bit more: some of it is air
+	for ( radius = 1 ; radius * radius * radius < b->pieces ; radius += 0.1f ) {
+	}
+	radius = BLAST_NEAR + BLAST_SIZE * radius;		// (the cube root; there's no pow() in here)
+	num = 0;
+	for ( c = 0 ; c < brk.numChunks ; c++ ) {
+		for ( i = 0 ; i < 3 ; i++ ) {
+			if ( b->origin[i] + radius < brk.chunk[c].mins[i] || b->origin[i] - radius > brk.chunk[c].maxs[i] ) {
+				break;
+			}
+		}
+		if ( i < 3 || brk.state[c] == BRK_GONE ) {
+			continue;
+		}
+		if ( brk.state[c] == BRK_WHOLE ) {
+			// is it really that close, or only its box?
+			for ( i = 0 ; i < 3 ; i++ ) {
+				lo[i] = b->origin[i] - radius * 0.6f;
+				hi[i] = b->origin[i] + radius * 0.6f;
+			}
+			if ( !sections[c] || !trap_EntityContact( lo, hi, sections[c] ) || !G_BreakOpen( c ) ) {
+				continue;
+			}
+		}
+		for ( i = 0 ; i < brk.chunk[c].numPieces ; i++ ) {
+			if ( !brk.alive[c][i] ) {
 				continue;
 			}
 			BG_BreakBounds( c, i, lo, hi );
 			d = 0;
 			for ( k = 0 ; k < 3 ; k++ ) {
-				a = point[k] < lo[k] ? lo[k] - point[k] : point[k] > hi[k] ? point[k] - hi[k] : 0;
+				float	a = b->origin[k] < lo[k] ? lo[k] - b->origin[k] : b->origin[k] > hi[k] ? b->origin[k] - hi[k] : 0;
+
 				d += a * a;
+				mid[k] = ( lo[k] + hi[k] ) * 0.5f;
 			}
-			if ( d < best ) {
-				best = d;
-				piece = i;
+			if ( d > radius * radius ) {
+				continue;
 			}
-		}
-		if ( piece >= 0 ) {
-			G_BreakRemove( c, piece, dir, attacker );
+			d += DistanceSquared( mid, b->origin ) * 0.5f;
+			if ( num == b->pieces && d >= range[num - 1] ) {
+				continue;
+			}
+			// the closest ones, in order
+			k = num < b->pieces ? num++ : num - 1;
+			for ( ; k > 0 && range[k - 1] > d ; k-- ) {
+				range[k] = range[k - 1];
+				codes[k] = codes[k - 1];
+			}
+			range[k] = d;
+			codes[k] = BRK_CODE( c, i );
 		}
 	}
+	// (making room for a section can have repaired another one)
+	for ( i = k = 0 ; i < num ; i++ ) {
+		if ( brk.state[codes[i] >> 8] == BRK_BROKEN ) {
+			codes[k++] = codes[i];
+		}
+	}
+	if ( !k ) {
+		return;
+	}
+	G_BreakCodeMiddle( codes[k / 2], mid );
+	VectorSubtract( mid, b->origin, dir );
+	VectorNormalize( dir );
+	G_BreakRemove( codes, k, dir, b->attacker && b->attacker->inuse && b->attacker->client ? b->attacker : NULL );
 }
 
 // ------------------------------------------------------------ repairs (g_skull.c)
@@ -752,9 +917,11 @@ G_BreakToFixIn
 
 The missing piece of section c that's closest to "near" and touches something that's
 still there: repairs grow, nothing hangs in the air. "loose": any missing piece will do.
+"other" is where the other skull works: stay away from there ("apart"), or else take
+the piece that's furthest from it.
 ============
 */
-static int G_BreakToFixIn( int c, const vec3_t near, int avoid, qboolean loose, qboolean *blocked ) {
+static int G_BreakToFixIn( int c, const vec3_t near, int avoid, const float *other, qboolean apart, qboolean loose, qboolean *blocked ) {
 	static byte		touches[BRK_PIECES];
 	int				i, k, best;
 	brkLink_t		*l;
@@ -796,6 +963,12 @@ static int G_BreakToFixIn( int c, const vec3_t near, int avoid, qboolean loose, 
 		}
 		G_BreakCodeMiddle( BRK_CODE( c, i ), mid );
 		d = DistanceSquared( mid, near );
+		if ( other && apart && DistanceSquared( mid, other ) < BREAK_APART * BREAK_APART ) {
+			continue;
+		}
+		if ( other && !apart ) {
+			d = -DistanceSquared( mid, other );
+		}
 		if ( best >= 0 && d >= bestDist ) {
 			continue;
 		}
@@ -813,19 +986,21 @@ static int G_BreakToFixIn( int c, const vec3_t near, int avoid, qboolean loose, 
 ============
 G_BreakToFix
 
-Something to repair, in the section closest to "near". "avoid" is what the other eye does.
+Something to repair, in the section closest to "near". "avoid" is what the other eye does,
+"other" where the other skull works (NULL: nowhere).
 ============
 */
-qboolean G_BreakToFix( const vec3_t near, int avoid, int *code ) {
+qboolean G_BreakToFix( const vec3_t near, int avoid, const float *other, int *code ) {
 	static byte	done[BRK_CHUNKS];
-	int			c, i, best, loose;
+	int			c, i, best, pass;
 	float		d, a, bestDist;
 	qboolean	blocked = qfalse;
 
 	if ( !breakable || mm_repairwait.integer <= 0 ) {
 		return qfalse;
 	}
-	for ( loose = 0 ; loose < 2 && !blocked ; loose++ ) {
+	// away from the other skull; then anywhere; then also what isn't connected to anything
+	for ( pass = other ? 0 : 1 ; pass < 3 && ( pass < 2 || !blocked ) ; pass++ ) {
 		memset( done, 0, sizeof( done ) );
 		while ( 1 ) {
 			best = -1;
@@ -840,6 +1015,13 @@ qboolean G_BreakToFix( const vec3_t near, int avoid, int *code ) {
 						: near[i] > brk.chunk[c].maxs[i] ? near[i] - brk.chunk[c].maxs[i] : 0;
 					d += a * a;
 				}
+				if ( other && pass == 1 ) {
+					// nothing away from the other skull: the section that's furthest from it
+					for ( i = 0, d = 0 ; i < 3 ; i++ ) {
+						a = ( brk.chunk[c].mins[i] + brk.chunk[c].maxs[i] ) * 0.5f - other[i];
+						d -= a * a;
+					}
+				}
 				if ( best < 0 || d < bestDist ) {
 					best = c;
 					bestDist = d;
@@ -849,7 +1031,7 @@ qboolean G_BreakToFix( const vec3_t near, int avoid, int *code ) {
 				break;
 			}
 			done[best] = 1;
-			i = G_BreakToFixIn( best, near, avoid, loose, &blocked );
+			i = G_BreakToFixIn( best, near, avoid, other, pass == 0, pass == 2, &blocked );
 			if ( i >= 0 ) {
 				*code = i;
 				return qtrue;
@@ -910,6 +1092,13 @@ void G_BreakFrame( void ) {
 		if ( falls[i].time && level.time >= falls[i].time ) {
 			G_BreakLand( &falls[i] );
 		}
+	}
+	for ( i = 0 ; i < BLAST_FRAME && numBlasts > 0 ; i++ ) {
+		breakBlast_t	b = blasts[firstBlast];
+
+		firstBlast = ( firstBlast + 1 ) % MAX_BLASTS;
+		numBlasts--;
+		G_BreakRunBlast( &b );
 	}
 	if ( level.time >= nextHeal || nextHeal > level.time + 1000 ) {
 		nextHeal = level.time + 250;

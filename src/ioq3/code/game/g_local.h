@@ -590,7 +590,7 @@ qboolean CheckGauntletAttack( gentity_t *ent );
 // g_break.c (minimods: the breakable map)
 void G_BreakInit( void );
 void G_BreakFrame( void );
-qboolean G_BreakToFix( const vec3_t near, int avoid, int *code );
+qboolean G_BreakToFix( const vec3_t near, int avoid, const float *other, int *code );
 qboolean G_BreakCanFix( int code );
 void G_BreakFix( int code );
 void G_BreakCodeMiddle( int code, vec3_t mid );
@@ -598,6 +598,7 @@ void G_SkullInit( void );
 void G_SkullFrame( void );
 int G_SkullCount( void );
 void G_BreakShot( const vec3_t point, vec3_t dir, gentity_t *attacker, int power );
+void G_BreakBlast( const vec3_t origin, gentity_t *attacker, float percent );
 void G_BreakSave( void (*put)( const char *text ) );
 void G_BreakLoad( int pieces, int chunk, const char *text );
 

@@ -10,6 +10,9 @@
 #define SKULL_TURN		130			// degrees per second, to where it's needed
 #define SKULL_LOOK		24			// when there's nothing to do
 #define SKULL_AIM		7			// degrees: close enough to shoot
+#define SKULL_HEAL		5			// health for a player in a laser...
+#define SKULL_HEAL_TIME	100			// ...every this many ms, up to the usual 100
+#define SKULL_WIDE		10			// how far from the player still counts
 
 typedef struct {
 	gentity_t	*ent;
@@ -21,9 +24,12 @@ typedef struct {
 
 static skull_t	skulls[MAX_SKULLS];
 static int		numSkulls, skullTime;
+static int		healTime[MAX_CLIENTS], healSound[MAX_CLIENTS];
 
 void G_SkullInit( void ) {
 	numSkulls = skullTime = 0;
+	memset( healTime, 0, sizeof( healTime ) );
+	memset( healSound, 0, sizeof( healSound ) );
 }
 
 int G_SkullCount( void ) {
@@ -67,7 +73,89 @@ static float G_SkullStep( float from, float to, float most ) {
 	return AngleMod( from + d );
 }
 
+// where another skull is busy, NULL if none is
+static const float *G_SkullOther( const skull_t *s ) {
+	static vec3_t	spot;
+	int				i, k;
+
+	for ( i = 0 ; i < numSkulls ; i++ ) {
+		for ( k = 0 ; k < 2 && s != &skulls[i] ; k++ ) {
+			if ( skulls[i].code[k] >= 0 ) {
+				VectorCopy( skulls[i].last, spot );
+				G_BreakCodeMiddle( skulls[i].code[k], spot );
+				return spot;
+			}
+		}
+	}
+	return NULL;
+}
+
+// does the line go through this player?
+static qboolean G_SkullTouches( const vec3_t from, const vec3_t to, const gentity_t *ent ) {
+	float	first = 0, last = 1, d, a, b, lo, hi;
+	int		i;
+
+	for ( i = 0 ; i < 3 ; i++ ) {
+		lo = ent->r.currentOrigin[i] + ent->r.mins[i] - SKULL_WIDE;
+		hi = ent->r.currentOrigin[i] + ent->r.maxs[i] + SKULL_WIDE;
+		d = to[i] - from[i];
+		if ( fabs( d ) < 0.01f ) {
+			if ( from[i] < lo || from[i] > hi ) {
+				return qfalse;
+			}
+			continue;
+		}
+		a = ( lo - from[i] ) / d;
+		b = ( hi - from[i] ) / d;
+		if ( a > b ) {
+			d = a;
+			a = b;
+			b = d;
+		}
+		if ( a > first ) {
+			first = a;
+		}
+		if ( b < last ) {
+			last = b;
+		}
+	}
+	return first <= last;
+}
+
+// the lasers heal the players they pass over
+static void G_SkullHeal( const gentity_t *skull ) {
+	int			i, max;
+	gentity_t	*ent;
+
+	for ( i = 0, ent = g_entities ; i < level.maxclients ; i++, ent++ ) {
+		if ( !ent->inuse || !ent->client || ent->client->pers.connected != CON_CONNECTED
+			|| ent->client->sess.sessionTeam == TEAM_SPECTATOR || ent->health <= 0
+			|| ent->client->ps.pm_type != PM_NORMAL ) {
+			continue;
+		}
+		max = ent->client->ps.stats[STAT_MAX_HEALTH];
+		if ( ent->health >= max || ( level.time >= healTime[i] - SKULL_HEAL_TIME && level.time < healTime[i] ) ) {
+			continue;
+		}
+		if ( !G_SkullTouches( skull->r.currentOrigin, skull->s.origin2, ent )
+			&& !G_SkullTouches( skull->r.currentOrigin, skull->s.angles2, ent ) ) {
+			continue;
+		}
+		healTime[i] = level.time + SKULL_HEAL_TIME;
+		ent->health += SKULL_HEAL;
+		if ( ent->health > max ) {
+			ent->health = max;
+		}
+		ent->client->ps.stats[STAT_HEALTH] = ent->health;
+		if ( level.time >= healSound[i] || healSound[i] > level.time + 1000 ) {
+			healSound[i] = level.time + 1000;
+			G_AddEvent( ent, EV_POWERUP_REGEN, 0 );
+		}
+	}
+}
+
 static void G_SkullRun( skull_t *s, float seconds ) {
+	const float	*other;
 	gentity_t	*ent = s->ent;
 	vec3_t		dir, angles, a, b;
 	int			i;
@@ -89,9 +177,10 @@ static void G_SkullRun( skull_t *s, float seconds ) {
 		}
 	}
 	if ( s->code[0] < 0 && s->code[1] < 0 && ( ent->s.generic1 || level.time >= s->next ) ) {
-		if ( G_BreakToFix( s->last, -1, &s->code[0] ) ) {
+		other = G_SkullOther( s );
+		if ( G_BreakToFix( s->last, -1, other, &s->code[0] ) ) {
 			G_BreakCodeMiddle( s->code[0], a );
-			G_BreakToFix( a, s->code[0], &s->code[1] );
+			G_BreakToFix( a, s->code[0], other, &s->code[1] );
 		}
 		s->next = level.time + ( s->code[0] >= 0 ? SKULL_FIX : 500 );
 	}
@@ -130,6 +219,9 @@ static void G_SkullRun( skull_t *s, float seconds ) {
 			ent->s.generic1 = 0;
 			s->next = level.time + SKULL_FIX;
 		}
+	}
+	if ( ent->s.generic1 ) {
+		G_SkullHeal( ent );
 	}
 	ent->s.loopSound = ent->s.generic1 ? ent->noise_index : 0;
 	VectorSet( ent->s.apos.trBase, s->pitch, s->yaw, 0 );

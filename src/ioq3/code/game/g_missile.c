@@ -128,6 +128,20 @@ qboolean G_SmokeBetween( const vec3_t a, const vec3_t b ) {
 	return qfalse;
 }
 
+// minimods: a missile exploded, the map breaks
+static void G_MissileBreak( gentity_t *ent ) {
+	float	percent;
+
+	switch ( ent->s.weapon ) {
+	case WP_ROCKET_LAUNCHER:	percent = ROCKET_BREAK; break;
+	case WP_MINES:				percent = MINE_BREAK; break;
+	case WP_BFG:				percent = BFG_BREAK; break;
+	case WP_MIRV:				percent = ent->s.generic1 ? MIRV_MINI_BREAK : MIRV_BREAK; break;
+	default:					return;
+	}
+	G_BreakBlast( ent->r.currentOrigin, ent->parent, percent );
+}
+
 /*
 ================
 G_ExplodeMissile
@@ -166,6 +180,7 @@ void G_ExplodeMissile( gentity_t *ent ) {
 		}
 	}
 
+	G_MissileBreak( ent );
 	trap_LinkEntity( ent );
 }
 
@@ -557,6 +572,7 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 		}
 	}
 
+	G_MissileBreak( ent );
 	trap_LinkEntity( ent );
 }
 

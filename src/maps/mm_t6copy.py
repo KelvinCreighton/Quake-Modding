@@ -62,6 +62,33 @@ def write_skull(path, surfaces):
             f.write(struct.pack("<%di" % len(idx), *idx))
 
 
+def write_obj(path, surfaces):
+    lines, nv = ["# id's q3tourney6 decorations, rebuilt from your pak0 (never commit)"], 0
+    for sh, verts, idx in surfaces:
+        lines.append("usemtl " + sh)
+        # the .obj loader treats y as up and turns (x, y, z) into (x, -z, y),
+        # so write (x, z, -y) to get the original orientation back
+        for v in verts:
+            lines.append("v %f %f %f" % (v[0], v[2], -v[1]))
+            lines.append("vt %f %f" % (v[3], 1.0 - v[4]))
+            lines.append("vn %f %f %f" % (v[7], v[9], -v[8]))
+        for k in range(0, len(idx), 3):
+            a, b, c = (nv + idx[k + j] + 1 for j in range(3))
+            lines.append("f %d/%d/%d %d/%d/%d %d/%d/%d" % (a, a, a, c, c, c, b, b, b))
+        nv += len(verts)
+    open(path, "w").write("\n".join(lines) + "\n")
+
+
+def portal_discs():
+    """The teleporters of q3ctf4: a square with id's spinning disc on it. See portals()"""
+    out = []
+    h = PORTAL_SIZE / 2
+    for shader, y, way in (("textures/ctf/blue_telep", PORTAL_Y, 1), ("textures/ctf/red_telep", 2 * GAP_MIDDLE - PORTAL_Y, -1)):
+        out.append((shader, [(PORTAL_X + way * dx * h, y, LEVEL_TOP + 3 + h + dz * h, (1 - dx) / 2, (1 - dz) / 2, 0, 0, 0, way, 0)
+                             for dx, dz in ((1, 1), (-1, 1), (-1, -1), (1, -1))], (0, 1, 2, 0, 2, 3)))
+    return out
+
+
 def bake_models(bsp, text):
     """id's decorations (lamps, spotlights, teleporter, jets) only exist baked
     into the original map: the .md3 files were never shipped. Take those
@@ -76,7 +103,6 @@ def bake_models(bsp, text):
     mo, _ = lump(7)
     first_surf, num_surf = struct.unpack_from("<2i", d, mo + 24)       # world model only
     so, _ = lump(13)
-    lines, nv = ["# id's q3tourney6 decorations, rebuilt from your pak0 (never commit)"], 0
     surfaces, skull = [], []
     for i in range(first_surf, first_surf + num_surf):
         f = struct.unpack_from("<12i", d, so + i * 104)
@@ -96,22 +122,11 @@ def bake_models(bsp, text):
         mv = [(mx(v[0]),) + tuple(v[1:7]) + (-v[7],) + tuple(v[8:10]) for v in vs]
         if max(v[0] for v in vs) <= MIRROR_X and (sh, len(mv), centre(mv)) not in have:
             surfaces.append((sh, mv, tuple(ix[k + j] for k in range(0, len(ix), 3) for j in (0, 2, 1))))
-    for sh, verts, idx in surfaces:
-        lines.append("usemtl " + sh)
-        # the .obj loader treats y as up and turns (x, y, z) into (x, -z, y),
-        # so write (x, z, -y) to get the original orientation back
-        for v in verts:
-            lines.append("v %f %f %f" % (v[0], v[2], -v[1]))
-            lines.append("vt %f %f" % (v[3], 1.0 - v[4]))
-            lines.append("vn %f %f %f" % (v[7], v[9], -v[8]))
-        for k in range(0, len(idx), 3):
-            a, b, c = (nv + idx[k + j] + 1 for j in range(3))
-            lines.append("f %d/%d/%d %d/%d/%d %d/%d/%d" % (a, a, a, c, c, c, b, b, b))
-        nv += len(verts)
     folder = os.path.join(os.environ["Q3FS"], "minimods", "models", NAME)
     os.makedirs(folder, exist_ok=True)
     write_skull(os.path.join(folder, "skull.dat"), skull)
-    open(os.path.join(folder, "decorations.obj"), "w").write("\n".join(lines) + "\n")
+    write_obj(os.path.join(folder, "decorations.obj"), surfaces)
+    write_obj(os.path.join(folder, "portals.obj"), portal_discs())
     # drop the misc_models whose files don't exist, add one for the .obj
     text = re.sub(r'// entity \d+\n\{[^{}]*"classname" "misc_model"[^{}]*\}\n', "", text)
     return text + '{\n"classname" "misc_model"\n"origin" "0 0 0"\n"model" "models/%s/decorations.obj"\n}\n' % NAME
@@ -657,6 +672,26 @@ def lower_levels(text):
     return write(ents) + more
 
 
+# A teleporter in the middle of the back edge of each lower level, to the one of the other
+# base, like in q3ctf4: blue in the south, red in the north (portal_discs()). You come out in
+# front of it, facing the level. The disc isn't a part of any section, so it can't break.
+PORTAL_X, PORTAL_Y = 832, LEVEL_Y[0] + 44
+PORTAL_SIZE = 128                       # twice that in q3ctf4: this fits under the base
+
+
+def portals(text):
+    more = '{\n"classname" "misc_model"\n"origin" "0 0 0"\n"model" "models/%s/portals.obj"\n}\n' % NAME
+    x, z = PORTAL_X, LEVEL_TOP
+    for here, there, way, color in (("lower_s", "lower_n", 1, "0.4 0.6 1"), ("lower_n", "lower_s", -1, "1 0.4 0.3")):
+        y = PORTAL_Y if way > 0 else 2 * GAP_MIDDLE - PORTAL_Y
+        more += '{\n"classname" "trigger_teleport"\n"target" "%s"\n%s\n}\n' % (
+            there, block(x - 46, y - 8, z, x + 46, y + 8, z + 120, "common/trigger"))
+        more += '{\n"classname" "misc_teleporter_dest"\n"targetname" "%s"\n"origin" "%d %d %d"\n"angle" "%d"\n}\n' % (
+            here, x, y + way * 80, z + 25, way * 90 % 360)
+        more += '{\n"classname" "light"\n"origin" "%d %d %d"\n"light" "150"\n"_color" "%s"\n}\n' % (x, y + way * 60, z + 70, color)
+    return text + more
+
+
 def edits(text):
     """Our changes to the map."""
     text = mirror_map(add_tunnel(text))
@@ -674,7 +709,7 @@ def edits(text):
             text += '{\n"classname" "item_health"\n"origin" "%d %d 24"\n}\n' % (x + dx, y)
     for s in SKULLS:
         text += '{\n"classname" "misc_repairskull"\n"origin" "%d %d %d"\n"angle" "%d"\n}\n' % s
-    return second_platforms(lower_levels(text))
+    return second_platforms(portals(lower_levels(text)))
 
 
 out_map, out_shot = sys.argv[1], sys.argv[2]

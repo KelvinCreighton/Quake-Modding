@@ -299,7 +299,7 @@ typedef enum {
 #define BRACE_PULL				0.5f		// how much of the pull is left
 #define CROUCH_TURN				0.35f		// mouse speed while crouched
 
-#define ROCKET_FIRE_TIME	267		// minimods: ms between rockets: 3 times Quake 3's fire rate (800)
+#define ROCKET_FIRE_TIME	356		// minimods: ms between rockets: 2.25 times Quake 3's fire rate (800)
 
 #define SPAWN_TELEPORTS		0		// minimods: personal teleporters everyone spawns with (0 = none)
 
@@ -366,6 +366,13 @@ enum { SPIDER_HATCHING, SPIDER_RUNNING, SPIDER_LEAPING, SPIDER_GONE };
 #define SMOKE_FIRE_TIME		250		// ms between shots: 4 a second (grenade launcher: 800)
 #define SMOKE_DAMAGE		0		// 0 = harmless, and doesn't push either (grenades: 100)
 #define SMOKE_FLY_TIME		10000	// ms before it goes off without touching anything
+
+// minimods: how much of the map an explosion breaks, in % of a second of the lightning gun (g_break.c)
+#define ROCKET_BREAK		3.125f
+#define MINE_BREAK			3.125f	// and spiders
+#define BFG_BREAK			1.25f
+#define MIRV_BREAK			3.125f	// where it splits
+#define MIRV_MINI_BREAK		0.625f	// each small rocket
 
 // minimods: MIRV cluster rocket settings
 #define MIRV_FIRE_TIME		1200	// ms between shots (rocket launcher: 800)

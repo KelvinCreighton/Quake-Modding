@@ -17,7 +17,7 @@
 #define FALL_RUNS		400
 #define FALL_PIECES		900
 
-#define MAX_SHARDS		80
+#define MAX_SHARDS		140
 #define SHARD_POLYS		18
 #define SHARD_VERTS		80
 #define GLOW_TIME		500			// ms: the light on a piece that was just repaired

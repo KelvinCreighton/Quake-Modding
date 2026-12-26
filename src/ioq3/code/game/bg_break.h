@@ -11,9 +11,9 @@
 #define BRK_PIECES		256				// in one section
 #define BRK_COMPS		640
 #define BRK_LINKS		80000
-#define BRK_LOADED		56				// sections that can be broken at the same time
-#define BRK_COL_POOL	( 2048 * 1024 )	// bytes for what those need: to bump into...
-#define BRK_VIS_POOL	( 4864 * 1024 )	// ...and to draw (only cgame has that)
+#define BRK_LOADED		72				// sections that can be broken at the same time
+#define BRK_COL_POOL	( 2432 * 1024 )	// bytes for what those need: to bump into...
+#define BRK_VIS_POOL	( 5632 * 1024 )	// ...and to draw (only cgame has that)
 
 typedef struct {
 	float	mins[3], maxs[3];
