@@ -24,8 +24,7 @@ fi
 chown -R root:quake /etc/quake-server; chmod 750 /etc/quake-server; chmod 640 /etc/quake-server/*.json
 REMOTE
 
-# (replaced, not written over: a running server may be using the file)
-tar c -C game ioq3ded.x86_64 baseq3 | ssh "$HOST" tar x --no-same-owner --unlink-first -C /srv/quake/game
+tar c -C game ioq3ded.x86_64 baseq3 | ssh "$HOST" tar x --no-same-owner -C /srv/quake/game
 tar c -C src/server quake_server.py server.cfg | ssh "$HOST" tar x --no-same-owner -C /srv/quake/bin
 for mod in $MODS; do
     case "$mod" in
