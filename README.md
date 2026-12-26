@@ -68,12 +68,14 @@ mods/                  YOUR MODS: one folder per mod (see mods/README.md)
     zerohour.pk3       built by src/build.sh, don't edit
   zerog/               Zero G: a mod of its own, a space station where walls are floors
     zerog.pk3          built by src/build.sh, don't edit
+  gravemoon/           Grave Moon: zombies, still a test (its README says how to try it)
 src/
   ioq3/                ioquake3 game source (game rules, client effects, menus)
   shatteredvoid/       Shattered Void: files you edit (shaders, map .add files)
   slagworks/           Slag Works: its code, map, pictures and sounds
   zerohour/            Zero Hour: the same
   zerog/               Zero G: the same
+  gravemoon/           Grave Moon: the same
   build.sh             compiles the code and packs the mods (Linux)
 home/                  your configs, screenshots, demos, logs (made on first run, not in git)
 ```

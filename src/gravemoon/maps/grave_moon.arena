@@ -1,0 +1,8 @@
+{
+map "grave_moon"
+longname "Grave Moon"
+mod "gravemoon"
+bots "sarge visor anarki"
+fraglimit 20
+type "ffa tourney team"
+}

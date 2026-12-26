@@ -7,6 +7,7 @@
 #               -> mods/slagworks/slagworks.pk3
 #   zerohour:   the same in src/zerohour -> mods/zerohour/zerohour.pk3
 #   zerog:      the same in src/zerog -> mods/zerog/zerog.pk3
+#   gravemoon:  the same in src/gravemoon -> mods/gravemoon/gravemoon.pk3
 # QVMs run on both Linux and Windows, so building on Linux is enough.
 #   ./src/build.sh          build
 #   ./src/build.sh clean    delete build output first
@@ -91,6 +92,7 @@ build_mod() {
 build_mod slagworks "cg_gore cg_smoke cg_slagguns" "g_foundry g_slagguns g_live" cg_gore.c cg_smoke.c
 build_mod zerohour "cg_gore cg_clock" "g_clock g_clockguns g_live" cg_gore.c
 build_mod zerog "cg_gore cg_zerog bg_gravity" "g_zerog g_gravguns g_gravbot g_live bg_gravity" cg_gore.c
+build_mod gravemoon "cg_gore cg_undead" "g_zombie g_live" cg_gore.c
 
 # Maps: each src/maps/NAME.py writes NAME.map, which q3map2 compiles to
 # maps/NAME.bsp (+ NAME.aas so bots can play it). Only rebuilt when the
@@ -101,7 +103,7 @@ LOCAL_STAGE="$SRC/build/local-stage"
 LOCAL_MAPS="shattered_void"
 rm -rf "$LOCAL_STAGE"
 mkdir -p "$MAPS" "$STAGE/maps" "$STAGE/levelshots" "$LOCAL_STAGE/maps" "$LOCAL_STAGE/levelshots"
-for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py "$PWD"/zerog/maps/*.py; do
+for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py "$PWD"/zerog/maps/*.py "$PWD"/gravemoon/maps/*.py; do
     [ -e "$py" ] || continue
     name=$(basename "$py" .py)
     [ "$name" = breakable ] && continue         # not a map: used by shattered_void.py
@@ -110,6 +112,7 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py 
     */slagworks/*) mod=slagworks; assets="$PWD/slagworks/mod" ;;
     */zerohour/*) mod=zerohour; assets="$PWD/zerohour/mod" ;;
     */zerog/*) mod=zerog; assets="$PWD/zerog/mod" ;;
+    */gravemoon/*) mod=gravemoon; assets="$PWD/gravemoon/mod" ;;
     esac
     case " $LOCAL_MAPS " in *" $name "*)
         shot=jpg; dest="$LOCAL_STAGE"
@@ -127,7 +130,7 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py 
         # q3map2 looks for textures in baseq3 and in the mod's source folder
         # (fs/shatteredvoid is a real folder: map scripts can write files there)
         [ -L "$MAPS/fs/shatteredvoid" ] && rm "$MAPS/fs/shatteredvoid"
-        mkdir -p "$MAPS/fs/shatteredvoid" "$MAPS/fs/slagworks" "$MAPS/fs/zerohour" "$MAPS/fs/zerog"
+        mkdir -p "$MAPS/fs/shatteredvoid" "$MAPS/fs/slagworks" "$MAPS/fs/zerohour" "$MAPS/fs/zerog" "$MAPS/fs/gravemoon"
         ln -sfn "$PWD/../game/baseq3" "$MAPS/fs/baseq3"
         for d in scripts textures env; do [ ! -d "$assets/$d" ] || ln -sfn "$assets/$d" "$MAPS/fs/$mod/$d"; done
         Q=("$BIN/q3map2.x86_64" -game quake3 -fs_basepath "$MAPS/fs" -fs_game $mod)
@@ -233,7 +236,8 @@ for mod in slagworks zerohour zerog; do
         done
     done
 done
-for mod in slagworks zerohour zerog; do
+# (gravemoon is still a test: the menus of the others don't list it yet)
+for mod in slagworks zerohour zerog gravemoon; do
     # The gore of these is the one of shatteredvoid
     cp -r "$PWD/shatteredvoid/models/gore" "$SRC/build/$mod-stage/models/"
     cp "$PWD/shatteredvoid/scripts/shatteredvoid.shader" "$SRC/build/$mod-stage/scripts/"

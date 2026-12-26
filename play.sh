@@ -128,7 +128,7 @@ done
 # their own: the first time they get your keys, name and screen size from shatteredvoid. And
 # they get a copy of shattered_void.pk3, which lists that map in their menu too (and has the
 # cut-up player models for the gore).
-for mod in slagworks zerohour zerog; do
+for mod in slagworks zerohour zerog gravemoon; do
     if [ ! -d mods/$mod ]; then continue; fi
     mkdir -p home/$mod
     if [ ! -f home/$mod/q3config.cfg ] && [ -f home/shatteredvoid/q3config.cfg ]; then

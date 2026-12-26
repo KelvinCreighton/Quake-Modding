@@ -114,7 +114,7 @@ rem Picking a map in the menu can change to another mod of ours. Those have sett
 rem their own: the first time they get your keys, name and screen size from shatteredvoid. And
 rem they get a copy of shattered_void.pk3, which lists that map in their menu too (and has the
 rem cut-up player models for the gore).
-for %%M in (slagworks zerohour zerog) do if exist mods\%%M call :ourmod %%M
+for %%M in (slagworks zerohour zerog gravemoon) do if exist mods\%%M call :ourmod %%M
 
 rem Get mod files from the host when you join, and hand them out when you host.
 rem sv_dlRate is the speed limit in KB/s for everyone together (the game's own
