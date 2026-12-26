@@ -172,6 +172,9 @@ Under the back edge of each base, on the lower level, is a teleporter to the low
 the other base, like the ones in q3ctf4 (blue in the south, red in the north). They can't break. Code:
 `portals()` in `src/maps/mm_t6copy.py`.
 
+Behind each portal is a spot that takes turns between a medkit (the syringe: carry it, and use
+it with the "use item" key to get back to full health) and haste (`BACK` in the script).
+
 ## Breakable map: explosions
 
 Explosions break the map too. In % of what the lightning gun breaks in a second (about 100
