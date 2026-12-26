@@ -68,6 +68,10 @@ void G_ExplodeMissile( gentity_t *ent ) {
 	vec3_t		dir;
 	vec3_t		origin;
 
+	if ( G_WitchImpact( ent, NULL ) ) {		// gravemoon
+		return;
+	}
+
 	BG_EvaluateTrajectory( &ent->s.pos, level.time, origin );
 	SnapVector( origin );
 	G_SetOrigin( ent, origin );
@@ -275,6 +279,10 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 	int				eFlags;
 #endif
 	other = &g_entities[trace->entityNum];
+
+	if ( G_WitchImpact( ent, trace ) ) {		// gravemoon
+		return;
+	}
 
 	// check for bounce
 	if ( !other->takedamage &&

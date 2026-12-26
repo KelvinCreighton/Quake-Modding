@@ -198,6 +198,32 @@ typedef struct {
 // gravemoon: the dead (g_zombie.c, CG_Zombie). An ET_ZOMBIE has in clientNum whose body it is
 // (ZOMBIE_BONES: nobody's, from a grave), in generic1 what it's doing, since s.time, and in
 // s.otherEntityNum2 how it lay when it was dead (BOTH_DEAD*)
+// gravemoon: the guns (game/g_witchguns.c)
+#define STAFF_FIRE_TIME		900
+#define STAFF_AMMO			6
+#define STAFF_SPEED			1300
+#define STAFF_TIME			30000	// ms that one you raised fights for you
+#define STAFF_BONES_TIME	15000	// ... a skeleton out of nowhere
+#define STAFF_MOST			4		// for one player
+#define TOAD_FIRE_TIME		300
+#define TOAD_AMMO			15
+#define TOAD_SPEED			1250
+#define TOAD_TIME			4000
+#define TOAD_REST			2000	// after that nobody can make one of them again for so long
+#define TOAD_JUMP			460
+#define TOAD_VIEW			-8
+#define FLY_FIRE_TIME		1300
+#define FLY_AMMO			3
+#define FLY_SPEED			850
+#define FLY_TIME			4000
+#define ROOT_FIRE_TIME		900
+#define ROOT_AMMO			8
+#define ROOT_SPEED			1300
+#define ROOT_REACH			120		// from where the seed lands
+#define ROOT_TIME			3000	// the roots stay so long
+#define ROOT_HOLD			2300	// ... and hold somebody so long
+#define ROOT_TUG			320		// each jump makes it so much shorter
+#define PW_ROOTED			PW_SCOUT	// (all 16 are taken; this one is Team Arena's)
 #define ZOMBIE_BONES		MAX_CLIENTS
 #define ZOMBIE_WALKS		0
 #define ZOMBIE_RISES		1
@@ -305,6 +331,8 @@ typedef enum {
 	PW_AMMOREGEN,
 	PW_INVULNERABILITY,
 
+	PW_TOAD,			// gravemoon: you are one
+
 	PW_NUM_POWERUPS
 
 } powerup_t;
@@ -341,6 +369,11 @@ typedef enum {
 	WP_CHAINGUN,
 #endif
 
+
+	WP_STAFF = 11,		// gravemoon
+	WP_TOAD,
+	WP_FLIES,
+	WP_ROOTS,
 
 	WP_NUM_WEAPONS
 } weapon_t;
@@ -473,7 +506,13 @@ typedef enum {
 
 	EV_ZOMBIE_GONE,			// gravemoon: eventParm 0 = crumbles, 1 = in pieces (s.weapon = MOD_*)
 	EV_ZOMBIE_HEAD,			// it lost that
-	EV_ZOMBIE_LEGS
+	EV_ZOMBIE_LEGS,
+	EV_RAISED,				// by the bone staff
+	EV_WITCH_HIT,			// s.weapon hit something, eventParm = direction
+	EV_TOAD,				// eventParm 1 = is one now, 0 = no more
+	EV_FLY_BREAK,
+	EV_ROOTED,
+	EV_ROOT_TUG				// eventParm 1 = free
 
 } entity_event_t;
 
@@ -627,7 +666,12 @@ typedef enum {
 	MOD_JUICED,
 #endif
 	MOD_GRAPPLE,
-	MOD_ZOMBIE		// gravemoon
+	MOD_ZOMBIE,		// gravemoon
+	MOD_STAFF,
+	MOD_TOAD,
+	MOD_SQUASH,		// somebody stood on the toad
+	MOD_FLIES,
+	MOD_ROOTS
 } meansOfDeath_t;
 
 
@@ -714,6 +758,8 @@ typedef enum {
 	ET_TEAM,
 
 	ET_ZOMBIE,				// gravemoon: see g_zombie.c
+	ET_FLIES,				// g_witchguns.c. s.time2 = until when
+	ET_ROOTS,				// the same
 
 	ET_EVENTS				// any of the EV_* events can be added freestanding
 							// by setting eType to ET_EVENTS + eventNum

@@ -565,6 +565,14 @@ void InitMover( gentity_t *ent );
 void SetMoverState( gentity_t *ent, moverState_t moverState, int time );
 qboolean G_ZombieRises( gentity_t *body );
 int G_ZombieWaits( gentity_t *body, int died );
+qboolean G_ZombieCalled( gentity_t *dead );
+void G_ZombieCall( gentity_t *owner, const vec3_t at, gentity_t *hit );
+void G_ZombieWay( int which, gentity_t *ent, gentity_t *prey, vec3_t way );
+// g_witchguns.c (gravemoon)
+void Weapon_Witch_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
+qboolean G_WitchImpact( gentity_t *bolt, trace_t *tr );
+void G_WitchFrame( void );
+void G_ExplodeMissile( gentity_t *ent );
 void G_ZombieFrame( void );
 void G_ZombieInit( void );
 qboolean G_ZombieCommand( const char *cmd );

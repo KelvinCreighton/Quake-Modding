@@ -42,6 +42,7 @@ typedef struct {
 	qboolean	hit;					// this swing has hit (or missed)
 	int			side;
 	int			lastArea, lost;
+	int			owner, life;			// client number + 1 of who raised it with the staff; how long it lasts
 } zombie_t;
 
 static zombie_t		zombies[MAX_ZOMBIES];
@@ -50,6 +51,8 @@ static int			numGraves, nextGrave;
 static vmCvar_t		gm_zombies, gm_zombiespeed, gm_zombiedamage;
 static int			watch;
 static int			lastArea[MAX_CLIENTS];
+static int			calledBy[MAX_CLIENTS];	// the staff hit them when they were dead: client number + 1
+static zombie_t		swarmWays[8];
 
 /*QUAKED info_grave (.3 .3 1) (-15 -15 -24) (15 15 32)
 A skeleton can climb out here
@@ -64,6 +67,8 @@ void SP_info_grave( gentity_t *ent ) {
 void G_ZombieInit( void ) {
 	memset( zombies, 0, sizeof( zombies ) );
 	memset( lastArea, 0, sizeof( lastArea ) );
+	memset( calledBy, 0, sizeof( calledBy ) );
+	memset( swarmWays, 0, sizeof( swarmWays ) );
 	numGraves = nextGrave = watch = 0;
 	trap_Cvar_Register( &gm_zombies, "gm_zombies", "6", CVAR_ARCHIVE );
 	trap_Cvar_Register( &gm_zombiespeed, "gm_zombiespeed", "150", CVAR_ARCHIVE );
@@ -122,6 +127,12 @@ static qboolean Zombie_Prey( gentity_t *p ) {
 		&& level.time - p->client->respawnTime > SPAWN_PEACE;
 }
 
+static qboolean Zombie_Friend( zombie_t *z, gentity_t *p ) {
+	gentity_t	*owner = z->owner ? &g_entities[z->owner - 1] : NULL;
+
+	return owner && ( owner == p || OnSameTeam( owner, p ) );
+}
+
 static void Zombie_FindPrey( zombie_t *z ) {
 	int			i;
 	float		d, best = 4000;
@@ -130,7 +141,7 @@ static void Zombie_FindPrey( zombie_t *z ) {
 
 	z->target = 0;
 	for ( i = 0, p = g_entities ; i < level.maxclients ; i++, p++ ) {
-		if ( !Zombie_Prey( p ) ) {
+		if ( !Zombie_Prey( p ) || Zombie_Friend( z, p ) ) {
 			continue;
 		}
 		d = Distance( p->r.currentOrigin, z->ent->r.currentOrigin );
@@ -430,7 +441,10 @@ static void Zombie_Think( gentity_t *ent ) {
 		}
 		return;
 	}
-	if ( level.time - z->born > ZOMBIE_LIFE ) {
+	if ( z->owner && ( !g_entities[z->owner - 1].inuse || g_entities[z->owner - 1].client->pers.connected != CON_CONNECTED ) ) {
+		z->owner = ent->s.modelindex = 0;
+	}
+	if ( level.time - z->born > z->life ) {
 		Zombie_Gone( z, 0, 0, NULL );
 		return;
 	}
@@ -446,7 +460,7 @@ static void Zombie_Think( gentity_t *ent ) {
 		z->nextWay = 0;
 	}
 	prey = z->target ? &g_entities[z->target - 1] : NULL;
-	speed = z->speed * ( crawls ? CRAWL_SPEED : 1 );
+	speed = z->speed * ( crawls ? CRAWL_SPEED : 1 ) * ( z->owner ? 1.6f : 1 );
 	if ( !prey ) {
 		// about
 		if ( level.time > z->wanderUntil ) {
@@ -465,7 +479,11 @@ static void Zombie_Think( gentity_t *ent ) {
 				z->hit = qtrue;
 				if ( flat < CLAW_REACH + 10 && fabs( d[2] ) < 60 ) {
 					VectorNormalize2( d, dir );
-					G_Damage( prey, ent, ent, dir, prey->r.currentOrigin, gm_zombiedamage.integer, 0, MOD_ZOMBIE );
+					if ( z->owner ) {
+						G_Damage( prey, ent, &g_entities[z->owner - 1], dir, prey->r.currentOrigin, gm_zombiedamage.integer * 4 / 3, 0, MOD_STAFF );
+					} else {
+						G_Damage( prey, ent, ent, dir, prey->r.currentOrigin, gm_zombiedamage.integer, 0, MOD_ZOMBIE );
+					}
 					G_Sound( ent, CHAN_WEAPON, G_SoundIndex( "sound/gravemoon/claw.wav" ) );
 				}
 			}
@@ -535,7 +553,7 @@ static void Zombie_Falls( zombie_t *z ) {
 }
 
 static qboolean Burns( int mod ) {
-	return mod == MOD_PLASMA || mod == MOD_PLASMA_SPLASH || mod == MOD_LIGHTNING || mod == MOD_BFG || mod == MOD_BFG_SPLASH || mod == MOD_LAVA;
+	return mod == MOD_PLASMA || mod == MOD_PLASMA_SPLASH || mod == MOD_LIGHTNING || mod == MOD_BFG || mod == MOD_BFG_SPLASH || mod == MOD_LAVA || mod == MOD_TOAD || mod == MOD_ROOTS;
 }
 
 static void Zombie_Hit( gentity_t *ent, gentity_t *attacker, const vec3_t dir, const vec3_t point, int damage, int dflags, int mod ) {
@@ -544,7 +562,7 @@ static void Zombie_Hit( gentity_t *ent, gentity_t *attacker, const vec3_t dir, c
 	qboolean	blast = ( dflags & DAMAGE_RADIUS ) || mod == MOD_ROCKET || mod == MOD_GRENADE || mod == MOD_TELEFRAG || mod == MOD_CRUSH;
 	int			state = ent->s.generic1;
 
-	if ( z->ent != ent ) {
+	if ( z->ent != ent || ( z->owner && attacker && attacker->client && Zombie_Friend( z, attacker ) ) ) {
 		return;
 	}
 	if ( attacker && attacker->client ) {
@@ -615,18 +633,21 @@ static int Zombie_Count( void ) {
 	return n;
 }
 
-static gentity_t *Zombie_Spawn( const vec3_t origin, float yaw, int whose, int pose ) {
+static gentity_t *Zombie_Spawn( const vec3_t origin, float yaw, int whose, int pose, qboolean force ) {
 	int			i, old = -1;
 	gentity_t	*ent;
 	zombie_t	*z;
 
 	for ( i = 0 ; i < MAX_ZOMBIES && zombies[i].ent ; i++ ) {
+		if ( zombies[i].owner ) {
+			continue;
+		}
 		if ( old < 0 || zombies[i].born < zombies[old].born ) {
 			old = i;
 		}
 	}
 	if ( i == MAX_ZOMBIES ) {
-		if ( whose >= MAX_CLIENTS ) {
+		if ( old < 0 || ( whose >= MAX_CLIENTS && !force ) ) {
 			return NULL;
 		}
 		Zombie_Gone( &zombies[old], 0, 0, NULL );
@@ -637,6 +658,7 @@ static gentity_t *Zombie_Spawn( const vec3_t origin, float yaw, int whose, int p
 	ent = G_Spawn();
 	z->ent = ent;
 	z->born = z->airSince = level.time;
+	z->life = ZOMBIE_LIFE;
 	z->head = HEAD_HEALTH;
 	z->body = 40;
 	z->legs = LEGS_HEALTH;
@@ -666,12 +688,41 @@ static gentity_t *Zombie_Spawn( const vec3_t origin, float yaw, int whose, int p
 	return ent;
 }
 
+static void Zombie_Serve( zombie_t *z, gentity_t *owner, int life ) {
+	int		i, n = 0, old = -1;
+
+	z->owner = owner->s.number + 1;
+	z->ent->s.modelindex = z->owner;
+	z->born = level.time;
+	z->life = life;
+	z->target = 0;
+	z->nextTarget = 0;
+	G_AddEvent( z->ent, EV_RAISED, 0 );
+	for ( i = 0 ; i < MAX_ZOMBIES ; i++ ) {
+		if ( zombies[i].ent && zombies[i].owner == z->owner && &zombies[i] != z ) {
+			n++;
+			if ( old < 0 || zombies[i].born < zombies[old].born ) {
+				old = i;
+			}
+		}
+	}
+	if ( n >= STAFF_MOST ) {
+		Zombie_Gone( &zombies[old], 0, 0, NULL );
+	}
+}
+
 /*
 When a corpse was left behind (CopyToBodyQue), this many ms until it gets up. -1 = never
 */
 int G_ZombieWaits( gentity_t *body, int died ) {
 	int		mod = body->s.generic1, wait = died + BODY_RISES - level.time;
+	int		who = body->s.clientNum;
 
+	body->count = who >= 0 && who < MAX_CLIENTS ? calledBy[who] : 0;
+	if ( body->count ) {
+		calledBy[who] = 0;
+		return 50;
+	}
 	if ( gm_zombies.integer <= 0 || Burns( mod ) || mod == MOD_GAUNTLET ) {
 		return -1;
 	}
@@ -679,13 +730,116 @@ int G_ZombieWaits( gentity_t *body, int died ) {
 }
 
 qboolean G_ZombieRises( gentity_t *body ) {
+	gentity_t	*ent;
 	int		pose = body->s.legsAnim & ~ANIM_TOGGLEBIT;
 
 	if ( body->s.eType != ET_PLAYER || level.intermissiontime ) {
 		return qfalse;		// in pieces
 	}
 	pose = pose == BOTH_DEAD1 ? 0 : pose == BOTH_DEAD2 ? 1 : 2;
-	return Zombie_Spawn( body->r.currentOrigin, body->s.apos.trBase[YAW], body->s.clientNum, pose ) != NULL;
+	ent = Zombie_Spawn( body->r.currentOrigin, body->s.apos.trBase[YAW], body->s.generic1 == MOD_FLIES ? ZOMBIE_BONES : body->s.clientNum, pose, qtrue );
+	if ( ent && body->count ) {
+		Zombie_Serve( &zombies[ent->count], &g_entities[body->count - 1], STAFF_TIME );
+	}
+	return ent != NULL;
+}
+
+/*
+The bone staff hit something at this place. Somebody dead there, or a zombie: it gets up and fights
+for owner. Nobody: a skeleton comes out of the ground, for a shorter time.
+*/
+void G_ZombieCall( gentity_t *owner, const vec3_t at, gentity_t *hit ) {
+	int			i;
+	float		d, best = 110;
+	gentity_t	*p, *found = NULL;
+	zombie_t	*z;
+	vec3_t		from, to, mins, maxs;
+	trace_t		tr;
+
+	if ( hit && hit->client && hit->health > 0 ) {
+		return;
+	}
+	for ( i = 0, p = g_entities ; i < level.num_entities ; i++, p++ ) {
+		if ( !p->inuse || !p->r.linked ) {
+			continue;
+		}
+		if ( p->s.eType == ET_ZOMBIE ) {
+			if ( zombies[p->count].ent != p || zombies[p->count].owner == owner->s.number + 1 ) {
+				continue;
+			}
+		} else if ( p->s.eType != ET_PLAYER || !( p->s.eFlags & EF_DEAD ) || p == owner ) {
+			continue;		// (in pieces: not a player any more)
+		}
+		d = p == hit ? 0 : Distance( p->r.currentOrigin, at );
+		if ( d < best ) {
+			best = d;
+			found = p;
+		}
+	}
+	if ( found && found->s.eType == ET_ZOMBIE ) {
+		z = &zombies[found->count];
+		z->head = HEAD_HEALTH;
+		z->legs = LEGS_HEALTH;
+		z->falls = 0;
+		if ( found->s.generic1 == ZOMBIE_LIES ) {
+			z->body = 40;
+			Zombie_State( z, ZOMBIE_RISES );
+		} else if ( found->s.generic1 != ZOMBIE_RISES ) {
+			z->body = BODY_HEALTH;
+			if ( found->s.generic1 == ZOMBIE_CRAWLS || found->s.generic1 == ZOMBIE_CRAWL_CLAWS ) {
+				Zombie_State( z, ZOMBIE_RISES );		// it has legs again
+			}
+		}
+		Zombie_Serve( z, owner, STAFF_TIME );
+		return;
+	}
+	if ( found && found->client ) {
+		calledBy[found->s.number] = owner->s.number + 1;		// as soon as they've left it
+		return;
+	}
+	if ( found ) {
+		found->count = owner->s.number + 1;
+		if ( G_ZombieRises( found ) ) {
+			trap_UnlinkEntity( found );
+			found->physicsObject = qfalse;
+			found->think = 0;
+			found->nextthink = 0;
+		}
+		return;
+	}
+	// is there room on the floor?
+	VectorSet( mins, -15, -15, -24 );
+	VectorSet( maxs, 15, 15, 32 );
+	VectorCopy( at, from );
+	from[2] += 26;
+	VectorCopy( from, to );
+	to[2] -= 120;
+	trap_Trace( &tr, from, mins, maxs, to, owner->s.number, MASK_PLAYERSOLID );
+	if ( tr.startsolid || tr.fraction == 1 || tr.plane.normal[2] < 0.7f ) {
+		return;
+	}
+	p = Zombie_Spawn( tr.endpos, owner->client->ps.viewangles[YAW], ZOMBIE_BONES, rand() % 3, qtrue );
+	if ( p ) {
+		Zombie_Serve( &zombies[p->count], owner, STAFF_BONES_TIME );
+	}
+}
+
+qboolean G_ZombieCalled( gentity_t *dead ) {
+	return dead->s.eType == ET_PLAYER && calledBy[dead->s.number] != 0;
+}
+
+// for things that fly: where next, to get to prey
+void G_ZombieWay( int which, gentity_t *ent, gentity_t *prey, vec3_t way ) {
+	zombie_t	*z = &swarmWays[which % ARRAY_LEN( swarmWays )];
+
+	if ( z->ent != ent || z->born != ent->s.time ) {
+		memset( z, 0, sizeof( *z ) );
+		z->ent = ent;
+		z->born = ent->s.time;
+		VectorCopy( prey->r.currentOrigin, z->way );
+	}
+	Zombie_FindWay( z, prey );
+	VectorCopy( z->way, way );
 }
 
 void G_ZombieFrame( void ) {
@@ -724,7 +878,7 @@ void G_ZombieFrame( void ) {
 			continue;
 		}
 		VectorCopy( graves[at]->r.currentOrigin, org );
-		Zombie_Spawn( org, graves[at]->s.angles[YAW], ZOMBIE_BONES, rand() % 3 );
+		Zombie_Spawn( org, graves[at]->s.angles[YAW], ZOMBIE_BONES, rand() % 3, qfalse );
 		return;
 	}
 }
@@ -746,7 +900,7 @@ qboolean G_ZombieCommand( const char *cmd ) {
 	if ( !Q_stricmp( cmd, "zombies" ) ) {
 		for ( i = 0, z = zombies ; i < MAX_ZOMBIES ; i++, z++ ) {
 			if ( z->ent ) {
-				G_Printf( "ZOMBIE %i %s state %i at %i %i %i after %i head %i body %i legs %i lost %i way %i %i %i area %i t %i\n", i,
+				G_Printf( "ZOMBIE %i owner %i %s state %i at %i %i %i after %i head %i body %i legs %i lost %i way %i %i %i area %i t %i\n", i, z->owner - 1,
 					z->ent->s.clientNum == ZOMBIE_BONES ? "bones" : va( "player%i", z->ent->s.clientNum ), z->ent->s.generic1,
 					(int)z->ent->r.currentOrigin[0], (int)z->ent->r.currentOrigin[1], (int)z->ent->r.currentOrigin[2],
 					z->target - 1, z->head, z->body, z->legs, z->lost, (int)z->way[0], (int)z->way[1], (int)z->way[2],
@@ -791,6 +945,15 @@ qboolean G_ZombieCommand( const char *cmd ) {
 		watch = atoi( a );
 		return qtrue;
 	}
+	if ( !Q_stricmp( cmd, "toad" ) ) {				// toad N: for tests
+		trap_Argv( 1, a, sizeof( a ) );
+		i = atoi( a );
+		if ( i >= 0 && i < level.maxclients && g_entities[i].inuse && g_entities[i].client ) {
+			g_entities[i].client->ps.powerups[PW_TOAD] = level.time + TOAD_TIME;
+			G_AddEvent( &g_entities[i], EV_TOAD, 1 );
+		}
+		return qtrue;
+	}
 	if ( !Q_stricmp( cmd, "zombieput" ) || !Q_stricmp( cmd, "playerput" ) ) {
 		int		first = !Q_stricmp( cmd, "zombieput" ) ? 1 : 2;
 
@@ -803,7 +966,7 @@ qboolean G_ZombieCommand( const char *cmd ) {
 		angles[YAW] = atof( a );
 		trap_Argv( first + 4, a, sizeof( a ) );
 		if ( first == 1 ) {
-			Zombie_Spawn( org, angles[YAW], a[0] ? atoi( a ) : ZOMBIE_BONES, 0 );
+			Zombie_Spawn( org, angles[YAW], a[0] ? atoi( a ) : ZOMBIE_BONES, 0, qfalse );
 			return qtrue;
 		}
 		angles[PITCH] = atof( a );

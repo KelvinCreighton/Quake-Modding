@@ -869,6 +869,12 @@ void FireWeapon( gentity_t *ent ) {
 	case WP_GRAPPLING_HOOK:
 		Weapon_GrapplingHook_Fire( ent );
 		break;
+	case WP_STAFF:		// gravemoon
+	case WP_TOAD:
+	case WP_FLIES:
+	case WP_ROOTS:
+		Weapon_Witch_Fire( ent, muzzle, forward, s_quadFactor );
+		break;
 #ifdef MISSIONPACK
 	case WP_NAILGUN:
 		Weapon_Nailgun_Fire( ent );

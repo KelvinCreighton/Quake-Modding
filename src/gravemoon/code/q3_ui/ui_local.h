@@ -360,6 +360,7 @@ extern void UI_DrawConnectScreen( qboolean overlay );
 //
 extern void UI_ControlsMenu( void );
 extern void Controls_Cache( void );
+extern void Controls_FirstBinds( void );	// gravemoon
 
 //
 // ui_demo2.c

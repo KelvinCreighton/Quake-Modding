@@ -251,6 +251,21 @@ static void CG_Obituary( entityState_t *ent ) {
 
 	if ( attacker != ENTITYNUM_WORLD ) {
 		switch (mod) {
+		case MOD_STAFF:		// gravemoon
+			message = "was torn apart by the dead of";
+			break;
+		case MOD_TOAD:
+			message = "croaked for";
+			break;
+		case MOD_SQUASH:
+			message = "was a toad under the boots of";
+			break;
+		case MOD_ROOTS:
+			message = "was dragged under by the roots of";
+			break;
+		case MOD_FLIES:
+			message = "was eaten to the bone by the flies of";
+			break;
 		case MOD_GRAPPLE:
 			message = "was caught by";
 			break;
@@ -679,6 +694,10 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_JUMP:
 		DEBUGNAME("EV_JUMP");
+		if ( es->powerups & ( 1 << PW_TOAD ) ) {		// gravemoon
+			trap_S_StartSound (NULL, es->number, CHAN_VOICE, trap_S_RegisterSound( "sound/gravemoon/croak1.wav", qfalse ) );
+			break;
+		}
 		trap_S_StartSound (NULL, es->number, CHAN_VOICE, CG_CustomSound( es->number, "*jump1.wav" ) );
 		break;
 	case EV_TAUNT:
@@ -1009,6 +1028,15 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		DEBUGNAME("EV_BULLET_HIT_WALL");
 		ByteToDir( es->eventParm, dir );
 		CG_Bullet( es->pos.trBase, es->otherEntityNum, dir, qfalse, ENTITYNUM_WORLD );
+		break;
+
+	case EV_RAISED:				// gravemoon
+	case EV_WITCH_HIT:
+	case EV_TOAD:
+	case EV_FLY_BREAK:
+	case EV_ROOTED:
+	case EV_ROOT_TUG:
+		CG_WitchEvent( cent, event, position );
 		break;
 
 	case EV_ZOMBIE_GONE:		// gravemoon

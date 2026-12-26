@@ -112,16 +112,21 @@ typedef struct
 #define ID_CHAT3		32
 #define ID_CHAT4		33
 #define ID_TOGGLEMENU	34
+// gravemoon guns (an id is also the index in g_bindings)
+#define ID_WEAPON11		35
+#define ID_WEAPON12		36
+#define ID_WEAPON13		37
+#define ID_WEAPON14		38
 
 // all others
-#define ID_FREELOOK		35
-#define ID_INVERTMOUSE	36
-#define ID_ALWAYSRUN	37
-#define ID_AUTOSWITCH	38
-#define ID_MOUSESPEED	39
-#define ID_JOYENABLE	40
-#define ID_JOYTHRESHOLD	41
-#define ID_SMOOTHMOUSE	42
+#define ID_FREELOOK		39
+#define ID_INVERTMOUSE	40
+#define ID_ALWAYSRUN	41
+#define ID_AUTOSWITCH	42
+#define ID_MOUSESPEED	43
+#define ID_JOYENABLE	44
+#define ID_JOYTHRESHOLD	45
+#define ID_SMOOTHMOUSE	46
 
 #define ANIM_IDLE		0
 #define ANIM_RUN		1
@@ -149,6 +154,10 @@ typedef struct
 #define ANIM_GESTURE	23
 #define ANIM_DIE		24
 #define ANIM_CHAT		25
+#define ANIM_WEAPON11	26		// gravemoon
+#define ANIM_WEAPON12	27
+#define ANIM_WEAPON13	28
+#define ANIM_WEAPON14	29
 
 typedef struct
 {
@@ -183,6 +192,10 @@ typedef struct
 	menuaction_s		railgun;
 	menuaction_s		plasma;
 	menuaction_s		bfg;
+	menuaction_s		bonestaff;		// gravemoon
+	menuaction_s		toadhex;
+	menuaction_s		flyjar;
+	menuaction_s		strangleroot;
 	menuaction_s		attack;
 	menuaction_s		prevweapon;
 	menuaction_s		nextweapon;
@@ -264,6 +277,11 @@ static bind_t g_bindings[] =
 	{"messagemode3", 	"chat - target",	ID_CHAT3,		ANIM_CHAT,		-1,				-1,		-1, -1},
 	{"messagemode4", 	"chat - attacker",	ID_CHAT4,		ANIM_CHAT,		-1,				-1,		-1, -1},
 	{"togglemenu", 		"toggle menu",		ID_TOGGLEMENU,	ANIM_IDLE,		K_ESCAPE,		-1,		-1, -1},
+	// gravemoon
+	{"weapon 11",		"bone staff",		ID_WEAPON11,	ANIM_WEAPON11,	'g',			-1,		-1, -1},
+	{"weapon 12",		"toad hex",		ID_WEAPON12,	ANIM_WEAPON12,	'h',			-1,		-1, -1},
+	{"weapon 13",		"fly jar",		ID_WEAPON13,	ANIM_WEAPON13,	'j',			-1,		-1, -1},
+	{"weapon 14",		"strangleroot",		ID_WEAPON14,	ANIM_WEAPON14,	'k',			-1,		-1, -1},
 	{(char*)NULL,		(char*)NULL,		0,				0,				-1,				-1,		-1,	-1},
 };
 
@@ -310,6 +328,10 @@ static menucommon_s *g_weapons_controls[] = {
 	(menucommon_s *)&s_controls.railgun,          
 	(menucommon_s *)&s_controls.plasma,           
 	(menucommon_s *)&s_controls.bfg,              
+	(menucommon_s *)&s_controls.bonestaff,
+	(menucommon_s *)&s_controls.toadhex,
+	(menucommon_s *)&s_controls.flyjar,
+	(menucommon_s *)&s_controls.strangleroot,
 	NULL,
 };
 
@@ -522,6 +544,21 @@ static void Controls_UpdateModel( int anim ) {
 
 	case ANIM_WEAPON10:
 		s_controls.playerWeapon = WP_GRAPPLING_HOOK;
+		break;
+
+	case ANIM_WEAPON11:		// gravemoon
+		s_controls.playerWeapon = WP_STAFF;
+		break;
+
+	case ANIM_WEAPON12:
+		s_controls.playerWeapon = WP_TOAD;
+		break;
+
+	case ANIM_WEAPON13:
+		s_controls.playerWeapon = WP_FLIES;
+		break;
+	case ANIM_WEAPON14:
+		s_controls.playerWeapon = WP_ROOTS;
 		break;
 
 	case ANIM_ATTACK:
@@ -1396,6 +1433,30 @@ static void Controls_MenuInit( void )
 	s_controls.bfg.generic.ownerdraw = Controls_DrawKeyBinding;
 	s_controls.bfg.generic.id        = ID_WEAPON9;
 
+	s_controls.bonestaff.generic.type      = MTYPE_ACTION;
+	s_controls.bonestaff.generic.flags     = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS|QMF_GRAYED|QMF_HIDDEN;
+	s_controls.bonestaff.generic.callback  = Controls_ActionEvent;
+	s_controls.bonestaff.generic.ownerdraw = Controls_DrawKeyBinding;
+	s_controls.bonestaff.generic.id        = ID_WEAPON11;
+
+	s_controls.toadhex.generic.type      = MTYPE_ACTION;
+	s_controls.toadhex.generic.flags     = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS|QMF_GRAYED|QMF_HIDDEN;
+	s_controls.toadhex.generic.callback  = Controls_ActionEvent;
+	s_controls.toadhex.generic.ownerdraw = Controls_DrawKeyBinding;
+	s_controls.toadhex.generic.id        = ID_WEAPON12;
+
+	s_controls.flyjar.generic.type      = MTYPE_ACTION;
+	s_controls.flyjar.generic.flags     = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS|QMF_GRAYED|QMF_HIDDEN;
+	s_controls.flyjar.generic.callback  = Controls_ActionEvent;
+	s_controls.flyjar.generic.ownerdraw = Controls_DrawKeyBinding;
+	s_controls.flyjar.generic.id        = ID_WEAPON13;
+
+	s_controls.strangleroot.generic.type      = MTYPE_ACTION;
+	s_controls.strangleroot.generic.flags     = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS|QMF_GRAYED|QMF_HIDDEN;
+	s_controls.strangleroot.generic.callback  = Controls_ActionEvent;
+	s_controls.strangleroot.generic.ownerdraw = Controls_DrawKeyBinding;
+	s_controls.strangleroot.generic.id        = ID_WEAPON14;
+
 	s_controls.attack.generic.type	    = MTYPE_ACTION;
 	s_controls.attack.generic.flags     = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS|QMF_GRAYED|QMF_HIDDEN;
 	s_controls.attack.generic.callback  = Controls_ActionEvent;
@@ -1616,6 +1677,10 @@ static void Controls_MenuInit( void )
 	Menu_AddItem( &s_controls.menu, &s_controls.railgun );
 	Menu_AddItem( &s_controls.menu, &s_controls.plasma );
 	Menu_AddItem( &s_controls.menu, &s_controls.bfg );
+	Menu_AddItem( &s_controls.menu, &s_controls.bonestaff );
+	Menu_AddItem( &s_controls.menu, &s_controls.toadhex );
+	Menu_AddItem( &s_controls.menu, &s_controls.flyjar );
+	Menu_AddItem( &s_controls.menu, &s_controls.strangleroot );
 
 	Menu_AddItem( &s_controls.menu, &s_controls.showscores );
 	Menu_AddItem( &s_controls.menu, &s_controls.useitem );
@@ -1661,6 +1726,37 @@ void Controls_Cache( void ) {
 	trap_R_RegisterShaderNoMip( ART_BACK1 );
 	trap_R_RegisterShaderNoMip( ART_FRAMEL );
 	trap_R_RegisterShaderNoMip( ART_FRAMER );
+}
+
+
+/*
+=================
+Controls_FirstBinds
+
+gravemoon: give our guns their usual keys the first time the mod runs. Only
+once per set of guns (gm_bindsset2 is saved with the settings), so the menu has the last word.
+=================
+*/
+void Controls_FirstBinds( void ) {
+	int		i;
+	int		twokeys[2];
+	char	b[256];
+
+	trap_Cvar_Register( NULL, "gm_bindsset2", "0", CVAR_ARCHIVE );
+	if ( trap_Cvar_VariableValue( "gm_bindsset2" ) ) {
+		return;
+	}
+	for ( i = ID_WEAPON11; i <= ID_WEAPON14; i++ ) {
+		Controls_GetKeyAssignment( g_bindings[i].command, twokeys );
+		if ( twokeys[0] != -1 ) {
+			continue;		// has a key already
+		}
+		trap_Key_GetBindingBuf( g_bindings[i].defaultbind1, b, sizeof( b ) );
+		if ( !b[0] ) {
+			trap_Key_SetBinding( g_bindings[i].defaultbind1, g_bindings[i].command );
+		}
+	}
+	trap_Cvar_Set( "gm_bindsset2", "1" );
 }
 
 

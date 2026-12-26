@@ -348,6 +348,9 @@ static void CG_Item( centity_t *cent ) {
 
 	// add to refresh list
 	trap_R_AddRefEntityToScene(&ent);
+	if ( item->giType == IT_WEAPON ) {
+		CG_WitchItemGlow( cent, item->giTag );		// gravemoon
+	}
 
 	if ( item->giType == IT_WEAPON && wi && wi->barrelModel ) {
 		refEntity_t	barrel;
@@ -416,6 +419,10 @@ static void CG_Missile( centity_t *cent ) {
 	entityState_t		*s1;
 	const weaponInfo_t		*weapon;
 //	int	col;
+
+	if ( CG_WitchMissile( cent ) ) {		// gravemoon
+		return;
+	}
 
 	s1 = &cent->currentState;
 	if ( s1->weapon >= WP_NUM_WEAPONS ) {
@@ -1037,7 +1044,13 @@ static void CG_AddCEntity( centity_t *cent ) {
 	case ET_GRAPPLE:
 		CG_Grapple( cent );
 		break;
-	case ET_ZOMBIE:		// gravemoon
+	case ET_ROOTS:		// gravemoon
+		CG_Roots( cent );
+		break;
+	case ET_FLIES:
+		CG_Flies( cent );
+		break;
+	case ET_ZOMBIE:
 		CG_Zombie( cent );
 		break;
 	case ET_TEAM:

@@ -2328,6 +2328,17 @@ void CG_Player( centity_t *cent ) {
 	legs.renderfx = renderfx;
 	VectorCopy (legs.origin, legs.oldorigin);	// don't positionally lerp at all
 
+	if ( cent->currentState.powerups & ( 1 << PW_ROOTED ) ) {		// gravemoon
+		CG_RootsAtFeet( cent );
+	}
+	if ( ( cent->currentState.powerups & ( 1 << PW_TOAD ) ) && !( cent->currentState.eFlags & EF_DEAD ) ) {	// gravemoon
+		CG_ToadModel( cent, renderfx );
+		return;
+	}
+	if ( CG_BoneCorpse( cent ) ) {
+		return;
+	}
+
 	if ( CG_GoreCorpse( cent, &legs, &torso, &head ) ) {	// gravemoon: burnt or melting
 		return;
 	}
@@ -2645,13 +2656,14 @@ void CG_ResetPlayerEntity( centity_t *cent ) {
 // gravemoon: the dead (game/g_zombie.c)
 
 static clientInfo_t	bonesInfo;		// nobody's skeleton, from a grave
-static qhandle_t	rotShader, soulShader;
+static qhandle_t	rotShader, soulShader, servantShader;
 
 void CG_RegisterZombies( void ) {
 	memset( &bonesInfo, 0, sizeof( bonesInfo ) );
 	bonesInfo.infoValid = CG_RegisterClientModelname( &bonesInfo, "bones", "bones", "bones", "bones", "" );
 	rotShader = trap_R_RegisterShader( "gravemoon/rot" );
 	soulShader = trap_R_RegisterShader( "gravemoon/soul" );
+	servantShader = trap_R_RegisterShader( "gravemoon/servant" );
 }
 
 // dying, at a moment from 0 (still stands) to 1 (lies there)
@@ -2666,10 +2678,10 @@ static void CG_DeathFrame( const clientInfo_t *ci, int pose, float at, refEntity
 	re->backlerp = 1 - ( f - (int)f );
 }
 
-static void CG_AddZombiePart( refEntity_t *re, qboolean bones ) {
+static void CG_AddZombiePart( refEntity_t *re, qboolean bones, qboolean servant ) {
 	re->shaderRGBA[0] = re->shaderRGBA[1] = re->shaderRGBA[2] = re->shaderRGBA[3] = 255;
 	trap_R_AddRefEntityToScene( re );
-	re->customShader = bones ? soulShader : rotShader;
+	re->customShader = servant ? servantShader : bones ? soulShader : rotShader;
 	trap_R_AddRefEntityToScene( re );
 	re->customShader = 0;
 }
@@ -2757,7 +2769,7 @@ void CG_Zombie( centity_t *cent ) {
 		torso.origin[2] -= 13;
 		VectorCopy( torso.origin, torso.oldorigin );
 	} else {
-		CG_AddZombiePart( &legs, bones );
+		CG_AddZombiePart( &legs, bones, s->modelindex );
 		if ( state == ZOMBIE_RISES || state == ZOMBIE_LIES ) {
 			AxisCopy( axisDefault, torso.axis );
 		} else {
@@ -2766,7 +2778,7 @@ void CG_Zombie( centity_t *cent ) {
 		}
 		CG_PositionRotatedEntityOnTag( &torso, &legs, ci->legsModel, "tag_torso" );
 	}
-	CG_AddZombiePart( &torso, bones );
+	CG_AddZombiePart( &torso, bones, s->modelindex );
 
 	if ( !s->modelindex2 && ci->headModel ) {
 		head.hModel = ci->headModel;
@@ -2782,9 +2794,56 @@ void CG_Zombie( centity_t *cent ) {
 			AnglesToAxis( angles, head.axis );
 		}
 		CG_PositionRotatedEntityOnTag( &head, &torso, ci->torsoModel, "tag_head" );
-		CG_AddZombiePart( &head, bones );
+		CG_AddZombiePart( &head, bones, s->modelindex );
 		if ( state != ZOMBIE_LIES ) {
-			CG_ZombieEyes( &head, state == ZOMBIE_RISES ? (float)age / ZOMBIE_RISE_TIME : 1, bones );
+			CG_ZombieEyes( &head, state == ZOMBIE_RISES ? (float)age / ZOMBIE_RISE_TIME : 1, bones, s->modelindex );
 		}
 	}
+}
+
+// eaten by the flies: only the bones are left
+qboolean CG_BoneCorpse( centity_t *cent ) {
+	entityState_t	*s = &cent->currentState;
+	refEntity_t		part[3];
+	int				i, pose, anim = s->legsAnim & ~ANIM_TOGGLEBIT;
+	vec3_t			angles;
+	static int		since[MAX_GENTITIES], last[MAX_GENTITIES];
+
+	if ( !( s->eFlags & EF_DEAD ) || s->generic1 != MOD_FLIES || !bonesInfo.infoValid || !bonesInfo.legsModel ) {
+		return qfalse;
+	}
+	if ( last[s->number] < cg.time - 500 || last[s->number] > cg.time ) {
+		since[s->number] = anim == BOTH_DEATH1 || anim == BOTH_DEATH2 || anim == BOTH_DEATH3 ? cg.time : 0;
+	}
+	last[s->number] = cg.time;
+	pose = anim == BOTH_DEATH1 || anim == BOTH_DEAD1 ? 0 : anim == BOTH_DEATH2 || anim == BOTH_DEAD2 ? 1 : 2;
+	memset( part, 0, sizeof( part ) );
+	CG_DeathFrame( &bonesInfo, pose, ( cg.time - since[s->number] ) / 1200.0f, &part[0] );
+	part[1].frame = part[0].frame;
+	part[1].oldframe = part[0].oldframe;
+	part[1].backlerp = part[0].backlerp;
+	part[0].hModel = bonesInfo.legsModel;
+	part[0].customSkin = bonesInfo.legsSkin;
+	part[1].hModel = bonesInfo.torsoModel;
+	part[1].customSkin = bonesInfo.torsoSkin;
+	part[2].hModel = bonesInfo.headModel;
+	part[2].customSkin = bonesInfo.headSkin;
+	for ( i = 0 ; i < 3 ; i++ ) {
+		VectorCopy( cent->lerpOrigin, part[i].lightingOrigin );
+		part[i].renderfx = RF_LIGHTING_ORIGIN;
+		if ( s->number == cg.snap->ps.clientNum && !cg.renderingThirdPerson ) {
+			part[i].renderfx |= RF_THIRD_PERSON;
+		}
+		AxisCopy( axisDefault, part[i].axis );
+	}
+	VectorSet( angles, 0, cent->lerpAngles[YAW], 0 );
+	AnglesToAxis( angles, part[0].axis );
+	VectorCopy( cent->lerpOrigin, part[0].origin );
+	VectorCopy( cent->lerpOrigin, part[0].oldorigin );
+	trap_R_AddRefEntityToScene( &part[0] );
+	CG_PositionRotatedEntityOnTag( &part[1], &part[0], part[0].hModel, "tag_torso" );
+	trap_R_AddRefEntityToScene( &part[1] );
+	CG_PositionRotatedEntityOnTag( &part[2], &part[1], part[1].hModel, "tag_head" );
+	trap_R_AddRefEntityToScene( &part[2] );
+	return qtrue;
 }

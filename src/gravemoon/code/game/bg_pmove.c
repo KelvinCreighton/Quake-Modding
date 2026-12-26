@@ -356,6 +356,10 @@ PM_CheckJump
 =============
 */
 static qboolean PM_CheckJump( void ) {
+	if ( pm->ps->powerups[PW_ROOTED] ) {		// gravemoon
+		return qfalse;
+	}
+
 	if ( pm->ps->pm_flags & PMF_RESPAWNED ) {
 		return qfalse;		// don't allow jump until all buttons are up
 	}
@@ -377,7 +381,7 @@ static qboolean PM_CheckJump( void ) {
 	pm->ps->pm_flags |= PMF_JUMP_HELD;
 
 	pm->ps->groundEntityNum = ENTITYNUM_NONE;
-	pm->ps->velocity[2] = JUMP_VELOCITY;
+	pm->ps->velocity[2] = pm->ps->powerups[PW_TOAD] ? TOAD_JUMP : JUMP_VELOCITY;		// gravemoon
 	PM_AddEvent( EV_JUMP );
 
 	if ( pm->cmd.forwardmove >= 0 ) {
@@ -1284,6 +1288,13 @@ static void PM_CheckDuck (void)
 		return;
 	}
 
+	if ( pm->ps->powerups[PW_TOAD] ) {		// gravemoon: tiny. (Ducked: so that it only stands up where there's room)
+		pm->ps->pm_flags |= PMF_DUCKED;
+		pm->maxs[2] = 0;
+		pm->ps->viewheight = TOAD_VIEW;
+		return;
+	}
+
 	if (pm->cmd.upmove < 0)
 	{	// duck
 		pm->ps->pm_flags |= PMF_DUCKED;
@@ -1557,6 +1568,13 @@ static void PM_Weapon( void ) {
 		return;
 	}
 
+	// gravemoon: toads can't shoot
+	if ( pm->ps->powerups[PW_TOAD] ) {
+		pm->ps->weaponTime = 300;
+		pm->ps->weaponstate = WEAPON_READY;
+		return;
+	}
+
 	// check for item using
 	if ( pm->cmd.buttons & BUTTON_USE_HOLDABLE ) {
 		if ( ! ( pm->ps->pm_flags & PMF_USE_ITEM_HELD ) ) {
@@ -1677,6 +1695,18 @@ static void PM_Weapon( void ) {
 		break;
 	case WP_GRAPPLING_HOOK:
 		addTime = 400;
+		break;
+	case WP_STAFF:		// gravemoon
+		addTime = STAFF_FIRE_TIME;
+		break;
+	case WP_TOAD:
+		addTime = TOAD_FIRE_TIME;
+		break;
+	case WP_FLIES:
+		addTime = FLY_FIRE_TIME;
+		break;
+	case WP_ROOTS:
+		addTime = ROOT_FIRE_TIME;
 		break;
 #ifdef MISSIONPACK
 	case WP_NAILGUN:
@@ -1867,7 +1897,7 @@ void PmoveSingle (pmove_t *pmove) {
 
 	// set the firing flag for continuous beam weapons
 	if ( !(pm->ps->pm_flags & PMF_RESPAWNED) && pm->ps->pm_type != PM_INTERMISSION && pm->ps->pm_type != PM_NOCLIP
-		&& ( pm->cmd.buttons & BUTTON_ATTACK ) && pm->ps->ammo[ pm->ps->weapon ] ) {
+		&& ( pm->cmd.buttons & BUTTON_ATTACK ) && !pm->ps->powerups[PW_TOAD] && pm->ps->ammo[ pm->ps->weapon ] ) {
 		pm->ps->eFlags |= EF_FIRING;
 	} else {
 		pm->ps->eFlags &= ~EF_FIRING;
@@ -1889,6 +1919,31 @@ void PmoveSingle (pmove_t *pmove) {
 		pmove->cmd.forwardmove = 0;
 		pmove->cmd.rightmove = 0;
 		pmove->cmd.upmove = 0;
+	}
+
+	// gravemoon: the roots have you by the feet. (You can still shoot)
+	if ( pm->ps->powerups[PW_ROOTED] && pm->ps->pm_type == PM_NORMAL ) {
+		if ( pmove->cmd.upmove >= 10 && !( pm->ps->pm_flags & PMF_JUMP_HELD ) ) {
+			// ... and every jump tears at them. The last one gets you out
+			pm->ps->powerups[PW_ROOTED] -= ROOT_TUG;
+			if ( pm->ps->powerups[PW_ROOTED] <= pmove->cmd.serverTime ) {
+				pm->ps->powerups[PW_ROOTED] = 0;
+				BG_AddPredictableEventToPlayerstate( EV_ROOT_TUG, 1, pm->ps );
+			} else {
+				pm->ps->pm_flags |= PMF_JUMP_HELD;
+				BG_AddPredictableEventToPlayerstate( EV_ROOT_TUG, 0, pm->ps );
+			}
+		}
+	}
+	if ( pm->ps->powerups[PW_ROOTED] && pm->ps->pm_type == PM_NORMAL ) {
+		pmove->cmd.forwardmove = pmove->cmd.rightmove = 0;
+		if ( pmove->cmd.upmove < 0 ) {
+			pmove->cmd.upmove = 0;
+		}
+		pm->ps->velocity[0] = pm->ps->velocity[1] = 0;
+		if ( pm->ps->velocity[2] > 0 ) {
+			pm->ps->velocity[2] = 0;
+		}
 	}
 
 	// clear all pmove local vars

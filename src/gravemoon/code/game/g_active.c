@@ -866,7 +866,7 @@ void ClientThink_real( gentity_t *ent ) {
 	// check for the hit-scan gauntlet, don't let the action
 	// go through as an attack unless it actually hits something
 	if ( client->ps.weapon == WP_GAUNTLET && !( ucmd->buttons & BUTTON_TALK ) &&
-		( ucmd->buttons & BUTTON_ATTACK ) && client->ps.weaponTime <= 0 ) {
+		( ucmd->buttons & BUTTON_ATTACK ) && client->ps.weaponTime <= 0 && !client->ps.powerups[PW_TOAD] ) {
 		pm.gauntletHit = CheckGauntletAttack( ent );
 	}
 
@@ -999,7 +999,7 @@ void ClientThink_real( gentity_t *ent ) {
 		// wait for the attack button to be pressed
 		if ( level.time > client->respawnTime ) {
 			// gravemoon: your body gets up again, so it can't be you any more
-			if ( level.time - client->respawnTime > 3300 && !level.intermissiontime ) {
+			if ( ( level.time - client->respawnTime > 3300 || G_ZombieCalled( ent ) ) && !level.intermissiontime ) {
 				ClientRespawn( ent );
 				return;
 			}

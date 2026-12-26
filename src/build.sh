@@ -92,7 +92,7 @@ build_mod() {
 build_mod slagworks "cg_gore cg_smoke cg_slagguns" "g_foundry g_slagguns g_live" cg_gore.c cg_smoke.c
 build_mod zerohour "cg_gore cg_clock" "g_clock g_clockguns g_live" cg_gore.c
 build_mod zerog "cg_gore cg_zerog bg_gravity" "g_zerog g_gravguns g_gravbot g_live bg_gravity" cg_gore.c
-build_mod gravemoon "cg_gore cg_undead" "g_zombie g_live" cg_gore.c
+build_mod gravemoon "cg_gore cg_undead" "g_zombie g_witchguns g_live" cg_gore.c
 
 # Maps: each src/maps/NAME.py writes NAME.map, which q3map2 compiles to
 # maps/NAME.bsp (+ NAME.aas so bots can play it). Only rebuilt when the
@@ -133,6 +133,7 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py 
         mkdir -p "$MAPS/fs/shatteredvoid" "$MAPS/fs/slagworks" "$MAPS/fs/zerohour" "$MAPS/fs/zerog" "$MAPS/fs/gravemoon"
         ln -sfn "$PWD/../game/baseq3" "$MAPS/fs/baseq3"
         for d in scripts textures env; do [ ! -d "$assets/$d" ] || ln -sfn "$assets/$d" "$MAPS/fs/$mod/$d"; done
+        [ $mod != gravemoon ] || ln -sfn "$assets/models" "$MAPS/fs/$mod/models"     # skulls and toads that stand in the map
         Q=("$BIN/q3map2.x86_64" -game quake3 -fs_basepath "$MAPS/fs" -fs_game $mod)
         Q3MAP2="$BIN/q3map2.x86_64" Q3FS="$MAPS/fs" \
             python3 -I "$py" "$MAPS/$name.map" "$MAPS/$name.$shot" > "$MAPS/$name.log"

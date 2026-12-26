@@ -1557,6 +1557,44 @@ int BotSynonymContext(bot_state_t *bs) {
 }
 
 /*
+gravemoon: the files that tell the bots about weapons are Quake 3's own, and don't know our guns.
+So: once in a while one of ours. They aim as with the plasma gun and the grenade launcher.
+*/
+static int BotWantsWitchGun(bot_state_t *bs) {
+	aas_entityinfo_t entinfo;
+	vec3_t dir;
+	float dist;
+	int i;
+	static const int gun[4] = {WP_STAFF, WP_FLIES, WP_TOAD, WP_ROOTS};
+	static const int from[4] = {120, 150, 0, 130}, to[4] = {1100, 700, 900, 800};
+
+	if (bs->enemy < 0 || bs->enemy >= MAX_CLIENTS) return 0;
+	BotEntityInfo(bs->enemy, &entinfo);
+	if (!entinfo.valid) return 0;
+	VectorSubtract(entinfo.origin, bs->origin, dir);
+	dist = VectorLength(dir);
+	// (so that they don't use the same gun all the time)
+	i = ((level.time + bs->client * 3700) / 4000) % 8;
+	if (i < 4 && (bs->cur_ps.stats[STAT_WEAPONS] & (1 << gun[i])) && bs->cur_ps.ammo[gun[i]] > 0
+		&& dist > from[i] && dist < to[i]) return gun[i];
+	return 0;
+}
+
+static void BotWeaponInfo(bot_state_t *bs, weaponinfo_t *wi) {
+	trap_BotGetWeaponInfo(bs->ws, bs->weaponnum <= 0 ? WP_MACHINEGUN : bs->weaponnum == WP_STAFF ? WP_PLASMAGUN :
+		(bs->weaponnum == WP_FLIES || bs->weaponnum == WP_ROOTS) ? WP_GRENADE_LAUNCHER : bs->weaponnum == WP_TOAD ? WP_PLASMAGUN : bs->weaponnum, wi);
+	if (bs->weaponnum == WP_STAFF) {
+		wi->speed = STAFF_SPEED;
+	} else if (bs->weaponnum == WP_FLIES) {
+		wi->speed = FLY_SPEED;
+	} else if (bs->weaponnum == WP_ROOTS) {
+		wi->speed = ROOT_SPEED;
+	} else if (bs->weaponnum == WP_TOAD) {
+		wi->speed = TOAD_SPEED;
+	}
+}
+
+/*
 ==================
 BotChooseWeapon
 ==================
@@ -1564,12 +1602,18 @@ BotChooseWeapon
 void BotChooseWeapon(bot_state_t *bs) {
 	int newweaponnum;
 
+	// gravemoon: out of the roots
+	if (bs->cur_ps.powerups[PW_ROOTED] && random() < 0.4) {
+		trap_EA_Jump(bs->client);
+	}
+
 	if (bs->cur_ps.weaponstate == WEAPON_RAISING ||
 			bs->cur_ps.weaponstate == WEAPON_DROPPING) {
 		trap_EA_SelectWeapon(bs->client, bs->weaponnum);
 	}
 	else {
 		newweaponnum = trap_BotChooseBestFightWeapon(bs->ws, bs->inventory);
+		if (BotWantsWitchGun(bs)) newweaponnum = BotWantsWitchGun(bs);	// gravemoon
 		if (bs->weaponnum != newweaponnum) bs->weaponchange_time = FloatTime();
 		bs->weaponnum = newweaponnum;
 		//BotAI_Print(PRT_MESSAGE, "bs->weaponnum = %d\n", bs->weaponnum);
@@ -3317,7 +3361,7 @@ void BotAimAtEnemy(bot_state_t *bs) {
 	}
 
 	//get the weapon information
-	trap_BotGetWeaponInfo(bs->ws, bs->weaponnum, &wi);
+	BotWeaponInfo(bs, &wi);		// gravemoon
 	//get the weapon specific aim accuracy and or aim skill
 	if (wi.number == WP_MACHINEGUN) {
 		aim_accuracy = trap_Characteristic_BFloat(bs->character, CHARACTERISTIC_AIM_ACCURACY_MACHINEGUN, 0, 1);
@@ -3631,7 +3675,7 @@ void BotCheckAttack(bot_state_t *bs) {
 		return;
 
 	//get the weapon info
-	trap_BotGetWeaponInfo(bs->ws, bs->weaponnum, &wi);
+	BotWeaponInfo(bs, &wi);		// gravemoon
 	//get the start point shooting from
 	VectorCopy(bs->origin, start);
 	start[2] += bs->cur_ps.viewheight;

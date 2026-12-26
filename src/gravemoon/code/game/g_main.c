@@ -1804,7 +1804,8 @@ void G_RunFrame( int levelTime ) {
 	// get any cvar changes
 	G_UpdateCvars();
 
-	G_ZombieFrame();		// gravemoon
+	G_ZombieFrame();
+	G_WitchFrame();		// gravemoon
 
 	//
 	// go through all allocated objects

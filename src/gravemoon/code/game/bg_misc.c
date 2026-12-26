@@ -351,6 +351,142 @@ gitem_t	bg_itemlist[] =
 	// AMMO ITEMS
 	//
 
+/*QUAKED weapon_bonestaff (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+gravemoon
+*/
+	{
+		"weapon_bonestaff",
+		"sound/misc/w_pkup.wav",
+        { "models/gravemoon/bonestaff.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_bonestaff",
+/* pickup */	"Bone Staff",
+		STAFF_AMMO,
+		IT_WEAPON,
+		WP_STAFF,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED weapon_toadhex (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+gravemoon
+*/
+	{
+		"weapon_toadhex",
+		"sound/misc/w_pkup.wav",
+        { "models/gravemoon/toadhex.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_toadhex",
+/* pickup */	"Toad Hex",
+		TOAD_AMMO,
+		IT_WEAPON,
+		WP_TOAD,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED weapon_flyjar (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+gravemoon
+*/
+	{
+		"weapon_flyjar",
+		"sound/misc/w_pkup.wav",
+        { "models/gravemoon/flyjar.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_flyjar",
+/* pickup */	"Fly Jar",
+		FLY_AMMO,
+		IT_WEAPON,
+		WP_FLIES,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED ammo_staff (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+gravemoon
+*/
+	{
+		"ammo_staff",
+		"sound/misc/am_pkup.wav",
+        { "models/gravemoon/ammo_staff.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_bonestaff",
+/* pickup */	"Grave Dust",
+		STAFF_AMMO,
+		IT_AMMO,
+		WP_STAFF,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED ammo_toad (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+gravemoon
+*/
+	{
+		"ammo_toad",
+		"sound/misc/am_pkup.wav",
+        { "models/gravemoon/ammo_toad.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_toadhex",
+/* pickup */	"Toad Slime",
+		TOAD_AMMO,
+		IT_AMMO,
+		WP_TOAD,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED ammo_flies (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+gravemoon
+*/
+	{
+		"ammo_flies",
+		"sound/misc/am_pkup.wav",
+        { "models/gravemoon/ammo_flies.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_flyjar",
+/* pickup */	"Jars of Flies",
+		FLY_AMMO,
+		IT_AMMO,
+		WP_FLIES,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED weapon_strangleroot (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+gravemoon
+*/
+	{
+		"weapon_strangleroot",
+		"sound/misc/w_pkup.wav",
+        { "models/gravemoon/strangleroot.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_strangleroot",
+/* pickup */	"Strangleroot",
+		ROOT_AMMO,
+		IT_WEAPON,
+		WP_ROOTS,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED ammo_roots (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+gravemoon
+*/
+	{
+		"ammo_roots",
+		"sound/misc/am_pkup.wav",
+        { "models/gravemoon/ammo_roots.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_strangleroot",
+/* pickup */	"Thorn Seeds",
+		ROOT_AMMO,
+		IT_AMMO,
+		WP_ROOTS,
+/* precache */ "",
+/* sounds */ ""
+	},
+
 /*QUAKED ammo_shells (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
 */
 	{
@@ -1383,7 +1519,13 @@ char *eventnames[] = {
 	"EV_TAUNT_PATROL",
 	"EV_ZOMBIE_GONE",
 	"EV_ZOMBIE_HEAD",
-	"EV_ZOMBIE_LEGS"
+	"EV_ZOMBIE_LEGS",
+	"EV_RAISED",
+	"EV_WITCH_HIT",
+	"EV_TOAD",
+	"EV_FLY_BREAK",
+	"EV_ROOTED",
+	"EV_ROOT_TUG"
 
 };
 

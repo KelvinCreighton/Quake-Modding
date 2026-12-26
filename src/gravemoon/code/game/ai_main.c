@@ -1515,6 +1515,11 @@ int BotAIStartFrame(int time) {
 				}
 			}
 #endif
+			// gravemoon: the cages in the tree. (They swing: too large a box, and nobody gets there)
+			if (ent->s.eType == ET_MOVER && ent->s.apos.trType == TR_SINE) {
+				trap_BotLibUpdateEntity(i, NULL);
+				continue;
+			}
 			//
 			memset(&state, 0, sizeof(bot_entitystate_t));
 			//

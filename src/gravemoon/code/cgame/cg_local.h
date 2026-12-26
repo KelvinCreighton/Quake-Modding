@@ -1744,8 +1744,18 @@ qboolean	CG_GoreGibStuck( localEntity_t *le );
 // gravemoon: cg_undead.c, and CG_Zombie in cg_players.c
 void		CG_UndeadRegister( void );
 void		CG_RegisterZombies( void );
+qboolean	CG_BoneCorpse( centity_t *cent );
+void		CG_WitchGunRegister( weaponInfo_t *w, int weaponNum );
+qboolean	CG_WitchMissile( centity_t *cent );
+void		CG_WitchHit( int weapon, const vec3_t at, const vec3_t dir );
+void		CG_WitchEvent( centity_t *cent, int event, const vec3_t position );
+void		CG_Flies( centity_t *cent );
+void		CG_Roots( centity_t *cent );
+void		CG_RootsAtFeet( centity_t *cent );
+void		CG_WitchItemGlow( centity_t *cent, int weaponNum );
+void		CG_ToadModel( centity_t *cent, int renderfx );
 void		CG_Zombie( centity_t *cent );
-void		CG_ZombieEyes( const refEntity_t *head, float bright, qboolean bones );
+void		CG_ZombieEyes( const refEntity_t *head, float bright, qboolean bones, qboolean servant );
 void		CG_ZombieEvent( centity_t *cent, int event, const vec3_t position );
 
 // gravemoon: cg_info.c, switching to a new version during a match

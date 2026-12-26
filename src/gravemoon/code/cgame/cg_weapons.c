@@ -703,6 +703,13 @@ void CG_RegisterWeapon( int weaponNum ) {
 		cgs.media.lightningShader = trap_R_RegisterShader( "lightningBoltNew");
 		break;
 
+	case WP_STAFF:		// gravemoon
+	case WP_TOAD:
+	case WP_FLIES:
+	case WP_ROOTS:
+		CG_WitchGunRegister( weaponInfo, weaponNum );
+		break;
+
 #ifdef MISSIONPACK
 	case WP_CHAINGUN:
 		weaponInfo->firingSound = trap_S_RegisterSound( "sound/weapons/vulcan/wvulfire.wav", qfalse );
@@ -1365,7 +1372,7 @@ void CG_AddViewWeapon( playerState_t *ps ) {
 		return;
 	}
 
-	if ( ps->pm_type == PM_INTERMISSION ) {
+	if ( ps->pm_type == PM_INTERMISSION || ps->powerups[PW_TOAD] ) {		// gravemoon: toads have no hands
 		return;
 	}
 
