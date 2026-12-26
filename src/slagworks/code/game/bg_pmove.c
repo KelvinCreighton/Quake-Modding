@@ -391,6 +391,10 @@ static qboolean PM_CheckJump( void ) {
 	return qtrue;
 }
 
+// slagworks: out of the molten metal, which lies 40 below the floor
+#define METAL_CLIMB		64		// this far up there has to be room
+#define METAL_JUMP		580		// (gravity counts double in PM_WaterJumpMove: about 105 high)
+
 /*
 =============
 PM_CheckWaterJump
@@ -420,6 +424,20 @@ static qboolean	PM_CheckWaterJump( void ) {
 	cont = pm->pointcontents (spot, pm->ps->clientNum );
 	if ( !(cont & CONTENTS_SOLID) ) {
 		return qfalse;
+	}
+
+	// slagworks: the metal is deep below the edge, so you can climb higher out of that
+	if ( pm->watertype & CONTENTS_LAVA ) {
+		spot[2] += METAL_CLIMB;
+		cont = pm->pointcontents (spot, pm->ps->clientNum );
+		if ( cont & (CONTENTS_SOLID|CONTENTS_PLAYERCLIP|CONTENTS_BODY) ) {
+			return qfalse;
+		}
+		VectorScale( flatforward, 200, pm->ps->velocity );
+		pm->ps->velocity[2] = METAL_JUMP;
+		pm->ps->pm_flags |= PMF_TIME_WATERJUMP;
+		pm->ps->pm_time = 2000;
+		return qtrue;
 	}
 
 	spot[2] += 16;
@@ -1673,6 +1691,15 @@ static void PM_Weapon( void ) {
 		break;
 	case WP_GRAPPLING_HOOK:
 		addTime = 400;
+		break;
+	case WP_MOLTEN:		// slagworks
+		addTime = SLAG_FIRE_TIME;
+		break;
+	case WP_SMOKE:		// slagworks
+		addTime = SMOKE_FIRE_TIME;
+		break;
+	case WP_MAGNET:		// slagworks: holds as long as you fire (g_slagguns.c)
+		addTime = 200;
 		break;
 #ifdef MISSIONPACK
 	case WP_NAILGUN:

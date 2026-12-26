@@ -83,7 +83,7 @@ CG_Conveyor
 slagworks: how fast does this carry you? NULL = it doesn't (G_Conveyor on the server)
 ================
 */
-static const float *CG_Conveyor( int entityNum ) {
+const float *CG_Conveyor( int entityNum ) {
 	const entityState_t	*es;
 
 	if ( entityNum < MAX_CLIENTS || entityNum >= ENTITYNUM_WORLD ) {

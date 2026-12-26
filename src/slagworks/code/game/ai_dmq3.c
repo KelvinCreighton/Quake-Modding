@@ -1557,6 +1557,33 @@ int BotSynonymContext(bot_state_t *bs) {
 }
 
 /*
+slagworks: the files that tell the bots about weapons are Quake 3's own, and don't know the
+slag MIRV. So: they use it when somebody isn't too close or too far, and aim as with a rocket launcher.
+(They don't use the magnet gun.)
+*/
+static qboolean BotWantsMolten(bot_state_t *bs) {
+	aas_entityinfo_t entinfo;
+	vec3_t dir;
+	float dist;
+
+	if (!(bs->cur_ps.stats[STAT_WEAPONS] & (1 << WP_MOLTEN)) || bs->cur_ps.ammo[WP_MOLTEN] <= 0) return qfalse;
+	if (bs->enemy < 0 || bs->enemy >= MAX_CLIENTS) return qfalse;
+	BotEntityInfo(bs->enemy, &entinfo);
+	if (!entinfo.valid) return qfalse;
+	VectorSubtract(entinfo.origin, bs->origin, dir);
+	dist = VectorLength(dir);
+	// (not too close: it burns them too)
+	return bs->weaponnum == WP_MOLTEN ? dist > 150 && dist < 850 : dist > 200 && dist < 700;
+}
+
+static void BotWeaponInfo(bot_state_t *bs, weaponinfo_t *wi) {
+	trap_BotGetWeaponInfo(bs->ws, bs->weaponnum == WP_MOLTEN ? WP_ROCKET_LAUNCHER : bs->weaponnum, wi);
+	if (bs->weaponnum == WP_MOLTEN) {
+		wi->speed = SLAG_SPEED;
+	}
+}
+
+/*
 ==================
 BotChooseWeapon
 ==================
@@ -1570,6 +1597,7 @@ void BotChooseWeapon(bot_state_t *bs) {
 	}
 	else {
 		newweaponnum = trap_BotChooseBestFightWeapon(bs->ws, bs->inventory);
+		if (BotWantsMolten(bs)) newweaponnum = WP_MOLTEN;	// slagworks
 		if (bs->weaponnum != newweaponnum) bs->weaponchange_time = FloatTime();
 		bs->weaponnum = newweaponnum;
 		//BotAI_Print(PRT_MESSAGE, "bs->weaponnum = %d\n", bs->weaponnum);
@@ -2843,6 +2871,8 @@ float BotEntityVisible(int viewer, vec3_t eye, vec3_t viewangles, float fov, int
 	VectorSubtract(middle, eye, dir);
 	vectoangles(dir, entangles);
 	if (!InFieldOfVision(viewangles, fov, entangles)) return 0;
+	// slagworks: bots can't see through smoke
+	if (G_SmokeBetween(eye, middle)) return 0;
 	//
 	pc = trap_AAS_PointContents(eye);
 	infog = (pc & CONTENTS_FOG);
@@ -3317,7 +3347,7 @@ void BotAimAtEnemy(bot_state_t *bs) {
 	}
 
 	//get the weapon information
-	trap_BotGetWeaponInfo(bs->ws, bs->weaponnum, &wi);
+	BotWeaponInfo(bs, &wi);		// slagworks
 	//get the weapon specific aim accuracy and or aim skill
 	if (wi.number == WP_MACHINEGUN) {
 		aim_accuracy = trap_Characteristic_BFloat(bs->character, CHARACTERISTIC_AIM_ACCURACY_MACHINEGUN, 0, 1);
@@ -3522,6 +3552,10 @@ void BotAimAtEnemy(bot_state_t *bs) {
 	}
 	//get aim direction
 	VectorSubtract(bestorigin, bs->eye, dir);
+	if (bs->weaponnum == WP_MOLTEN) {	// slagworks: it comes down on the way
+		dist = VectorLength(dir) / SLAG_SPEED;
+		dir[2] += 0.5f * SLAG_GRAVITY * dist * dist;
+	}
 	//
 	if (wi.number == WP_MACHINEGUN ||
 		wi.number == WP_SHOTGUN ||
@@ -3631,7 +3665,7 @@ void BotCheckAttack(bot_state_t *bs) {
 		return;
 
 	//get the weapon info
-	trap_BotGetWeaponInfo(bs->ws, bs->weaponnum, &wi);
+	BotWeaponInfo(bs, &wi);		// slagworks
 	//get the start point shooting from
 	VectorCopy(bs->origin, start);
 	start[2] += bs->cur_ps.viewheight;
@@ -4716,6 +4750,11 @@ BotCheckEvents
 ==================
 */
 void BotCheckForGrenades(bot_state_t *bs, entityState_t *state) {
+	// slagworks: hot puddles
+	if (state->eType == ET_PUDDLE && state->time > level.time + 1000) {
+		trap_BotAddAvoidSpot(bs->ms, state->pos.trBase, 70, AVOID_ALWAYS);
+		return;
+	}
 	// if this is not a grenade
 	if (state->eType != ET_MISSILE || state->weapon != WP_GRENADE_LAUNCHER)
 		return;

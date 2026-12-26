@@ -812,7 +812,7 @@ void FireWeapon( gentity_t *ent ) {
 #endif
 
 	// track shots taken for accuracy tracking.  Grapple is not a weapon and gauntet is just not tracked
-	if( ent->s.weapon != WP_GRAPPLING_HOOK && ent->s.weapon != WP_GAUNTLET ) {
+	if( ent->s.weapon != WP_GRAPPLING_HOOK && ent->s.weapon != WP_GAUNTLET && ent->s.weapon != WP_MAGNET ) {
 #ifdef MISSIONPACK
 		if( ent->s.weapon == WP_NAILGUN ) {
 			ent->client->accuracy_shots += NUM_NAILSHOTS;
@@ -864,6 +864,14 @@ void FireWeapon( gentity_t *ent ) {
 		break;
 	case WP_GRAPPLING_HOOK:
 		Weapon_GrapplingHook_Fire( ent );
+		break;
+	case WP_MOLTEN:		// slagworks
+		Weapon_Molten_Fire( ent, muzzle, forward, s_quadFactor );
+		break;
+	case WP_SMOKE:		// slagworks
+		Weapon_Smoke_Fire( ent, muzzle, forward );
+		break;
+	case WP_MAGNET:		// slagworks: G_MagnetFrame does it all
 		break;
 #ifdef MISSIONPACK
 	case WP_NAILGUN:

@@ -2020,6 +2020,11 @@ static void CG_ScanForCrosshairEntity( void ) {
 		return;
 	}
 
+	// slagworks: nor through smoke
+	if ( CG_SmokeBetween( start, trace.endpos ) ) {
+		return;
+	}
+
 	// if the player is invisible, don't show it
 	if ( cg_entities[ trace.entityNum ].currentState.powerups & ( 1 << PW_INVIS ) ) {
 		return;
@@ -2590,6 +2595,10 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 #endif
 	}
 
+	if ( cg.snap->ps.stats[STAT_SHELLS] > 0 && cg.snap->ps.stats[STAT_HEALTH] > 0 ) {	// slagworks
+		CG_DrawSmallStringColor( 320 - 13 * SMALLCHAR_WIDTH / 2, 300, "ZOOM TO SPLIT", colorYellow );
+	}
+
 	CG_DrawVote();
 	CG_DrawTeamVote();
 
@@ -2650,6 +2659,7 @@ void CG_DrawActive( stereoFrame_t stereoView ) {
 	// draw 3D view
 	trap_R_RenderScene( &cg.refdef );
 
+	CG_DrawSmokeView();		// slagworks: haze when you stand in smoke
 	CG_DrawGoreScreen();	// slagworks: blood in your face
 
 	// draw status bar and other floating elements

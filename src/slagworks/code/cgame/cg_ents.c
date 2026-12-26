@@ -348,6 +348,9 @@ static void CG_Item( centity_t *cent ) {
 
 	// add to refresh list
 	trap_R_AddRefEntityToScene(&ent);
+	if ( item->giType == IT_WEAPON ) {
+		CG_SlagGunGlow( &ent, item->giTag );	// slagworks
+	}
 
 	if ( item->giType == IT_WEAPON && wi && wi->barrelModel ) {
 		refEntity_t	barrel;
@@ -422,6 +425,15 @@ static void CG_Missile( centity_t *cent ) {
 		s1->weapon = 0;
 	}
 	weapon = &cg_weapons[s1->weapon];
+
+	if ( s1->weapon == WP_MOLTEN ) {	// slagworks
+		if ( s1->generic1 ) {
+			CG_SlagShell( cent );
+		} else {
+			CG_Glob( cent );
+		}
+		return;
+	}
 
 	// calculate the axis
 	VectorCopy( s1->angles, cent->lerpAngles);
@@ -1034,6 +1046,15 @@ static void CG_AddCEntity( centity_t *cent ) {
 		break;
 	case ET_GRAPPLE:
 		CG_Grapple( cent );
+		break;
+	case ET_SMOKE:		// slagworks
+		CG_Smoke( cent );
+		break;
+	case ET_POUR:
+		CG_Pour( cent );
+		break;
+	case ET_PUDDLE:
+		CG_Puddle( cent );
 		break;
 	case ET_TEAM:
 		CG_TeamBase( cent );

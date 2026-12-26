@@ -771,6 +771,7 @@ typedef struct {
 	qhandle_t	invisShader;
 	qhandle_t	regenShader;
 	qhandle_t	bloodDecalShader;		// slagworks: cg_gore.c
+	qhandle_t	smokeShader, smokeGunShader;	// slagworks: smoke launcher
 	qhandle_t	bloodDropShader;
 	qhandle_t	bloodDripShader;
 	qhandle_t	bloodScreenShader;
@@ -1710,6 +1711,8 @@ int CG_NewParticleArea ( int num );
 // slagworks: cg_gore.c is the same file as in minimods (src/ioq3/code/cgame/cg_gore.c, see
 // src/build.sh). These are the things of minimods it knows about, that don't exist here
 #define MOD_SPIDER			-1
+#define GORE_LAVA			1			// turns on the parts of cg_gore.c for molten metal
+#define NO_LAVA				-99999
 #define PW_FROZEN			PW_NONE
 #define BLACKHOLE_SPEED		1000		// (normal BFG balls are faster, so they don't pull)
 #define BLACKHOLE_STRENGTH	35000000.0f
@@ -1722,6 +1725,7 @@ extern	localEntity_t	cg_activeLocalEntities;
 void		CG_FragmentBounceSound( localEntity_t *le, trace_t *trace );
 void		CG_GoreRegister( void );
 void		CG_AddGore( void );
+qboolean	CG_GorePressView( vec3_t org, vec3_t angles );
 void		CG_GoreLost( int chunk, const byte *lost, const vec3_t mins, const vec3_t maxs );
 void		CG_GoreRegisterBody( const char *modelName );
 qboolean	CG_GoreRed( int entityNum );
@@ -1737,6 +1741,31 @@ void		CG_GoreGibScale( localEntity_t *le );
 void		CG_GoreGibTrail( localEntity_t *le );
 qboolean	CG_GoreGibHit( localEntity_t *le, trace_t *tr );
 qboolean	CG_GoreGibStuck( localEntity_t *le );
+
+// slagworks: cg_slagguns.c
+void		CG_RegisterSlagGun( weaponInfo_t *w, int weaponNum );
+void		CG_SlagGunGlow( const refEntity_t *gun, int weaponNum );
+qhandle_t	CG_SlagGunFlash( int weaponNum );
+void		CG_Glob( centity_t *cent );
+void		CG_SlagGunFlashSprite( const vec3_t origin, qhandle_t shader );
+void		CG_GlobHit( const vec3_t origin, const vec3_t dir, qboolean flesh );
+void		CG_Puddle( centity_t *cent );
+void		CG_Pour( centity_t *cent );
+void		CG_RegisterPour( void );
+float		CG_LavaTop( const vec3_t p );
+void		CG_LavaFlare( const vec3_t p, float size );
+void		CG_SlagCorpse( const vec3_t org, int age, int *next );
+void		CG_SlagShell( centity_t *cent );
+const float	*CG_Conveyor( int entityNum );		// cg_predict.c
+void		CG_SlagHeat( refEntity_t *re, float heat );
+
+// slagworks: cg_smoke.c (the same file as in Shattered Void)
+void		CG_Smoke( centity_t *cent );
+void		CG_SmokeNewFrame( void );
+void		CG_DrawSmokeView( void );
+qboolean	CG_SmokeBetween( const vec3_t a, const vec3_t b );
+void		CG_PlayerOnFire( centity_t *cent );
+void		CG_MagnetBeam( centity_t *cent, const vec3_t flash );
 
 // slagworks: cg_info.c, switching to a new version during a match
 qboolean	CG_LiveSwitching( void );

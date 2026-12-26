@@ -995,6 +995,8 @@ void ClientThink_real( gentity_t *ent ) {
 	client->buttons = ucmd->buttons;
 	client->latched_buttons |= client->buttons & ~client->oldbuttons;
 
+	G_SlagShells( ent );		// slagworks
+
 	// check for respawning
 	if ( client->ps.stats[STAT_HEALTH] <= 0 ) {
 		// wait for the attack button to be pressed
@@ -1157,6 +1159,8 @@ void ClientEndFrame( gentity_t *ent ) {
 	if ( level.intermissiontime ) {
 		return;
 	}
+
+	G_SlagGunsFrame( ent );		// slagworks
 
 	// burn from lava, etc
 	P_WorldEffects (ent);

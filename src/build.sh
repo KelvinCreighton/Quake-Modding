@@ -58,7 +58,7 @@ rsync -a --delete --exclude=/game --exclude=/cgame --exclude=/q3_ui "$SRC/code/"
 for d in game cgame q3_ui; do
     shared=()
     [ $d = game ] && shared=("$SRC/code/game/g_live.c")
-    [ $d = cgame ] && shared=("$SRC/code/cgame/cg_gore.c")
+    [ $d = cgame ] && shared=("$SRC/code/cgame/cg_gore.c" "$SRC/code/cgame/cg_smoke.c")
     [ $d = q3_ui ] && shared=("$SRC/code/q3_ui/ui_modswitch.c")
     # (first the shared files: they aren't in src/slagworks/code, so --delete would remove them)
     rsync -a --delete $(for f in "${shared[@]}"; do echo "--exclude=/$(basename "$f")"; done) \
@@ -72,7 +72,7 @@ for qvm in "$SW_SRC"/build/release-*/slagworks; do
     fi
 done
 LOG="$SRC/build/build-slagworks.log"
-if ! make -C "$SW_SRC" -j"$(nproc)" BASEGAME=slagworks MOD_CGOBJ=cg_gore MOD_GOBJ="g_foundry g_live" \
+if ! make -C "$SW_SRC" -j"$(nproc)" BASEGAME=slagworks MOD_CGOBJ="cg_gore cg_smoke cg_slagguns" MOD_GOBJ="g_foundry g_slagguns g_live" \
     BUILD_CLIENT=0 BUILD_SERVER=0 BUILD_GAME_SO=0 BUILD_GAME_QVM=1 \
     BUILD_MISSIONPACK=0 BUILD_AUTOUPDATER=0 > "$LOG" 2>&1; then
     grep -E '\.[ch]:[0-9]+|\.asm:[0-9]+|[Ee]rror' "$LOG" | head -40 || true

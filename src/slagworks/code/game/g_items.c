@@ -376,6 +376,15 @@ void RespawnItem( gentity_t *ent ) {
 		return;
 	}
 
+	G_ItemHome( ent );		// slagworks
+
+	// slagworks: this spot takes turns, now the other one
+	if ( ent->numSpotGuns == 2 ) {
+		ent->item = ent->spotGuns[ ent->item == ent->spotGuns[0] ];
+		ent->classname = ent->item->classname;
+		ent->s.modelindex = ent->item - bg_itemlist;
+	}
+
 	ent->r.contents = CONTENTS_TRIGGER;
 	ent->s.eFlags &= ~EF_NODRAW;
 	ent->r.svFlags &= ~SVF_NOCLIENT;
@@ -811,6 +820,7 @@ void ClearRegisteredItems( void ) {
 	// players always start with the base weapon
 	RegisterItem( BG_FindItemForWeapon( WP_MACHINEGUN ) );
 	RegisterItem( BG_FindItemForWeapon( WP_GAUNTLET ) );
+	G_SlagGunsPrecache();	// slagworks
 #ifdef MISSIONPACK
 	if( g_gametype.integer == GT_HARVESTER ) {
 		RegisterItem( BG_FindItem( "Red Cube" ) );
@@ -886,6 +896,9 @@ be on an entity that hasn't spawned yet.
 ============
 */
 void G_SpawnItem (gentity_t *ent, gitem_t *item) {
+	char	*turns;
+	gitem_t	*other;
+
 	G_SpawnFloat( "random", "0", &ent->random );
 	G_SpawnFloat( "wait", "0", &ent->wait );
 
@@ -894,6 +907,19 @@ void G_SpawnItem (gentity_t *ent, gitem_t *item) {
 		return;
 
 	ent->item = item;
+
+	// slagworks: "turns" = the item that comes here every other time
+	G_SpawnString( "turns", "", &turns );
+	for ( other = bg_itemlist + 1 ; turns[0] && other->classname ; other++ ) {
+		if ( !strcmp( other->classname, turns ) ) {
+			ent->spotGuns[0] = item;
+			ent->spotGuns[1] = other;
+			ent->numSpotGuns = 2;
+			RegisterItem( other );
+			G_SoundIndex( "sound/items/poweruprespawn.wav" );
+			break;
+		}
+	}
 	// some movers spawn on the second frame, so delay item
 	// spawns until the third frame so they can ride trains
 	ent->nextthink = level.time + FRAMETIME * 2;

@@ -53,6 +53,7 @@ void CG_CheckAmmo( void ) {
 		switch ( i ) {
 		case WP_ROCKET_LAUNCHER:
 		case WP_GRENADE_LAUNCHER:
+		case WP_SMOKE:	// slagworks
 		case WP_RAILGUN:
 		case WP_SHOTGUN:
 #ifdef MISSIONPACK
@@ -218,6 +219,9 @@ void CG_CheckPlayerstateEvents( playerState_t *ps, playerState_t *ops ) {
 		cent = &cg_entities[ ps->clientNum ];
 		cent->currentState.event = ps->externalEvent;
 		cent->currentState.eventParm = ps->externalEventParm;
+		// slagworks: how you died. This runs before the snapshot with it is in cg_entities,
+		// so the gore of your own death was that of nothing in particular
+		cent->currentState.generic1 = ps->generic1;
 		CG_EntityEvent( cent, cent->lerpOrigin );
 	}
 

@@ -148,6 +148,10 @@ static void CG_Obituary( entityState_t *ent ) {
 		break;
 	}
 
+	if ( attacker != ENTITYNUM_WORLD && attacker != target ) {
+		message = NULL;		// slagworks: thrown into it with the magnet gun, see below
+	}
+
 	if (attacker == target) {
 		gender = ci->gender;
 		switch (mod) {
@@ -182,6 +186,9 @@ static void CG_Obituary( entityState_t *ent ) {
 			break;
 		case MOD_BFG_SPLASH:
 			message = "should have used a smaller gun";
+			break;
+		case MOD_MOLTEN:	// slagworks
+			message = "stepped in the wrong puddle";
 			break;
 #ifdef MISSIONPACK
 		case MOD_PROXIMITY_MINE:
@@ -249,6 +256,18 @@ static void CG_Obituary( entityState_t *ent ) {
 		switch (mod) {
 		case MOD_GRAPPLE:
 			message = "was caught by";
+			break;
+		case MOD_MOLTEN:	// slagworks
+			message = "was cast in metal by";
+			break;
+		case MOD_LAVA:		// slagworks: these three only with the magnet gun
+			message = "was thrown into the metal by";
+			break;
+		case MOD_CRUSH:
+			message = "was fed to the press by";
+			break;
+		case MOD_FALLING:
+			message = "was dropped by";
 			break;
 		case MOD_GAUNTLET:
 			message = "was pummeled by";

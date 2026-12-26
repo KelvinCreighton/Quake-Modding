@@ -882,6 +882,9 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.invisShader = trap_R_RegisterShader("powerups/invisibility" );
 	cgs.media.regenShader = trap_R_RegisterShader("powerups/regen" );
 	cgs.media.bloodDecalShader = trap_R_RegisterShader( "minimods/bloodDecal" );	// slagworks
+	CG_RegisterPour();
+	cgs.media.smokeShader = trap_R_RegisterShader( "minimods/smoke" );
+	cgs.media.smokeGunShader = trap_R_RegisterShader( "minimods/smokeGun" );
 	cgs.media.bloodDropShader = trap_R_RegisterShader( "minimods/bloodDrop" );
 	cgs.media.bloodDripShader = trap_R_RegisterShader( "minimods/bloodDrip" );
 	cgs.media.bloodScreenShader = trap_R_RegisterShaderNoMip( "minimods/bloodScreen" );

@@ -899,6 +899,16 @@ static void CG_RunDrops( float dt ) {
 				}
 			}
 			VectorCopy( next, d->org );
+#ifdef GORE_LAVA
+			// (all the metal is below the ground floor, z = 0)
+			if ( next[2] < 0 && ( CG_PointContents( next, -1 ) & CONTENTS_LAVA ) ) {
+				if ( d->blood < BLOOD_EMBER && !( rand() & 3 ) ) {
+					CG_LavaFlare( next, 1 );
+				}
+				d->endTime = 0;
+				continue;
+			}
+#endif
 		}
 		if ( CG_OutOfView( d->org, 16 ) ) {
 			continue;
@@ -1216,6 +1226,11 @@ void CG_GoreAddEntity( localEntity_t *le ) {
 	re = le->refEntity;
 	re.hModel = le->goreCut;
 	re.customSkin = species[le->goreSpecies].cut;
+#ifdef GORE_LAVA
+	if ( le->leFlags & LEF_BURNT ) {
+		re.customShader = cgs.media.charredShader;
+	}
+#endif
 	trap_R_AddRefEntityToScene( &re );
 }
 
@@ -1311,6 +1326,13 @@ void CG_GoreGibTrail( localEntity_t *le ) {
 	int		step;
 
 	CG_GoreSpecies( le->goreSpecies );
+#ifdef GORE_LAVA
+	if ( cg.time > le->startTime + 200 && ( CG_PointContents( le->refEntity.origin, -1 ) & CONTENTS_LAVA ) ) {
+		CG_LavaFlare( le->refEntity.origin, le->radius ? 3 : 5 );
+		le->endTime = cg.time;		// gone
+		return;
+	}
+#endif
 	step = ( ( le->leFlags & LEF_BURNT ) ? 90 : 55 ) / GORE_AMOUNT;
 	if ( le->radius || ( le->goreKind && le->goreKind != GK_BODY ) ) {
 		step *= 3;		// a small lump, or a bone
@@ -2370,6 +2392,10 @@ typedef enum {
 	GORE_MELT,			// plasma
 	GORE_HOLE,			// black hole BFG
 	GORE_SPLAT			// crushed, fell, telefragged
+#ifdef GORE_LAVA
+	, GORE_SLAG			// slagworks: molten metal
+	, GORE_PRESS		// slagworks: below a press
+#endif
 } goreStyle_t;
 
 static goreStyle_t CG_GoreStyle( int mod ) {
@@ -2394,14 +2420,94 @@ static goreStyle_t CG_GoreStyle( int mod ) {
 	case MOD_BFG:
 	case MOD_BFG_SPLASH:
 		return GORE_HOLE;
+#ifdef GORE_LAVA
 	case MOD_CRUSH:
+		return GORE_PRESS;
+#else
+	case MOD_CRUSH:
+#endif
 	case MOD_FALLING:
 	case MOD_TELEFRAG:
 		return GORE_SPLAT;
+#ifdef GORE_LAVA
+	case MOD_LAVA:
+	case MOD_MOLTEN:
+		return GORE_SLAG;
+#endif
 	default:
 		return GORE_BLEED;
 	}
 }
+
+#ifdef GORE_LAVA
+#define LAVA_SINK		4500		// ms until a body in the metal is gone
+
+// drops of metal fly up
+static void CG_GoreEmbers( const vec3_t org, float speed, int count ) {
+	vec3_t	up;
+	int		sp;
+
+	sp = speciesNow;
+	speciesNow = SP_HUMAN;		// (nothing mixed in)
+	bloodNow = BLOOD_EMBER;
+	VectorSet( up, 0, 0, 1 );
+	CG_GoreSpray( org, up, 0.8f, speed * 0.3f, speed, count );
+	CG_GoreSpecies( sp );
+}
+
+/*
+Somebody floats in the metal: they burn down to the bones, those sink, and the last thing
+you see is a hand. qtrue = nothing (else) to draw
+*/
+static void CG_GoreCorpseBones( centity_t *cent, const refEntity_t *legs, const refEntity_t *torso, const refEntity_t *head,
+							   qhandle_t shader, float settle );
+static qboolean CG_GoreSink( centity_t *cent, refEntity_t *legs, refEntity_t *torso, refEntity_t *head, float top, int age ) {
+	float		f, z, old;
+	refEntity_t	re;
+	int			i;
+
+	f = (float)age / LAVA_SINK;
+	if ( f >= 1 ) {
+		return qtrue;
+	}
+	// on top of it at first
+	z = top - 7 - 40 * f * f + 1.5f * sin( cg.time * 0.004f );
+	legs->origin[2] = z + 24;
+	VectorCopy( legs->origin, legs->oldorigin );
+	if ( cg_gibs.integer && !CG_GoreIs( SPF_NOSKELETON ) ) {
+		if ( f > 0.3f ) {
+			old = cent->lerpOrigin[2];
+			cent->lerpOrigin[2] = z + 24;
+			CG_GoreCorpseBones( cent, legs, torso, head, burntBoneShader, 0 );
+			cent->lerpOrigin[2] = old;
+		}
+		if ( f > 0.5f ) {
+			memset( &re, 0, sizeof( re ) );
+			AnglesToAxis( cent->lerpAngles, re.axis );
+			VectorCopy( re.axis[0], re.axis[2] );
+			VectorSet( re.axis[0], 0, 0, 1 );
+			CrossProduct( re.axis[2], re.axis[0], re.axis[1] );
+			VectorCopy( cent->lerpOrigin, re.origin );
+			re.origin[2] = top - 12 + 24 * sin( ( f - 0.5f ) * 2 * M_PI );
+			re.customShader = burntBoneShader;
+			re.renderfx = RF_MINLIGHT;
+			for ( i = 0 ; i < 2 ; i++ ) {
+				re.hModel = kindModel[i ? GK_HAND : GK_FOREARM];
+				VectorCopy( re.origin, re.oldorigin );
+				trap_R_AddRefEntityToScene( &re );
+				re.origin[2] += 9;
+			}
+		}
+		if ( f > 0.45f ) {
+			return qtrue;		// no flesh left
+		}
+	}
+	CG_SlagHeat( legs, 0.45f - f );
+	CG_SlagHeat( torso, 0.45f - f );
+	CG_SlagHeat( head, 0.45f - f );
+	return qfalse;
+}
+#endif
 
 // which way the shot was going
 static void CG_GoreShotDir( const vec3_t org, int victim, int killer, vec3_t dir ) {
@@ -2460,6 +2566,11 @@ static void CG_GoreWound( const vec3_t origin, int style, const vec3_t dir ) {
 	case GORE_SAW:
 		CG_GoreSpray( org, NULL, 0, 100, 350, 40 );
 		break;
+#ifdef GORE_LAVA
+	case GORE_SLAG:
+		CG_GoreEmbers( org, 420, 25 );
+		break;
+#endif
 	case GORE_CHAR:
 	case GORE_MELT:
 	case GORE_HOLE:
@@ -2505,6 +2616,9 @@ static void CG_GoreOrgans( const vec3_t origin, int style, const vec3_t dir ) {
 		CG_GoreLoose( org, v, GK_EYEBALL, 1, 120 );
 		CG_GoreRope( org, 120 );
 		break;
+#ifdef GORE_LAVA
+	case GORE_SLAG:
+#endif
 	case GORE_CHAR:
 	case GORE_MELT:
 	case GORE_HOLE:
@@ -2549,7 +2663,11 @@ void CG_GoreDeath( centity_t *cent, int killer ) {
 		if ( cg_gibs.integer && es->clientNum >= 0 && es->clientNum < MAX_CLIENTS ) {
 			CG_GoreHead( cent->lerpOrigin, dir, es->clientNum );	// (CG_GoreHeadless)
 		}
-	} else if ( CG_GoreStyle( es->generic1 ) != GORE_CHAR ) {
+	} else if ( CG_GoreStyle( es->generic1 ) != GORE_CHAR
+#ifdef GORE_LAVA
+		&& CG_GoreStyle( es->generic1 ) != GORE_SLAG
+#endif
+		) {
 		CG_GoreScreen( cent->lerpOrigin, 130, 3 );
 	}
 
@@ -2574,6 +2692,303 @@ static void CG_GoreSparks( const vec3_t org, int count ) {
 	CG_GoreSpray( org, NULL, 0, 120, 420, count );
 	CG_GoreSpecies( sp );
 }
+
+#ifdef GORE_LAVA
+#define FLAT_TIME		22000		// ms a squashed body stays
+#define FLAT_THICK		0.07f
+#define FLAT_WIDE		1.5f
+#define FLAT_DRIP		3500		// ms the press drips
+#define MAX_FLAT		8
+
+typedef struct {
+	int			startTime;		// 0 = unused
+	int			clientNum, species;
+	int			nextDrop, lastMove;
+	vec3_t		org;			// on the floor (or the belt, which takes it along)
+	vec3_t		press;			// where it happened
+	vec3_t		axis[3];		// on their back
+} goreFlat_t;
+
+static goreFlat_t	flats[MAX_FLAT];
+static int			nextFlat;
+
+/*
+Below a press: what was in them comes out at the sides, and what's left is flat
+*/
+// you are the one below the press: your eyes would be inside it, so look from beside it
+#define PRESS_VIEW_DIST		190
+#define PRESS_VIEW_UP		110
+
+static qboolean	pressView;
+static int		pressViewFlat;
+static vec3_t	pressViewDir, pressViewOrg, pressViewAt;
+
+static void CG_GorePressViewMove( const vec3_t body ) {
+	static vec3_t	mins = { -6, -6, -6 }, maxs = { 6, 6, 6 };
+	vec3_t			end;
+	trace_t			tr;
+
+	VectorCopy( body, pressViewAt );
+	pressViewAt[2] += 12;
+	VectorMA( pressViewAt, PRESS_VIEW_DIST, pressViewDir, end );
+	end[2] += PRESS_VIEW_UP;
+	// only the walls: the press is around it
+	trap_CM_BoxTrace( &tr, pressViewAt, end, mins, maxs, 0, CONTENTS_SOLID );
+	VectorCopy( tr.endpos, pressViewOrg );
+}
+
+static void CG_GorePressViewStart( const vec3_t body ) {
+	int			i;
+	float		angle, score, best;
+	vec3_t		bestDir, down, way;
+	trace_t		tr;
+	const float	*belt;
+
+	VectorCopy( body, down );
+	down[2] -= 16;
+	// on a belt? (looking for it by hand: they are still inside the press)
+	belt = NULL;
+	for ( i = 0 ; i < cg.snap->numEntities && !belt ; i++ ) {
+		belt = CG_Conveyor( cg.snap->entities[i].number );
+		if ( belt ) {
+			trap_CM_TransformedBoxTrace( &tr, body, down, NULL, NULL,
+				trap_CM_InlineModel( cg.snap->entities[i].modelindex ), CONTENTS_SOLID,
+				cg.snap->entities[i].pos.trBase, vec3_origin );
+			if ( tr.fraction == 1 && !tr.startsolid ) {
+				belt = NULL;
+			}
+		}
+	}
+	if ( belt ) {
+		VectorNormalize2( belt, way );
+	}
+
+	best = 999999;
+	VectorSet( bestDir, 1, 0, 0 );
+	for ( i = 0 ; i < 16 ; i++ ) {
+		angle = i * M_PI / 8;
+		VectorSet( pressViewDir, cos( angle ), sin( angle ), 0 );
+		CG_GorePressViewMove( body );
+		// the side where they are nearest to the edge, and no wall
+		CG_Trace( &tr, pressViewOrg, NULL, NULL, pressViewAt, -1, CONTENTS_SOLID );
+		score = Distance( tr.endpos, pressViewAt );
+		score += 3 * ( PRESS_VIEW_DIST - Distance( pressViewOrg, pressViewAt ) );
+		if ( tr.startsolid ) {
+			score += 9999;
+		}
+		if ( belt ) {
+			score += 400 * fabs( DotProduct( pressViewDir, way ) );		// beside it: you ride below no press
+		}
+		if ( score < best ) {
+			best = score;
+			VectorCopy( pressViewDir, bestDir );
+		}
+	}
+	VectorCopy( bestDir, pressViewDir );
+	CG_GorePressViewMove( body );
+	pressView = qtrue;
+}
+
+// CG_CalcViewValues. qfalse = no change
+qboolean CG_GorePressView( vec3_t org, vec3_t angles ) {
+	vec3_t	dir;
+
+	if ( cg.predictedPlayerState.stats[STAT_HEALTH] > 0 || cg.predictedPlayerState.pm_type != PM_DEAD ) {
+		pressView = qfalse;
+	}
+	if ( !pressView ) {
+		return qfalse;
+	}
+	VectorCopy( pressViewOrg, org );
+	VectorSubtract( pressViewAt, pressViewOrg, dir );
+	vectoangles( dir, angles );
+	return qtrue;
+}
+
+static void CG_GoreSquash( centity_t *cent ) {
+	goreFlat_t		*f;
+	vec3_t			floor, end, dir, vel, spot;
+	trace_t			tr;
+	int				i, count;
+	float			angle;
+	localEntity_t	*le;
+
+	VectorCopy( cent->lerpOrigin, floor );
+	VectorCopy( floor, end );
+	end[2] -= 80;
+	CG_Trace( &tr, floor, NULL, NULL, end, cent->currentState.number, CONTENTS_SOLID );
+	if ( !tr.startsolid ) {
+		VectorCopy( tr.endpos, floor );
+	} else {
+		floor[2] -= 24;
+	}
+	trap_S_StartSound( floor, ENTITYNUM_WORLD, CHAN_AUTO, trap_S_RegisterSound( "sound/slagworks/squish.wav", qfalse ) );
+
+	// low and fast, from the edge of the press, in two or three gushes
+	count = bloodNow == BLOOD_DUST ? 60 : 130 * GORE_AMOUNT;
+	for ( i = 0 ; i < count ; i++ ) {
+		angle = ( i % 11 + 0.35f * crandom() ) * 2 * M_PI / 11;		// jets
+		VectorSet( dir, cos( angle ), sin( angle ), 0 );
+		VectorMA( floor, 40 + random() * 45, dir, spot );
+		spot[2] += 4 + random() * 8;
+		VectorScale( dir, 200 + random() * 650, vel );
+		vel[2] = 20 + random() * random() * 260;
+		CG_GoreDrop( spot, vel, 0.8f + random() * 1.8f, ( i % 3 ) * 110 + rand() % 60 );
+	}
+	CG_GorePool( cent->lerpOrigin, POOL_RADIUS * 2, 200 );
+	CG_GoreStreaks( cent->lerpOrigin, 5, 150 );
+	CG_GoreScreen( cent->lerpOrigin, 380, 8 );
+
+	// these pop out
+	for ( i = 0 ; i < 5 ; i++ ) {
+		angle = random() * 2 * M_PI;
+		VectorSet( dir, cos( angle ), sin( angle ), 0 );
+		VectorMA( floor, 85, dir, spot );
+		spot[2] += 8;
+		VectorScale( dir, 350 + random() * 300, vel );
+		vel[2] = 90 + random() * 160;
+		if ( CG_GoreIs( SPF_NOFLESH ) ) {
+			CG_GoreScrap( spot, vel );
+		} else if ( i < 2 ) {
+			CG_GoreBit( spot, vel, GK_EYEBALL, qfalse );
+		} else {
+			le = CG_GoreGib( spot, vel, 2 + ( i & 1 ), qfalse );
+			le->radius = 0.35f + random() * 0.3f;
+		}
+		if ( i < 2 && !CG_GoreIs( SPF_NOFLESH ) ) {
+			CG_GoreRope( spot, 260 );
+		}
+	}
+
+	f = &flats[nextFlat];
+	nextFlat = ( nextFlat + 1 ) % MAX_FLAT;
+	f->startTime = f->lastMove = cg.time;
+	f->nextDrop = cg.time + 550;
+	f->clientNum = cent->currentState.clientNum;
+	f->species = speciesNow;
+	VectorCopy( floor, f->org );
+	VectorCopy( floor, f->press );
+	// up = the way they looked, their head away from it
+	angle = DEG2RAD( cent->lerpAngles[YAW] );
+	VectorSet( f->axis[0], 0, 0, 1 );
+	VectorSet( f->axis[2], -cos( angle ), -sin( angle ), 0 );
+	CrossProduct( f->axis[2], f->axis[0], f->axis[1] );
+
+	if ( cent->currentState.number == cg.snap->ps.clientNum ) {
+		pressViewFlat = f - flats;
+		CG_GorePressViewStart( floor );
+	}
+}
+
+static void CG_GoreFlatPart( const goreFlat_t *f, refEntity_t *re, float sink ) {
+	int		k;
+
+	for ( k = 0 ; k < 3 ; k++ ) {
+		re->axis[k][0] *= FLAT_WIDE;
+		re->axis[k][1] *= FLAT_WIDE;
+		re->axis[k][2] *= FLAT_THICK;
+	}
+	re->nonNormalizedAxes = qtrue;
+	re->origin[0] = f->org[0] + ( re->origin[0] - f->org[0] ) * FLAT_WIDE;
+	re->origin[1] = f->org[1] + ( re->origin[1] - f->org[1] ) * FLAT_WIDE;
+	re->origin[2] = f->org[2] + ( re->origin[2] - f->org[2] ) * FLAT_THICK + 1.5f - sink;
+	VectorCopy( re->origin, re->oldorigin );
+	VectorCopy( f->org, re->lightingOrigin );
+	re->lightingOrigin[2] += 24;
+	re->renderfx = RF_LIGHTING_ORIGIN | RF_NOSHADOW;
+	trap_R_AddRefEntityToScene( re );
+}
+
+// the whole player, on their back, and flat
+static void CG_GoreFlatBody( goreFlat_t *f, float sink ) {
+	clientInfo_t	*ci = &cgs.clientinfo[f->clientNum];
+	refEntity_t		legs, torso, head;
+
+	if ( !ci->infoValid || !ci->legsModel || !ci->torsoModel || !ci->headModel ) {
+		return;
+	}
+	memset( &legs, 0, sizeof( legs ) );
+	memset( &torso, 0, sizeof( torso ) );
+	memset( &head, 0, sizeof( head ) );
+	legs.hModel = ci->legsModel;
+	legs.customSkin = ci->legsSkin;
+	legs.frame = legs.oldframe = ci->animations[LEGS_IDLE].firstFrame;
+	VectorCopy( f->org, legs.origin );
+	AxisCopy( f->axis, legs.axis );
+	torso.hModel = ci->torsoModel;
+	torso.customSkin = ci->torsoSkin;
+	torso.frame = torso.oldframe = ci->animations[TORSO_STAND2].firstFrame;
+	AxisClear( torso.axis );
+	CG_PositionRotatedEntityOnTag( &torso, &legs, ci->legsModel, "tag_torso" );
+	head.hModel = ci->headModel;
+	head.customSkin = ci->headSkin;
+	AxisClear( head.axis );
+	CG_PositionRotatedEntityOnTag( &head, &torso, ci->torsoModel, "tag_head" );
+
+	CG_GoreFlatPart( f, &legs, sink );
+	CG_GoreFlatPart( f, &torso, sink );
+	CG_GoreFlatPart( f, &head, sink );
+}
+
+static void CG_RunFlats( void ) {
+	int				i, age;
+	goreFlat_t		*f;
+	trace_t			tr;
+	vec3_t			end, spot, vel;
+	const float		*belt;
+	float			sink;
+
+	for ( i = 0, f = flats ; i < MAX_FLAT ; i++, f++ ) {
+		if ( !f->startTime ) {
+			continue;
+		}
+		age = cg.time - f->startTime;
+		if ( age > FLAT_TIME || age < 0 ) {
+			f->startTime = 0;
+			continue;
+		}
+		CG_GoreSpecies( f->species );
+
+		// a belt takes it into the fire
+		VectorCopy( f->org, spot );
+		VectorCopy( f->org, end );
+		spot[2] += 1;
+		end[2] -= 6;
+		CG_Trace( &tr, spot, NULL, NULL, end, -1, CONTENTS_SOLID );
+		if ( tr.fraction == 1 && !tr.startsolid ) {		// (startsolid: the press is still on it)
+			spot[2] = f->org[2] - 60;
+			if ( CG_LavaTop( spot ) != NO_LAVA ) {
+				spot[2] = CG_LavaTop( spot );
+				CG_LavaFlare( spot, 6 );
+			}
+			f->startTime = 0;
+			continue;
+		}
+		belt = tr.startsolid ? NULL : CG_Conveyor( tr.entityNum );
+		if ( belt ) {
+			VectorMA( f->org, ( cg.time - f->lastMove ) * 0.001f, belt, f->org );
+		}
+		f->lastMove = cg.time;
+		if ( pressView && f->clientNum == cg.snap->ps.clientNum && i == pressViewFlat ) {
+			CG_GorePressViewMove( f->org );
+		}
+
+		// the press goes up again, and drips
+		if ( age < FLAT_DRIP && cg.time >= f->nextDrop && bloodNow != BLOOD_DUST ) {
+			f->nextDrop = cg.time + 12 + age / 40;
+			VectorCopy( f->press, spot );
+			spot[0] += crandom() * 42;
+			spot[1] += crandom() * 42;
+			spot[2] += 3 + ( age - 500 ) * 0.105f;		// (it rises at 110)
+			VectorSet( vel, crandom() * 10, crandom() * 10, 0 );
+			CG_GoreDrop( spot, vel, 0.8f + random() * 1.4f, 0 );
+		}
+
+		sink = age > FLAT_TIME - 2000 ? ( age - FLAT_TIME + 2000 ) * 0.003f : 0;
+		CG_GoreFlatBody( f, sink );
+	}
+}
+#endif
 
 // EV_GIB_PLAYER. qfalse = do the normal Quake 3 gibs
 qboolean CG_GoreGibPlayer( centity_t *cent, int killer ) {
@@ -2611,6 +3026,29 @@ qboolean CG_GoreGibPlayer( centity_t *cent, int killer ) {
 		CG_GoreImplode( org, cent->currentState.clientNum );
 		return qtrue;
 	}
+#ifdef GORE_LAVA
+	if ( style == GORE_PRESS ) {
+		CG_GoreSquash( cent );
+		return qtrue;
+	}
+	if ( style == GORE_SLAG ) {
+		// burning pieces, and black bones
+		vec3_t	was;
+		float	top = CG_LavaTop( org );
+
+		VectorCopy( cent->lerpOrigin, was );
+		if ( top != NO_LAVA ) {
+			org[2] = cent->lerpOrigin[2] = top + 20;
+		}
+		VectorClear( push );
+		CG_GoreEmbers( org, 650, 60 );
+		CG_LavaFlare( org, 6 );
+		CG_GoreGibs( org, push, 260, 380, NUM_GIB_MODELS + 4, 1, body != NULL );
+		CG_GoreBones( cent, push, 220, 320, qtrue, qtrue );
+		VectorCopy( was, cent->lerpOrigin );
+		return qtrue;
+	}
+#endif
 	// the gauntlet took their head before
 	head = !( style == GORE_SAW && corpseSeenFrame[i] >= cg.clientFrame - 2 );
 	CG_GoreWound( org, style, dir );
@@ -2772,6 +3210,22 @@ static void CG_RunBleeders( void ) {
 			}
 		}
 
+#ifdef GORE_LAVA
+		if ( style == GORE_SLAG ) {
+			CG_SlagCorpse( b->org, age, &b->nextSmoke );
+			if ( age < 3500 && cg.time >= b->nextSpurt ) {
+				b->nextSpurt = cg.time + 250 + rand() % 400;
+				VectorCopy( b->org, dir );
+				if ( CG_LavaTop( dir ) != NO_LAVA ) {
+					dir[2] = CG_LavaTop( dir ) + 4;
+				} else {
+					dir[2] -= 16;
+				}
+				CG_GoreEmbers( dir, 260, 3 );
+			}
+			continue;
+		}
+#endif
 		if ( age > 1300 && !b->pooled ) {
 			b->pooled = qtrue;
 			if ( style == GORE_MELT ) {
@@ -2874,6 +3328,22 @@ qboolean CG_GoreCorpse( centity_t *cent, refEntity_t *legs, refEntity_t *torso, 
 		return qtrue;
 	}
 	style = CG_GoreStyle( es->generic1 );
+#ifdef GORE_LAVA
+	if ( style == GORE_SLAG ) {
+		float	top = CG_LavaTop( cent->lerpOrigin );
+
+		CG_GoreVictim( cent );
+		age = cg.time - corpseDeathTime[num];
+		if ( top != NO_LAVA ) {
+			return CG_GoreSink( cent, legs, torso, head, top, age );
+		}
+		// on land: melts, and is black in the end
+		f = 1.1f - age / 5000.0f;
+		CG_SlagHeat( legs, f );
+		CG_SlagHeat( torso, f );
+		CG_SlagHeat( head, f );
+	} else
+#endif
 	if ( style != GORE_MELT && style != GORE_CHAR ) {
 		return qfalse;
 	}
@@ -2885,7 +3355,11 @@ qboolean CG_GoreCorpse( centity_t *cent, refEntity_t *legs, refEntity_t *torso, 
 		return qtrue;
 	}
 	if ( cg_gibs.integer && !CG_GoreIs( SPF_NOSKELETON ) && age > ( style == GORE_CHAR ? ASH_START : MELT_START ) ) {
-		CG_GoreCorpseBones( cent, legs, torso, head, style == GORE_CHAR ? burntBoneShader : 0,
+		CG_GoreCorpseBones( cent, legs, torso, head, style == GORE_CHAR
+#ifdef GORE_LAVA
+			|| style == GORE_SLAG
+#endif
+			? burntBoneShader : 0,
 			style == GORE_CHAR ? (float)( age - ASH_START ) / ASH_TIME : (float)( age - MELT_START ) / MELT_TIME );
 	}
 	if ( style == GORE_CHAR ) {
@@ -3054,6 +3528,9 @@ void CG_AddGore( void ) {
 	CG_GoreIdle();
 	CG_RunStanders();
 	CG_RunRopes( dt );
+#ifdef GORE_LAVA
+	CG_RunFlats();
+#endif
 	CG_RunBleeders();
 	CG_RunImplosions();
 	CG_RunDrops( dt );

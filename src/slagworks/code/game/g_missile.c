@@ -81,6 +81,10 @@ void G_ExplodeMissile( gentity_t *ent ) {
 
 	ent->freeAfterEvent = qtrue;
 
+	if ( ent->s.weapon == WP_SMOKE ) {	// slagworks
+		G_SpawnSmoke( ent->r.currentOrigin );
+	}
+
 	// splash damage
 	if ( ent->splashDamage ) {
 		if( G_RadiusDamage( ent->r.currentOrigin, ent->parent, ent->splashDamage, ent->splashRadius, ent
@@ -404,6 +408,12 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 		trap_LinkEntity( nent );
 
 		return;
+	}
+
+	if ( ent->s.weapon == WP_SMOKE ) {		// slagworks
+		G_SpawnSmoke( trace->endpos );
+	} else if ( ent->s.weapon == WP_MOLTEN ) {
+		G_MoltenImpact( ent, other, trace );
 	}
 
 	// is it cheaper in bandwidth to just remove this ent and create a new

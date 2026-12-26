@@ -314,7 +314,8 @@ char	*modNames[] = {
 	"MOD_KAMIKAZE",
 	"MOD_JUICED",
 #endif
-	"MOD_GRAPPLE"
+	"MOD_GRAPPLE",
+	"MOD_MOLTEN"
 };
 
 #ifdef MISSIONPACK
@@ -622,6 +623,11 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 	// never gib in a nodrop
 	contents = trap_PointContents( self->r.currentOrigin, -1 );
 
+	// slagworks: in the metal the body stays whole, and sinks (CG_GoreSink)
+	if ( meansOfDeath == MOD_LAVA && self->waterlevel && ( self->watertype & CONTENTS_LAVA ) && self->health <= GIB_HEALTH ) {
+		self->health = GIB_HEALTH + 1;
+	}
+
 	if ( (self->health <= GIB_HEALTH && !(contents & CONTENTS_NODROP) && g_blood.integer) || meansOfDeath == MOD_SUICIDE) {
 		// gib death
 		GibEntity( self, killer );
@@ -845,6 +851,9 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	if ( !attacker ) {
 		attacker = &g_entities[ENTITYNUM_WORLD];
 	}
+	if ( !attacker->client && G_ThrownBy( targ ) ) {	// slagworks: the magnet gun
+		attacker = G_ThrownBy( targ );
+	}
 
 	// shootable doors / buttons don't actually have any health
 	if ( targ->s.eType == ET_MOVER ) {
@@ -957,7 +966,8 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	// and protects 50% against all damage
 	if ( client && client->ps.powerups[PW_BATTLESUIT] ) {
 		G_AddEvent( targ, EV_POWERUP_BATTLESUIT, 0 );
-		if ( ( dflags & DAMAGE_RADIUS ) || ( mod == MOD_FALLING ) ) {
+		if ( ( dflags & DAMAGE_RADIUS ) || ( mod == MOD_FALLING )
+			|| mod == MOD_LAVA || mod == MOD_MOLTEN ) {		// slagworks: nor does molten metal
 			return;
 		}
 		damage *= 0.5;

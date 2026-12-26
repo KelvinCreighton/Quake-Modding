@@ -347,6 +347,91 @@ gitem_t	bg_itemlist[] =
 /* sounds */ ""
 	},
 
+/*QUAKED weapon_moltenthrower (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+slagworks: the slag MIRV
+*/
+	{
+		"weapon_moltenthrower",
+		"sound/misc/w_pkup.wav",
+        { "models/weapons2/rocketl/rocketl.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_molten",
+/* pickup */	"Slag MIRV",
+		SLAG_AMMO,
+		IT_WEAPON,
+		WP_MOLTEN,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED weapon_magnetgun (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+slagworks
+*/
+	{
+		"weapon_magnetgun",
+		"sound/misc/w_pkup.wav",
+        { "models/weapons2/grapple/grapple.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_magnet",
+/* pickup */	"Magnet Gun",
+		60,
+		IT_WEAPON,
+		WP_MAGNET,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED weapon_smokelauncher (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+slagworks: smoke launcher (a grenade launcher whose explosions leave smoke)
+*/
+	{
+		"weapon_smokelauncher",
+		"sound/misc/w_pkup.wav",
+        { "models/weapons2/grenadel/grenadel.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_smoke",
+/* pickup */	"Smoke Launcher",
+		SMOKE_AMMO,
+		IT_WEAPON,
+		WP_SMOKE,
+/* precache */ "",
+/* sounds */ "sound/weapons/grenade/hgrenb1a.wav sound/weapons/grenade/hgrenb2a.wav"
+	},
+
+/*QUAKED ammo_molten (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+slagworks
+*/
+	{
+		"ammo_molten",
+		"sound/misc/am_pkup.wav",
+        { "models/slagworks/slag_can.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_molten",
+/* pickup */	"Slag Shells",
+		SLAG_AMMO,
+		IT_AMMO,
+		WP_MOLTEN,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED ammo_magnet (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+slagworks
+*/
+	{
+		"ammo_magnet",
+		"sound/misc/am_pkup.wav",
+        { "models/slagworks/magnet_cell.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_magnet",
+/* pickup */	"Magnet Cells",
+		40,
+		IT_AMMO,
+		WP_MAGNET,
+/* precache */ "",
+/* sounds */ ""
+	},
+
 	//
 	// AMMO ITEMS
 	//
@@ -1225,7 +1310,8 @@ void BG_EvaluateTrajectory( const trajectory_t *tr, int atTime, vec3_t result ) 
 	case TR_GRAVITY:
 		deltaTime = ( atTime - tr->trTime ) * 0.001;	// milliseconds to seconds
 		VectorMA( tr->trBase, deltaTime, tr->trDelta, result );
-		result[2] -= 0.5 * DEFAULT_GRAVITY * deltaTime * deltaTime;		// FIXME: local gravity...
+		// slagworks: trDuration (unused by TR_GRAVITY) holds a custom gravity
+		result[2] -= 0.5 * ( tr->trDuration ? tr->trDuration : DEFAULT_GRAVITY ) * deltaTime * deltaTime;
 		break;
 	default:
 		Com_Error( ERR_DROP, "BG_EvaluateTrajectory: unknown trType: %i", tr->trType );
@@ -1268,7 +1354,7 @@ void BG_EvaluateTrajectoryDelta( const trajectory_t *tr, int atTime, vec3_t resu
 	case TR_GRAVITY:
 		deltaTime = ( atTime - tr->trTime ) * 0.001;	// milliseconds to seconds
 		VectorCopy( tr->trDelta, result );
-		result[2] -= DEFAULT_GRAVITY * deltaTime;		// FIXME: local gravity...
+		result[2] -= ( tr->trDuration ? tr->trDuration : DEFAULT_GRAVITY ) * deltaTime;	// slagworks
 		break;
 	default:
 		Com_Error( ERR_DROP, "BG_EvaluateTrajectoryDelta: unknown trType: %i", tr->trType );
@@ -1527,6 +1613,8 @@ void BG_PlayerStateToEntityState( playerState_t *ps, entityState_t *s, qboolean 
 
 	s->loopSound = ps->loopSound;
 	s->generic1 = ps->generic1;
+	s->otherEntityNum2 = ps->stats[STAT_MAGNET];	// slagworks
+	s->time2 = ps->stats[STAT_BURNING];
 }
 
 /*
@@ -1607,4 +1695,6 @@ void BG_PlayerStateToEntityStateExtraPolate( playerState_t *ps, entityState_t *s
 
 	s->loopSound = ps->loopSound;
 	s->generic1 = ps->generic1;
+	s->otherEntityNum2 = ps->stats[STAT_MAGNET];	// slagworks
+	s->time2 = ps->stats[STAT_BURNING];
 }

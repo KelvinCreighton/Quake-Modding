@@ -98,24 +98,175 @@ textures/slagworks/molten
 	}
 }
 
-// It comes down out of a ladle
-textures/slagworks/pour
+// It comes down out of a ladle (drawn by CG_Pour)
+slagworks/stream
 {
-	qer_editorimage textures/slagworks/pour.tga
-	surfaceparm trans
-	surfaceparm noimpact
-	surfaceparm lava
-	surfaceparm nolightmap
+	nopicmip
 	cull disable
 	{
 		map textures/slagworks/pour.tga
-		tcMod scroll 0 -2.5
+		tcMod scroll 0 -4
+		rgbGen identity
 	}
 	{
 		map textures/slagworks/pour.tga
 		blendFunc GL_ONE GL_ONE
 		tcMod scale 2 .7
-		tcMod scroll .1 -3.4
+		tcMod scroll .1 -5
 		rgbGen wave sin .35 .1 0 2
+	}
+}
+
+// ---- The guns (code: cgame/cg_slagguns.c) ----
+
+// A blob of molten metal, a flame, a drop
+slagworks/glob
+{
+	nopicmip
+	cull disable
+	{
+		map textures/slagworks/glob.tga
+		blendFunc GL_SRC_ALPHA GL_ONE
+		rgbGen entity
+		alphaGen entity
+	}
+}
+
+// Lies on the floor. First a dark crust...
+slagworks/crust
+{
+	nopicmip
+	cull disable
+	polygonOffset
+	sort decal
+	{
+		clampmap textures/slagworks/crust.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+// ...and on it, as long as it's hot
+slagworks/puddle
+{
+	nopicmip
+	cull disable
+	polygonOffset
+	sort 5
+	{
+		clampmap textures/slagworks/puddle.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen vertex
+	}
+}
+
+// Drawn over Quake 3's guns
+slagworks/hotGun
+{
+	{
+		map textures/slagworks/molten.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		tcMod scroll .07 .11
+		rgbGen wave sin .2 .08 0 .8
+	}
+}
+
+slagworks/magnetGun
+{
+	{
+		map textures/slagworks/arc.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		tcMod scroll .6 .23
+		rgbGen wave sin .25 .1 0 1.5
+	}
+}
+
+slagworks/magnetBeam
+{
+	nopicmip
+	cull disable
+	{
+		map textures/slagworks/arc.tga
+		blendFunc GL_ONE GL_ONE
+		tcMod scroll -3.1 0
+		rgbGen const ( 0.3 0.3 0.3 )
+	}
+	{
+		map textures/slagworks/arc.tga
+		blendFunc GL_ONE GL_ONE
+		tcMod scale 1.7 1
+		tcMod scroll -4.7 0
+		rgbGen wave sin .15 .1 0 9
+	}
+}
+
+slagworks/magnetGlow
+{
+	nopicmip
+	cull disable
+	{
+		clampmap textures/slagworks/magnetglow.tga
+		blendFunc GL_SRC_ALPHA GL_ONE
+		rgbGen entity
+		alphaGen entity
+	}
+}
+
+// The ammo
+slagworks/can
+{
+	cull disable
+	{
+		map textures/slagworks/hazard.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+slagworks/canHot
+{
+	{
+		map textures/slagworks/molten.tga
+		tcMod scroll .05 .1
+	}
+}
+
+slagworks/cell
+{
+	{
+		map textures/slagworks/steel.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+slagworks/cellHot
+{
+	{
+		map textures/slagworks/arc.tga
+		tcMod scroll 1.3 0
+	}
+	{
+		map textures/slagworks/arc.tga
+		blendFunc GL_ONE GL_ONE
+		tcMod scale 1 -1
+		tcMod scroll -.9 0
+	}
+}
+
+// Somebody the metal got: black skin, and it glows through. (rgbGen entity = how hot)
+slagworks/body
+{
+	{
+		map textures/slagworks/crust2.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/slagworks/molten.tga
+		blendFunc GL_ONE GL_ONE
+		tcMod scale 1.5 1.5
+		tcMod scroll .02 .05
+		rgbGen entity
 	}
 }

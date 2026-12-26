@@ -440,7 +440,16 @@ static void CG_OffsetFirstPersonView( void ) {
 
 //======================================================================
 
+// slagworks: while your slag shells are in the air the zoom key splits them instead of
+// zooming. It's sent to the server as usercmd button 12 (BUTTON_SLAGSPLIT)
+static qboolean slagSplitHeld;
+
 void CG_ZoomDown_f( void ) { 
+	if ( cg.snap && cg.snap->ps.stats[STAT_SHELLS] > 0 && cg.snap->ps.stats[STAT_HEALTH] > 0 ) {
+		trap_SendConsoleCommand( "+button12\n" );
+		slagSplitHeld = qtrue;
+		return;
+	}
 	if ( cg.zoomed ) {
 		return;
 	}
@@ -449,6 +458,10 @@ void CG_ZoomDown_f( void ) {
 }
 
 void CG_ZoomUp_f( void ) { 
+	if ( slagSplitHeld ) {
+		trap_SendConsoleCommand( "-button12\n" );
+		slagSplitHeld = qfalse;
+	}
 	if ( !cg.zoomed ) {
 		return;
 	}
@@ -681,6 +694,7 @@ static int CG_CalcViewValues( void ) {
 		// offset for local bobbing and kicks
 		CG_OffsetFirstPersonView();
 	}
+	CG_GorePressView( cg.refdef.vieworg, cg.refdefViewAngles );		// slagworks
 
 	// position eye relative to origin
 	AnglesToAxis( cg.refdefViewAngles, cg.refdef.viewaxis );
@@ -814,6 +828,7 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 
 	// build the render lists
 	CG_RefEntityFrame();	// slagworks
+	CG_SmokeNewFrame();		// slagworks
 	if ( !cg.hyperspace ) {
 		CG_AddPacketEntities();			// adter calcViewValues, so predicted player state is correct
 		CG_RefEntityRoom( qtrue );		// slagworks

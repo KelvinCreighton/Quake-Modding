@@ -192,6 +192,36 @@ typedef struct {
 	const float	*(*conveyor)( int entityNum );		// slagworks: how fast this ground carries you, or NULL
 } pmove_t;
 
+// slagworks: the slag MIRV. The shell flies like Shattered Void's MIRV, but it splits
+// on impact too, and into molten metal instead of rockets
+#define SLAG_FIRE_TIME		1200	// ms between shots
+#define SLAG_AMMO			5		// shots per pickup
+#define SLAG_MAX_AMMO		25
+#define SLAG_SPEED			900
+#define SLAG_GRAVITY		200		// low = shallow arc (players: 800)
+#define SLAG_SPLIT_TIME		1500	// ms until it splits by itself
+#define SLAG_DAMAGE			60		// the shell: direct hit...
+#define SLAG_SPLASH			40		// ...and blast
+#define SLAG_RADIUS			100
+#define SLAG_GLOBS			28		// blobs of metal that come out
+#define SLAG_SPREAD			340		// how fast sideways
+#define SLAG_POP			250		// and up (+ random up to 60%)
+#define SLAG_KEEP			0.3f	// how much of the shell's speed they keep
+#define BUTTON_SLAGSPLIT	4096	// usercmd button 12: the zoom key while shells are in the air
+
+// slagworks: the smoke launcher of Shattered Void. (cg_smoke.c is the same file, see src/build.sh.)
+// Everything else is the grenade launcher
+#define SMOKE_TIME			15000	// ms the smoke lasts, from the explosion until it's gone
+#define SMOKE_GROW_TIME		500		// ms it takes to spread out (part of SMOKE_TIME)
+#define SMOKE_FADE_TIME		800		// ms it takes to fade away at the end (part of SMOKE_TIME)
+#define SMOKE_RADIUS		200		// size of the cloud (the explosion itself reaches 150)
+#define SMOKE_AMMO			20		// shots per pickup
+#define SMOKE_FIRE_TIME		250		// ms between shots: 4 a second (grenade launcher: 800)
+#define SMOKE_DAMAGE		0		// 0 = harmless, and doesn't push either (grenades: 100)
+#define SMOKE_FLY_TIME		10000	// ms before it goes off without touching anything
+
+#define POUR_WARN			1500	// slagworks: a ladle opens this long before the metal comes
+#define POUR_FALL( sec )	( 120 * ( sec ) + 250 * ( sec ) * ( sec ) )	// and this is how far it has come down
 #define MOVER_CONVEYOR		1		// slagworks: s.generic1 of such an ET_MOVER, s.origin2 = its speed
 
 // if a full pmove isn't done on the client, you can just update the angles
@@ -213,7 +243,10 @@ typedef enum {
 	STAT_ARMOR,				
 	STAT_DEAD_YAW,					// look this direction when dead (FIXME: get rid of?)
 	STAT_CLIENTS_READY,				// bit mask of clients wishing to exit the intermission (FIXME: configstring?)
-	STAT_MAX_HEALTH					// health / armor limit, changeable by handicap
+	STAT_MAX_HEALTH,					// health / armor limit, changeable by handicap
+	STAT_MAGNET,					// slagworks: what your magnet gun holds, entity number + 1
+	STAT_BURNING,					// slagworks: on fire
+	STAT_SHELLS						// slagworks: your slag shells in the air
 } statIndex_t;
 
 
@@ -322,6 +355,10 @@ typedef enum {
 	WP_PROX_LAUNCHER,
 	WP_CHAINGUN,
 #endif
+
+	WP_MOLTEN = 11,		// slagworks: slag MIRV
+	WP_MAGNET,			// slagworks: magnet gun
+	WP_SMOKE,			// slagworks: smoke launcher
 
 	WP_NUM_WEAPONS
 } weapon_t;
@@ -603,7 +640,8 @@ typedef enum {
 	MOD_KAMIKAZE,
 	MOD_JUICED,
 #endif
-	MOD_GRAPPLE
+	MOD_GRAPPLE,
+	MOD_MOLTEN		// slagworks
 } meansOfDeath_t;
 
 
@@ -688,6 +726,11 @@ typedef enum {
 	ET_INVISIBLE,
 	ET_GRAPPLE,				// grapple hooked on wall
 	ET_TEAM,
+
+	ET_PUDDLE,				// slagworks: molten metal. generic1 = radius, cold at time, gone at time2
+
+	ET_SMOKE,				// slagworks: smoke cloud, s.time = when it started
+	ET_POUR,				// slagworks: a ladle, see g_foundry.c
 
 	ET_EVENTS				// any of the EV_* events can be added freestanding
 							// by setting eType to ET_EVENTS + eventNum

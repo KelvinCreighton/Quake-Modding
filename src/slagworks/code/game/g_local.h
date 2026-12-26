@@ -175,8 +175,11 @@ struct gentity_s {
 
 	gitem_t		*item;			// for bonus items
 
-	int			numSpotGuns;		// slagworks: always 0 (g_live.c looks at it)
-	gitem_t		*spotGuns[1];
+	qboolean	itemAway;			// slagworks: a magnet pulled this off its spot...
+	vec3_t		itemHome;			// ...which is here (G_ItemHome)
+	int			itemHomeGround;
+	int			numSpotGuns;		// slagworks: 0, or 2 (g_live.c looks at it)
+	gitem_t		*spotGuns[2];		// slagworks: a spot that takes turns ("turns" in the map)
 };
 
 
@@ -307,6 +310,15 @@ struct gclient_s {
 	gentity_t	*hook;				// grapple hook if out
 
 	int			switchTeamTime;		// time the player switched teams
+
+	// slagworks: g_slagguns.c
+	int			burnEnd, burnNext;	// on fire
+	int			burnBy;				// client number
+	int			puddleNext;			// the next time a puddle can hurt
+	int			magnet;				// what the magnet gun holds, entity number + 1
+	int			magnetStart, magnetSeen, magnetNext;
+	int			magnetFree;			// can't be held before this
+	int			thrownBy, thrownTime;
 
 	// timeResidual is used to handle events that happen every second
 	// like health / armor countdowns and regeneration
@@ -534,6 +546,19 @@ void G_RunMover( gentity_t *ent );
 void Touch_DoorTrigger( gentity_t *ent, gentity_t *other, trace_t *trace );
 
 //
+// g_foundry.c, g_slagguns.c (slagworks)
+void Weapon_Molten_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
+void G_ItemHome( gentity_t *ent );
+void G_SlagSplit( gentity_t *shell );
+void G_SlagShells( gentity_t *ent );
+void G_MoltenImpact( gentity_t *glob, gentity_t *other, trace_t *tr );
+void Weapon_Smoke_Fire( gentity_t *ent, vec3_t start, vec3_t dir );
+void G_SpawnSmoke( vec3_t origin );
+qboolean G_SmokeBetween( const vec3_t a, const vec3_t b );
+gentity_t *G_ThrownBy( gentity_t *targ );
+void G_SlagGunsFrame( gentity_t *ent );
+void G_SlagGunsPrecache( void );
+
 // g_live.c (slagworks: the same file as in minimods, see src/build.sh)
 //
 void G_LiveSwitch( void );
@@ -553,7 +578,7 @@ void ReturnToPos1( gentity_t *ent );
 void Reached_BinaryMover( gentity_t *ent );
 // things of minimods that it knows about, and that don't exist here
 #define STAT_ROPE			STAT_CLIENTS_READY
-#define STAT_MIRV_ACTIVE	STAT_CLIENTS_READY
+#define STAT_MIRV_ACTIVE	STAT_MAGNET
 #define G_BreakSave( put )
 #define G_BreakLoad( chunk, count, text )	COM_Parse( &liveWorld )
 

@@ -3,7 +3,7 @@
 // func_conveyor	carries whoever stands on it (PM_Conveyor in bg_pmove.c does the moving,
 //					so it's predicted). "speed", "angle".
 // func_press		waits, slams down, and goes up again, for ever.
-// func_pour		molten metal that comes down now and then.
+// func_pour		a ladle that opens now and then, and lets molten metal down.
 
 #include "g_local.h"
 
@@ -126,6 +126,10 @@ static void Press_Blocked( gentity_t *ent, gentity_t *other ) {
 			Team_DroppedFlagThink( other );
 			return;
 		}
+		if ( other->itemAway ) {		// a magnet pulled it here
+			G_ItemHome( other );
+			return;
+		}
 		G_TempEntity( other->s.origin, EV_ITEM_POP );
 		G_FreeEntity( other );
 		return;
@@ -175,65 +179,82 @@ void SP_func_press( gentity_t *ent ) {
 
 #define POUR_STEP		100			// ms
 
+/*
+s.origin = where it lands, s.origin2 = radius, 0, height of the ladle. It pours from s.time
+to s.time2. The flaps open POUR_WARN before that. The clients draw it all: CG_Pour
+*/
 static void Pour_Think( gentity_t *ent );
 
-static void Pour_Sound( gentity_t *ent, int sound ) {
-	vec3_t		mid;
-	gentity_t	*te;
-
-	VectorAdd( ent->r.absmin, ent->r.absmax, mid );
-	VectorScale( mid, 0.5f, mid );
-	mid[2] = ent->r.absmin[2] + 40;
-	te = G_TempEntity( mid, EV_GENERAL_SOUND );
-	te->s.eventParm = sound;
-}
-
-static void Pour_Start( gentity_t *ent ) {
-	trap_LinkEntity( ent );
-	ent->s.loopSound = ent->soundLoop;
-	ent->timestamp = level.time + ent->random * 1000;
-	Pour_Think( ent );
-}
-
 static void Pour_Warn( gentity_t *ent ) {
-	Pour_Sound( ent, ent->sound1to2 );
-	ent->think = Pour_Start;
-	ent->nextthink = level.time + 1000;
+	gentity_t	*te;
+	vec3_t		mid;
+
+	ent->s.time = level.time + POUR_WARN;
+	ent->s.time2 = ent->s.time + ent->random * 1000;
+	VectorCopy( ent->s.origin, mid );
+	mid[2] += 60;
+	te = G_TempEntity( mid, EV_GENERAL_SOUND );
+	te->s.eventParm = ent->sound1to2;
+	ent->think = Pour_Think;
+	ent->nextthink = ent->s.time;
 }
 
 static void Pour_Think( gentity_t *ent ) {
 	int			i, num, list[MAX_GENTITIES];
 	gentity_t	*other;
+	vec3_t		lo, hi;
+	float		sec, r = ent->s.origin2[0] * 0.9f;
 
-	if ( level.time >= ent->timestamp ) {
-		trap_UnlinkEntity( ent );
+	// the part of the way down where there's metal now
+	VectorCopy( ent->s.origin, lo );
+	VectorCopy( ent->s.origin, hi );
+	lo[0] -= r;
+	lo[1] -= r;
+	hi[0] += r;
+	hi[1] += r;
+	sec = ( level.time - ent->s.time ) * 0.001f;
+	lo[2] = ent->s.origin2[2] - POUR_FALL( sec );
+	if ( lo[2] <= ent->s.origin[2] ) {
+		lo[2] = ent->s.origin[2];
+		ent->s.loopSound = ent->soundLoop;
+	}
+	hi[2] = ent->s.origin2[2];
+	if ( level.time > ent->s.time2 ) {
+		sec = ( level.time - ent->s.time2 ) * 0.001f;
+		hi[2] -= POUR_FALL( sec );
+	}
+	if ( hi[2] <= ent->s.origin[2] ) {
 		ent->s.loopSound = 0;
 		ent->think = Pour_Warn;
 		ent->nextthink = level.time + ent->wait * 1000;
 		return;
 	}
-	num = trap_EntitiesInBox( ent->r.absmin, ent->r.absmax, list, MAX_GENTITIES );
+	num = trap_EntitiesInBox( lo, hi, list, MAX_GENTITIES );
 	for ( i = 0 ; i < num ; i++ ) {
 		other = &g_entities[list[i]];
 		if ( other->inuse && other->takedamage && other != ent ) {
 			G_Damage( other, NULL, NULL, NULL, NULL, ent->damage, 0, MOD_LAVA );
 		}
 	}
-	ent->think = Pour_Think;
 	ent->nextthink = level.time + POUR_STEP;
 }
 
-/*QUAKED func_pour (0 .5 .8) ?
+/*QUAKED func_pour (0 .5 .8) (-26 -26 0) (26 26 64)
+Where the metal lands.
+"height"	of the ladle above it
+"radius"	of the stream (26)
 "wait"		seconds between two (7)
 "random"	seconds it lasts (2)
 "phase"		seconds before the first time
-"dmg"		every tenth of a second (15)
+"dmg"		every tenth of a second (25)
 */
 void SP_func_pour( gentity_t *ent ) {
-	float	phase;
+	float	phase, height, radius;
 
 	G_SpawnFloat( "phase", "0", &phase );
-	G_SpawnInt( "dmg", "15", &ent->damage );
+	G_SpawnFloat( "height", "400", &height );
+	G_SpawnFloat( "radius", "26", &radius );
+	G_SpawnInt( "dmg", "25", &ent->damage );
 	if ( !ent->wait ) {
 		ent->wait = 7;
 	}
@@ -242,14 +263,12 @@ void SP_func_pour( gentity_t *ent ) {
 	}
 	ent->sound1to2 = G_SoundIndex( "sound/slagworks/hiss.wav" );
 	ent->soundLoop = G_SoundIndex( "sound/world/lava1.wav" );
-	trap_SetBrushModel( ent, ent->model );
-	VectorCopy( ent->s.origin, ent->pos1 );
-	VectorCopy( ent->pos1, ent->pos2 );
-	InitMover( ent );
-	ent->use = NULL;
-	ent->reached = NULL;
-	ent->s.constantLight = 255 | ( 110 << 8 ) | ( 20 << 16 ) | ( 80 << 24 );
-	trap_UnlinkEntity( ent );	// not there yet. (When it is, it's lava: you can walk into it)
+	ent->s.eType = ET_POUR;
+	G_SetOrigin( ent, ent->s.origin );
+	VectorSet( ent->s.origin2, radius, 0, ent->s.origin[2] + height );
+	VectorSet( ent->r.mins, -48, -48, 0 );
+	VectorSet( ent->r.maxs, 48, 48, height );
+	trap_LinkEntity( ent );
 	ent->think = Pour_Warn;
 	ent->nextthink = level.time + 1000 + phase * 1000;
 }

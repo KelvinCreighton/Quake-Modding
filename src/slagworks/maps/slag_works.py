@@ -53,7 +53,6 @@ TRIGGER = "common/trigger"
 HAZARD = "slagworks/hazard"
 GLOW = "slagworks/glow"
 MOLTEN = "slagworks/molten"
-POUR = "slagworks/pour"
 
 shapes = []                         # for the menu picture: (z, polygon, texture)
 
@@ -198,13 +197,13 @@ def press(x, y, hx, hy, bottom, floor, ceiling, phase, wait=3.0):
 
 
 def pour(x, y, top, ceiling, phase, wait, r=26):
-    """A ladle that tips over now and then, "top" = how high it hangs"""
+    """A ladle that opens now and then, "top" = how high it hangs"""
     world.append(tube(2, x, y, top, top + 96, 72, IRON, ends=GLOW))
     world.append(tube(2, x, y, top - 24, top, 48, IRON))
     world.append(tube(2, x, y, top + 72, top + 88, 78, HAZARD, ends=IRON))
     for s in (-1, 1):
         world.append(box(x + s * 78, y - 8, top + 40, x + s * 90, y + 8, ceiling, BEAM, detail=True))
-    ent("func_pour", [tube(2, x, y, 1, top - 24, r, POUR, scale=1)], wait=wait, random=2.2, phase=phase, dmg=15)
+    ent("func_pour", origin=vec(x, y, 0), height=top - 24, radius=r, wait=wait, random=2.2, phase=phase)
     light(x, y, top + 130, 200, "1 0.5 0.15")
 
 
@@ -248,7 +247,7 @@ world.append(box(-ISLAND, -ISLAND, -144, ISLAND, ISLAND, 0, IRON, top=FLOOR2))
 for s in (-1, 1):
     world.append(box(s * ISLAND, -48, -16, s * 384, 48, 0, HAZARD, top=UPPER))
 pour(0, 0, 432, TOP, 4, 8)
-item("item_health_mega", 0, 0)
+item("item_health_mega", 0, 0, turns="item_enviro", wait=40)
 
 # ground floor belts and presses
 belt(-1088, 1088, BELT_Y, 1)
@@ -388,6 +387,14 @@ item("weapon_shotgun", 860, 200)
 item("weapon_shotgun", 0, -880, UP)
 item("weapon_grenadelauncher", -860, -200)
 item("weapon_grenadelauncher", 0, 880, UP)
+item("weapon_moltenthrower", 0, -320)
+item("weapon_magnetgun", 0, 320)
+item("weapon_smokelauncher", 1180, 0)
+item("weapon_smokelauncher", -1180, 0)
+item("ammo_molten", 760, -260)
+item("ammo_molten", 860, -880, UP)
+item("ammo_magnet", -760, 260)
+item("ammo_magnet", -860, 880, UP)
 item("ammo_shells", 760, 260)
 item("ammo_grenades", -760, -260)
 item("ammo_bullets", 480, 320)
