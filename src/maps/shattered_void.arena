@@ -1,6 +1,7 @@
 {
 map "shattered_void"
 longname "Shattered Void"
+mod "minimods"
 bots "sarge visor"
 fraglimit 15
 type "ffa tourney"

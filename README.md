@@ -62,10 +62,13 @@ mods/                  YOUR MODS: one folder per mod (see mods/README.md)
   example/             starter mod (low gravity)
   minimods/            collection of code mini mods with on/off switches
     minimods.pk3       built by src/build.sh, don't edit
+  slagworks/           Slag Works: a mod of its own for the map with that name
+    slagworks.pk3      built by src/build.sh, don't edit
 src/
   ioq3/                ioquake3 game source (game rules, client effects, menus)
   minimods/            minimods files you edit (shaders, map .add files)
-  build.sh             compiles the code and packs mods/minimods/minimods.pk3 (Linux)
+  slagworks/           Slag Works: its code, map, pictures and sounds
+  build.sh             compiles the code and packs both mods (Linux)
 home/                  your configs, screenshots, demos, logs (made on first run, not in git)
 ```
 

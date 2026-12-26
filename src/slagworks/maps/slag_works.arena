@@ -1,0 +1,8 @@
+{
+map "slag_works"
+longname "Slag Works"
+mod "slagworks"
+bots "keel tankjr major"
+fraglimit 20
+type "ffa tourney team"
+}

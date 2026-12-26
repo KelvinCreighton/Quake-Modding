@@ -176,7 +176,7 @@ static void StartServer_Update( void ) {
 		Q_strncpyz( mapname, Info_ValueForKey( info, "map"), MAX_NAMELENGTH );
 		Q_strupr( mapname );
 
-		Com_sprintf( picname[i], sizeof(picname[i]), "levelshots/%s", mapname );
+		UI_MapPicture( info, picname[i], sizeof(picname[i]) );	// minimods
 
 		s_startserver.mappics[i].generic.flags &= ~QMF_HIGHLIGHT;
 		s_startserver.mappics[i].generic.name   = picname[i];
@@ -267,6 +267,10 @@ static void StartServer_GametypeEvent( void* ptr, int event ) {
 	
 		gamebits = GametypeBits( Info_ValueForKey( info, "type") );
 		if( !( gamebits & matchbits ) ) {
+			continue;
+		}
+
+		if( !UI_ModInstalled( Info_ValueForKey( info, "mod" ) ) ) {	// minimods
 			continue;
 		}
 
@@ -585,7 +589,7 @@ void StartServer_Cache( void )
 			Q_strncpyz( mapname, Info_ValueForKey( info, "map"), MAX_NAMELENGTH );
 			Q_strupr( mapname );
 	
-			Com_sprintf( picname, sizeof(picname), "levelshots/%s", mapname );
+			UI_MapPicture( info, picname, sizeof(picname) );	// minimods
 			trap_R_RegisterShaderNoMip(picname);
 		}
 	}
@@ -792,6 +796,7 @@ static void ServerOptions_Start( void ) {
 
 	// the wait commands will allow the dedicated to take effect
 	info = UI_GetArenaInfoByNumber( s_startserver.maplist[ s_startserver.currentmap ]);
+	UI_SwitchMod( Info_ValueForKey( info, "mod" ) );	// minimods
 	trap_Cmd_ExecuteText( EXEC_APPEND, va( "wait ; wait ; map %s\n", Info_ValueForKey( info, "map" )));
 
 	// add bots
@@ -1170,7 +1175,7 @@ static void ServerOptions_SetMenuItems( void ) {
 	info = UI_GetArenaInfoByNumber( s_startserver.maplist[ s_startserver.currentmap ]);
 	Q_strncpyz( mapname, Info_ValueForKey( info, "map"), MAX_NAMELENGTH );
 	Q_strupr( mapname );
-	Com_sprintf( picname, 64, "levelshots/%s", mapname );
+	UI_MapPicture( info, picname, 64 );	// minimods
 	s_serveroptions.mappic.generic.name = picname;
 
 	// set the map name

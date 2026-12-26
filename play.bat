@@ -90,6 +90,16 @@ rem moved to home\MOD\old-downloads\.
 rem (Later downloads of X.pk3 are called X.12ab34cd.pk3.)
 for /d %%M in (mods\*) do for /f "delims=" %%P in ('dir /b /a-d "home\%%~nxM\*.pk3" 2^>nul') do for %%N in ("%%~nP") do call :tidy "%%~nxM" "%%~nN"
 
+rem Picking a map in the menu can change to the mod Slag Works. It has settings of its
+rem own: the first time it gets your keys, name and screen size from minimods. And it
+rem gets a copy of shattered_void.pk3, which lists that map in its menu too (and has the
+rem cut-up player models for the gore). xcopy /d only copies what's newer.
+if not exist mods\slagworks goto noslag
+if not exist home\slagworks mkdir home\slagworks
+if not exist home\slagworks\q3config.cfg if exist home\minimods\q3config.cfg copy home\minimods\q3config.cfg home\slagworks\ >nul
+for %%D in (mods home) do if exist %%D\minimods\shattered_void.pk3 xcopy /d /y %%D\minimods\shattered_void.pk3 home\slagworks\ >nul
+:noslag
+
 rem Get mod files from the host when you join, and hand them out when you host.
 rem sv_dlRate is the speed limit in KB/s for everyone together (the game's own
 rem default is 100; it can't do more than about 1000 per player).

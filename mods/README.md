@@ -12,6 +12,13 @@ A mod shows up in the game's **Mods** menu only if its folder contains a
 `.pk3` file (like `minimods/`). Loose-file mods like `example/` still work
 from the command line.
 
+## Maps that belong to a mod
+
+Every map of ours says which mod it needs (`mod "slagworks"` in its `.arena` file).
+Pick it under **Multiplayer > Create** and the game changes to that mod by itself:
+Shattered Void plays in minimods, Slag Works in slagworks. Quake 3's own maps
+play in the mod you're in.
+
 ## Start a new mod
 
 1. Copy `example/` to a new folder, e.g. `mods/mymod/`. Use a short name with

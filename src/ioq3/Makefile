@@ -2593,17 +2593,14 @@ $(B)/$(SERVERBIN)$(FULLBINEXT): $(Q3DOBJ)
 ## BASEQ3 CGAME
 #############################################################################
 
+# minimods: files that Quake 3 doesn't have. src/build.sh names others for other mods
+MOD_CGOBJ ?= cg_smoke cg_gore cg_ice cg_spider cg_break cg_skull bg_break bg_ice
+MOD_GOBJ ?= g_live g_spider g_break g_skull bg_break bg_ice
+
 Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_main.o \
   $(B)/$(BASEGAME)/cgame/bg_misc.o \
-  $(B)/$(BASEGAME)/cgame/cg_smoke.o \
-  $(B)/$(BASEGAME)/cgame/cg_gore.o \
-  $(B)/$(BASEGAME)/cgame/cg_ice.o \
-  $(B)/$(BASEGAME)/cgame/cg_spider.o \
-  $(B)/$(BASEGAME)/cgame/cg_break.o \
-  $(B)/$(BASEGAME)/cgame/cg_skull.o \
-  $(B)/$(BASEGAME)/cgame/bg_break.o \
-  $(B)/$(BASEGAME)/cgame/bg_ice.o \
+  $(MOD_CGOBJ:%=$(B)/$(BASEGAME)/cgame/%.o) \
   $(B)/$(BASEGAME)/cgame/bg_pmove.o \
   $(B)/$(BASEGAME)/cgame/bg_slidemove.o \
   $(B)/$(BASEGAME)/cgame/bg_lib.o \
@@ -2701,6 +2698,7 @@ Q3GOBJ_ = \
   $(B)/$(BASEGAME)/game/ai_team.o \
   $(B)/$(BASEGAME)/game/ai_vcmd.o \
   $(B)/$(BASEGAME)/game/bg_misc.o \
+  $(MOD_GOBJ:%=$(B)/$(BASEGAME)/game/%.o) \
   $(B)/$(BASEGAME)/game/bg_pmove.o \
   $(B)/$(BASEGAME)/game/bg_slidemove.o \
   $(B)/$(BASEGAME)/game/bg_lib.o \
@@ -2713,12 +2711,6 @@ Q3GOBJ_ = \
   $(B)/$(BASEGAME)/game/g_items.o \
   $(B)/$(BASEGAME)/game/g_mem.o \
   $(B)/$(BASEGAME)/game/g_misc.o \
-  $(B)/$(BASEGAME)/game/g_live.o \
-  $(B)/$(BASEGAME)/game/g_spider.o \
-  $(B)/$(BASEGAME)/game/g_break.o \
-  $(B)/$(BASEGAME)/game/g_skull.o \
-  $(B)/$(BASEGAME)/game/bg_break.o \
-  $(B)/$(BASEGAME)/game/bg_ice.o \
   $(B)/$(BASEGAME)/game/g_missile.o \
   $(B)/$(BASEGAME)/game/g_mover.o \
   $(B)/$(BASEGAME)/game/g_session.o \
@@ -2824,6 +2816,7 @@ Q3UIOBJ_ = \
   $(B)/$(BASEGAME)/ui/ui_network.o \
   $(B)/$(BASEGAME)/ui/ui_options.o \
   $(B)/$(BASEGAME)/ui/ui_playermodel.o \
+  $(B)/$(BASEGAME)/ui/ui_modswitch.o \
   $(B)/$(BASEGAME)/ui/ui_players.o \
   $(B)/$(BASEGAME)/ui/ui_playersettings.o \
   $(B)/$(BASEGAME)/ui/ui_preferences.o \

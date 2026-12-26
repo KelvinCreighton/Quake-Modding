@@ -101,6 +101,20 @@ for dir in mods/*/; do
     done
 done
 
+# Picking a map in the menu can change to the mod Slag Works. It has settings of its
+# own: the first time it gets your keys, name and screen size from minimods. And it
+# gets a copy of shattered_void.pk3, which lists that map in its menu too (and has the
+# cut-up player models for the gore).
+if [ -d mods/slagworks ]; then
+    mkdir -p home/slagworks
+    if [ ! -f home/slagworks/q3config.cfg ] && [ -f home/minimods/q3config.cfg ]; then
+        cp home/minimods/q3config.cfg home/slagworks/
+    fi
+    for file in mods/minimods/shattered_void.pk3 home/minimods/shattered_void.pk3; do
+        if [ "$file" -nt home/slagworks/shattered_void.pk3 ]; then cp -p "$file" home/slagworks/; fi
+    done
+fi
+
 # Get mod files from the host when you join, and hand them out when you host.
 # sv_dlRate is the speed limit in KB/s for everyone together (the game's own
 # default is 100; it can't do more than about 1000 per player).

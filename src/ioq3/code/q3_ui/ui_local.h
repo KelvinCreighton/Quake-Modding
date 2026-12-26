@@ -740,6 +740,13 @@ void UI_NetworkOptionsMenu_Cache( void );
 void UI_NetworkOptionsMenu( void );
 
 //
+// ui_modswitch.c (minimods)
+//
+void UI_SwitchMod( const char *mod );
+qboolean UI_ModInstalled( const char *mod );
+void UI_MapPicture( const char *info, char *picture, int size );
+
+//
 // ui_gameinfo.c
 //
 typedef enum {
