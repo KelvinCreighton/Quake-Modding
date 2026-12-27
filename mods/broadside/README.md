@@ -21,7 +21,7 @@ To play: `./play.sh broadside +map broadside`
 ## Land ho!
 
 - The ship that's left looks for land. About 45 seconds later it **ties up somewhere** and stays for
-  90 seconds, with its damage: it is **not** repaired. A clock at the top counts down.
+  3 minutes, with its damage: it is **not** repaired. A clock at the top counts down.
 - There are four places, and they take turns: **Skull Grotto**, **Wreckers' Shore**, **The Hag's Mire** and **the island**. Each has **two very strong guns of its own**
   that you have to dig up (see the treasure map), with ammo for both spread over the place.
 - Two piers lead from the rail to the land.
@@ -88,7 +88,7 @@ above it. At one end is a hollow giant tree (stairs inside, the musket on top), 
 | **Harpoon** | H | On a line. Fast, it reaches far, to the other ship too, and it never runs out. Hits a player: hold attack to reel them in. Hits wood: it pulls you there | front deck |
 | **Powder Kegs** | J | Blows up on whatever it hits. Look down or crouch to put it there as a trap: it stays until it's shot. One keg sets off the next. **Hold the right mouse button and walk to pour a trail of powder**: a full keg is enough for about 2 seconds of running, and the bar above your ammo shows what is left in it. You start with 10, a box has 5 more, and you can carry 20. For the powder: only a keg that blows up lights it. It lies there for 5 minutes. It burns for 4 seconds, and it sets off the kegs that stand in it | gun deck, at the front |
 
-You can carry only one of the four big guns (trident, Davy Jones' Cannon, conch, geode gun): pick up another one, and the one you had
+You can carry only one of the special guns (those from the treasure maps): pick up another one, and the one you had
 falls behind you, with what's left in it. There is only one of each: whoever dies drops theirs, in their hands or not, and it
 lies there until somebody takes it. Once the ship has left the land, a gun is gone when its owner dies. Keys 6 and 9 both take the one you have.
 
@@ -99,7 +99,7 @@ The keys are in **Setup → Controls → Shoot**, if you want others.
 It's the only way to get the **two special guns** of a place. When land is in sight, **two maps** turn up on the ship that goes
 there, anywhere on the open decks, each under a golden beam. Nothing tells you: look for them. Each shows its own red X on a drawing of the place, so there are **two treasures**. Hold the map near its X, and
 one of the two guns and a mega health come up out of the ground. You can
-switch to another gun and fight whenever you like. If you die, you drop it, and nobody can carry both. When the ship
+switch to another gun and fight whenever you like. If you die, it always drops where you were (or where you last stood, if you fell into the sea), and nobody can carry both maps, or a map and a special gun: take one, and the other falls to the ground. When the ship
 sails, the treasure stays behind and the maps are gone.
 
 ## The kraken
@@ -125,5 +125,5 @@ gets 2 more. After 80 seconds the sea takes the rest back.
 
 For trying things out, in the console (key `~`): `g_shipCrew 0` = the crew doesn't shoot,
 `g_krakenWait 0` = no kraken and no undead (or the seconds of fighting before it comes, about: 75),
-`g_islandTime 90` = how many seconds a ship stays on land (20 or more),
+`g_islandTime 180` = how many seconds a ship stays on land (20 or more),
 `g_land 0` = always the island, `1` = always Skull Grotto, `2` = always Wreckers' Shore, `3` = always The Hag's Mire, `-1` = by turns.

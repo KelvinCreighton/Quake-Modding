@@ -16,7 +16,7 @@ this: cgame/cg_deck.c
 #define CROSS_APART		900			// so far from one X to the other
 #define MAP_AFTER		2500		// ms after "land ho"
 #define MAP_LOST		5000		// one fell into the sea: another one
-#define MAP_LIES		180000		// so long it stays where somebody died with it
+#define MAP_LIES		300000		// so long it stays where somebody died with it
 
 static gentity_t	*powder[MAX_POWDER];
 static gentity_t	*spots[96], *cross[MAPS];
@@ -359,15 +359,72 @@ void G_MapStolen( gentity_t *ent, gentity_t *from ) {
 	mapOf[ent->s.number] = mapOf[from->s.number];
 }
 
-// they die, and had it in their pocket
+// they die with it in their pocket, or take a big gun
 void G_TreasureDrop( gentity_t *ent ) {
 	gentity_t	*map;
 
 	if ( ent->client->ps.stats[STAT_WEAPONS] & ( 1 << WP_MAP ) ) {
 		map = Drop_Item( ent, BG_FindItemForWeapon( WP_MAP ), 90 );
+		VectorSet( map->s.pos.trDelta, 0, 0, 120 );		// (right here: thrown aside it went over the rail)
 		map->nextthink = level.time + MAP_LIES;
 		map->mapNum = mapOf[ent->s.number];
 	}
+}
+
+/*
+Where whoever has map k stood last. When it's lost with them (in the sea, under the hut) it lies there, or as close to it as
+there's room. Not in a new version that just began: then they aren't back yet, and still have it
+*/
+static vec3_t	stood[MAPS];
+static int		backNext[MAPS];
+static int		stoodOn[MAPS];		// 0 = we don't know, 1 = the world, 2 - 4 = that ship or the land (and stood[] goes with it)
+
+static void MapStands( int k, const gentity_t *e ) {
+	int		g = e->client->ps.groundEntityNum, s;
+
+	if ( g == ENTITYNUM_NONE || e->waterlevel > 1 || e->client->ps.pm_type != PM_NORMAL ) {
+		return;
+	}
+	s = g_entities[g].ship;
+	VectorCopy( e->client->ps.origin, stood[k] );
+	if ( s > 0 ) {
+		VectorSubtract( stood[k], bg_ships[s - 1].org, stood[k] );
+	}
+	stoodOn[k] = 1 + s;
+}
+
+static qboolean MapBack( int k ) {
+	vec3_t		mins = { -ITEM_RADIUS, -ITEM_RADIUS, -ITEM_RADIUS }, maxs = { ITEM_RADIUS, ITEM_RADIUS, ITEM_RADIUS }, mid, at, down;
+	int			i, s = stoodOn[k] - 2;
+	float		r;
+	trace_t		tr;
+	gentity_t	*map;
+
+	if ( !stoodOn[k] ) {
+		return qfalse;
+	}
+	VectorCopy( stood[k], mid );
+	if ( s >= 0 ) {
+		if ( bg_ships[s].state != ( s == 2 ? bg_ships[2].state : SHIP_AFLOAT ) ) {
+			return qfalse;			// it's going down
+		}
+		VectorAdd( mid, bg_ships[s].org, mid );
+	}
+	for ( i = 0 ; i < 33 ; i++ ) {
+		r = i ? 70 * ( 1 + ( i - 1 ) / 8 ) : 0;
+		VectorSet( at, mid[0] + r * cos( i * M_PI / 4 ), mid[1] + r * sin( i * M_PI / 4 ), mid[2] + 6 );
+		VectorCopy( at, down );
+		down[2] -= 110;
+		trap_Trace( &tr, at, mins, maxs, down, ENTITYNUM_NONE, MASK_PLAYERSOLID & ~CONTENTS_BODY );
+		if ( tr.startsolid || tr.fraction == 1 || ( G_ShipsPointContents( tr.endpos, -1 ) & CONTENTS_WATER ) ) {
+			continue;
+		}
+		map = LaunchItem( BG_FindItemForWeapon( WP_MAP ), at, vec3_origin );
+		map->nextthink = level.time + MAP_LIES;
+		map->mapNum = k;
+		return qtrue;
+	}
+	return qfalse;
 }
 
 // map k turns up, not where the other one lies
@@ -473,6 +530,7 @@ static void DigUp( gentity_t *who ) {
 	gentity_t	*te;
 	int			k = mapOf[who->s.number];
 
+	stoodOn[k] = 0;
 	SpotAt( target[k], at );
 	te = G_TempEntity( at, EV_TREASURE );
 	te->r.svFlags |= SVF_BROADCAST;
@@ -505,6 +563,7 @@ static void RunTreasure( void ) {
 		if ( i != ISLE_NEAR && i != ISLE_HERE ) {
 			target[k] = -1;
 			mapUsed[k] = qfalse;
+			stoodOn[k] = 0;
 			nextMap[k] = level.time + MAP_AFTER;
 		}
 	}
@@ -519,11 +578,12 @@ static void RunTreasure( void ) {
 					MapGone( e->client );
 				} else if ( e->health > 0 ) {
 					holder[k] = e;
+					MapStands( k, e );
 				}
 			}
 		} else if ( e->s.eType == ET_ITEM && e->item && e->item->giType == IT_WEAPON && e->item->giTag == WP_MAP ) {
 			k = e->mapNum % MAPS;
-			if ( target[k] < 0 || e->r.currentOrigin[2] < SHIP_KEEL ) {
+			if ( target[k] < 0 || e->r.currentOrigin[2] < SHIP_KEEL || ( stoodOn[k] && e->r.currentOrigin[2] < -40 && ( G_ShipsPointContents( e->r.currentOrigin, -1 ) & CONTENTS_WATER ) ) ) {
 				G_FreeEntity( e );		// in the sea
 				continue;
 			}
@@ -554,6 +614,13 @@ static void RunTreasure( void ) {
 				nextMap[k] = 0;
 			} else if ( !nextMap[k] ) {
 				nextMap[k] = level.time + MAP_LOST;
+				backNext[k] = level.time + 250;
+			} else if ( level.time < nextMap[k] && stoodOn[k] ) {
+				// (the hut may stand there just now: again and again)
+				if ( level.time >= backNext[k] ) {
+					backNext[k] = level.time + 250;
+					MapBack( k );
+				}
 			} else if ( level.time >= nextMap[k] ) {
 				PlaceMap( k );
 				nextMap[k] = 0;
@@ -662,6 +729,7 @@ qboolean G_DeckLine( const char *token, char **p ) {
 // ------------------------------------------------------------
 
 void G_DeckClear( void ) {
+	memset( stoodOn, 0, sizeof( stoodOn ) );
 	memset( powder, 0, sizeof( powder ) );
 	memset( cross, 0, sizeof( cross ) );
 	numSpots = 0;
@@ -710,6 +778,16 @@ qboolean G_DeckCommand( const char *cmd ) {
 		i = atoi( s ) & ( MAX_CLIENTS - 1 );
 		trap_Argv( 2, s, sizeof( s ) );
 		G_Printf( "STEAL %i\n", G_HookSteal( &g_entities[i], &g_entities[atoi( s ) & ( MAX_CLIENTS - 1 )] ) );
+		return qtrue;
+	}
+	if ( !Q_stricmp( cmd, "shipkill" ) ) {		// player
+		gentity_t	*who;
+
+		trap_Argv( 1, s, sizeof( s ) );
+		who = &g_entities[atoi( s ) & ( MAX_CLIENTS - 1 )];
+		if ( who->client && who->health > 0 ) {
+			G_Damage( who, NULL, NULL, NULL, NULL, 100000, DAMAGE_NO_PROTECTION, MOD_FALLING );
+		}
 		return qtrue;
 	}
 	if ( !Q_stricmp( cmd, "shipmap" ) ) {

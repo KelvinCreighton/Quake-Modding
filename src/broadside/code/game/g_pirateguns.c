@@ -667,15 +667,15 @@ qboolean G_BigGun( int weapon ) {
 	return ( BIG_GUNS & ( 1 << weapon ) ) != 0;
 }
 
-// somebody who takes this one: which other one do they have? (0 = none)
+// somebody who takes this one: which other one do they have? A treasure map counts too. (0 = none)
 int G_OtherBigGun( gentity_t *ent, int weapon ) {
 	int		i;
 
-	if ( !G_BigGun( weapon ) ) {
+	if ( !( ONE_OF_THESE & ( 1 << weapon ) ) ) {
 		return WP_NONE;
 	}
 	for ( i = WP_MACHINEGUN ; i < WP_NUM_WEAPONS ; i++ ) {
-		if ( G_GunIn( ent, i ) != weapon && ( ent->client->ps.stats[STAT_WEAPONS] & BIG_GUNS & ( 1 << i ) ) ) {
+		if ( G_GunIn( ent, i ) != weapon && ( ent->client->ps.stats[STAT_WEAPONS] & ONE_OF_THESE & ( 1 << i ) ) ) {
 			return i;			// (its place: G_GunIn says which one)
 		}
 	}
@@ -691,8 +691,12 @@ void G_OneBigGun( gentity_t *ent, int got ) {
 	if ( !other ) {
 		return;
 	}
-	drop = Drop_Item( ent, BG_FindItemForWeapon( G_GunIn( ent, other ) ), 180 );		// (behind you, not where you're going)
-	drop->count = cl->ps.ammo[other] > 0 ? cl->ps.ammo[other] : -1;
+	if ( other == WP_MAP ) {
+		G_TreasureDrop( ent );
+	} else {
+		drop = Drop_Item( ent, BG_FindItemForWeapon( G_GunIn( ent, other ) ), 180 );		// (behind you, not where you're going)
+		drop->count = cl->ps.ammo[other] > 0 ? cl->ps.ammo[other] : -1;
+	}
 	cl->bigSwap = level.time + 2500;
 	cl->ps.stats[STAT_WEAPONS] &= ~( 1 << other );
 	cl->ps.ammo[other] = 0;
@@ -701,6 +705,7 @@ void G_OneBigGun( gentity_t *ent, int got ) {
 		cl->ps.weaponstate = WEAPON_RAISING;
 		cl->ps.weaponTime = 250;
 	}
+	G_OneBigGun( ent, got );		// (both, from a version where that was allowed)
 }
 
 /*

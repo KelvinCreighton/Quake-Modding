@@ -2194,6 +2194,7 @@ qboolean G_ShipsCommand( const char *cmd ) {
 			VectorSet( v, f[0], f[1], f[2] );
 			TeleportPlayer( &g_entities[cl - level.clients], v, vec3_origin );
 			VectorClear( cl->ps.velocity );
+			cl->ps.groundEntityNum = ENTITYNUM_NONE;
 			cl->ps.pm_time = 1;
 			VectorSet( v, f[4], f[3], 0 );
 			SetClientViewAngle( &g_entities[cl - level.clients], v );

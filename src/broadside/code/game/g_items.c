@@ -689,6 +689,13 @@ void FinishSpawningItem( gentity_t *ent ) {
 	if ( ent->spawnflags & 1 ) {
 		// suspended
 		G_SetOrigin( ent, ent->s.origin );
+	} else if ( ent->s.origin[2] > SHIP_NEST && ent->s.origin[2] < SHIP_NEST + 40 && fabs( ent->s.origin[1] ) < 1000 ) {
+		// broadside: in a crow's nest. The masts can break off, so they aren't there yet (LinkBit in g_ships.c): it would fall through
+		ent->s.origin[2] = SHIP_NEST + ITEM_RADIUS;
+		G_SetOrigin( ent, ent->s.origin );
+		if ( G_ShipHull( ent->s.origin[0] > 0 ) ) {
+			ent->s.groundEntityNum = G_ShipHull( ent->s.origin[0] > 0 )->s.number;		// (it goes with this ship)
+		}
 	} else {
 		// drop to floor
 		VectorSet( dest, ent->s.origin[0], ent->s.origin[1], ent->s.origin[2] - 4096 );

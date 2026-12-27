@@ -681,6 +681,7 @@ typedef enum {
 #define WP_MIRROR			16
 #define GUN_LOOKS			17
 #define BG_HasDoll( ps )	( (ps)->weapon == WP_DOLL && (ps)->generic1 && !( (ps)->stats[STAT_HELD] & HELD_MIRROR ) )	// of player generic1 - 1
+#define ONE_OF_THESE		( BIG_GUNS | ( 1 << WP_MAP ) )	// you can carry only one: a big gun, or a treasure map
 #define BG_GunLook( ps )	( (ps)->weapon == WP_DOLL && ( (ps)->stats[STAT_HELD] & HELD_MIRROR ) ? WP_MIRROR : (ps)->weapon )
 
 
