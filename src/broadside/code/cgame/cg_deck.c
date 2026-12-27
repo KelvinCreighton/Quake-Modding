@@ -96,7 +96,8 @@ void CG_Powder( centity_t *cent ) {
 	if ( !es->time2 || age < 0 || age > POWDER_BURNS + 100 ) {
 		return;
 	}
-	f = 1 - age / (float)( POWDER_BURNS + 100 );
+	f = ( POWDER_BURNS + 100 - age ) / 700.0f;		// it burns down at the end
+	f = f > 1 ? 1 : f;
 	for ( i = 0 ; i < 5 ; i++ ) {
 		VectorSubtract( b, a, d );
 		VectorMA( a, i / 4.0f, d, v );

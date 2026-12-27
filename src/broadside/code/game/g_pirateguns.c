@@ -293,29 +293,6 @@ void G_KegLight( gentity_t *keg, gentity_t *by, int msec ) {
 }
 
 static void Keg_Die( gentity_t *keg, gentity_t *inflictor, gentity_t *attacker, int damage, int mod ) {
-	vec3_t	v;
-
-	if ( keg->s.time2 && mod != MOD_KEG && mod != MOD_CANNON && mod != MOD_POWDER && attacker && attacker->client ) {
-		// it stood there: the shot sends it rolling away, on fire
-		keg->health = 8;
-		G_KegLight( keg, attacker, KEG_LIT );
-		keg->ship = 0;
-		keg->noise_index = 1;			// what it leaks burns right away
-		keg->s.eFlags |= EF_BOUNCE_HALF;
-		VectorSubtract( keg->r.currentOrigin, attacker->r.currentOrigin, v );
-		v[2] = 0;
-		VectorNormalize( v );
-		VectorScale( v, 420, v );
-		v[2] = 90;
-		keg->s.pos.trType = TR_GRAVITY;
-		keg->s.pos.trTime = level.time;
-		keg->s.pos.trDuration = 0;
-		VectorCopy( keg->r.currentOrigin, keg->s.pos.trBase );
-		VectorCopy( v, keg->s.pos.trDelta );
-		SnapVector( keg->s.pos.trDelta );
-		VectorCopy( keg->r.currentOrigin, keg->movedir );
-		return;
-	}
 	keg->takedamage = qfalse;
 	if ( attacker && attacker->client ) {
 		keg->parent = attacker;
@@ -341,7 +318,6 @@ void Weapon_Keg_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad ) {
 	k->s.weapon = WP_KEG;
 	k->s.time = level.time;
 	k->r.svFlags = SVF_USE_CURRENT_ORIGIN;
-	k->s.eFlags = EF_BOUNCE_HALF;
 	k->r.ownerNum = ent->s.number;
 	k->parent = ent;
 	k->splashDamage = KEG_DAMAGE * quad;
@@ -352,7 +328,6 @@ void Weapon_Keg_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad ) {
 	k->die = Keg_Die;
 	VectorSet( k->r.mins, -8, -8, -8 );
 	VectorSet( k->r.maxs, 8, 8, 8 );
-	VectorCopy( start, k->movedir );		// (where it leaked last)
 	if ( stand ) {
 		AngleVectors( ent->client->ps.viewangles, v, NULL, NULL );
 		v[2] = 0;
@@ -426,65 +401,28 @@ void G_PourPowder( gentity_t *ent ) {
 	if ( !cl->pouring || Distance( tr.endpos, cl->pourAt ) > 130 ) {
 		VectorCopy( tr.endpos, cl->pourAt );		// the first heap, right here
 	}
-	G_DeckPowder( ent, cl->pourAt, tr.endpos, qfalse );
+	G_DeckPowder( ent, cl->pourAt, tr.endpos );
 	VectorCopy( tr.endpos, cl->pourAt );
 	cl->pouring = qtrue;
 }
 
 // (from G_RunMissile)
 void G_KegFrame( gentity_t *keg ) {
-	vec3_t	v, at, to;
-	int		wet;
-	trace_t	tr;
+	qboolean	wet = ( G_ShipsPointContents( keg->r.currentOrigin, keg->s.number ) & CONTENTS_WATER ) != 0;
 
-	VectorCopy( keg->r.currentOrigin, at );
-	wet = G_ShipsPointContents( at, keg->s.number ) & CONTENTS_WATER;
 	if ( keg->s.time2 ) {
 		if ( wet ) {
 			G_FreeEntity( keg );		// spoilt
 		}
 		return;
 	}
-	if ( keg->r.ownerNum != ENTITYNUM_NONE && level.time - keg->s.time > 350 ) {
+	if ( wet ) {
+		G_KegBlast( keg );				// the sea counts as well
+		return;
+	}
+	if ( level.time - keg->s.time > 350 ) {
 		keg->r.ownerNum = ENTITYNUM_NONE;		// now whoever threw it can shoot it too
 	}
-	if ( !wet && !keg->count && Distance( at, keg->movedir ) > 52 ) {
-		// powder runs out of it
-		VectorCopy( at, to );
-		to[2] -= 20;
-		trap_Trace( &tr, at, NULL, NULL, to, keg->s.number, CONTENTS_SOLID );
-		if ( tr.fraction < 1 && !tr.startsolid ) {
-			VectorCopy( keg->movedir, to );
-			to[2] = tr.endpos[2];
-			if ( Distance( to, tr.endpos ) < 130 ) {
-				G_DeckPowder( keg->parent, to, tr.endpos, keg->noise_index );
-			}
-			VectorCopy( tr.endpos, keg->movedir );
-		} else {
-			VectorCopy( at, keg->movedir );
-		}
-	}
-	if ( !wet && !keg->count ) {
-		return;
-	}
-	if ( level.time - keg->s.pos.trTime < 100 && keg->count ) {
-		return;
-	}
-	// it floats
-	if ( !keg->count ) {
-		keg->count = 1;
-	}
-	BG_EvaluateTrajectoryDelta( &keg->s.pos, level.time, v );
-	VectorScale( v, 0.8f, v );
-	if ( BG_ShipAt( at, 0 ) < 0 ) {
-		v[1] -= 10;
-	}
-	v[2] = wet ? 70 : -40;
-	keg->s.pos.trType = TR_LINEAR;
-	keg->s.pos.trTime = level.time;
-	VectorCopy( at, keg->s.pos.trBase );
-	VectorCopy( v, keg->s.pos.trDelta );
-	SnapVector( keg->s.pos.trDelta );
 }
 
 // ------------------------------------------------------------
@@ -493,9 +431,6 @@ void G_BounceMissile( gentity_t *ent, trace_t *trace );
 
 // one of ours hit something. qfalse = not one of ours
 qboolean G_PirateImpact( gentity_t *shot, trace_t *tr ) {
-	gentity_t	*other = &g_entities[tr->entityNum];
-	vec3_t		v;
-
 	if ( shot->s.generic1 == MISSILE_BALL ) {
 		G_BallImpact( shot, tr );
 		return qtrue;
@@ -505,21 +440,9 @@ qboolean G_PirateImpact( gentity_t *shot, trace_t *tr ) {
 		return qtrue;
 	}
 	if ( shot->s.weapon == WP_KEG ) {
-		if ( other->client && other->takedamage ) {
-			G_KegBlast( shot );
-			shot->s.eType = ET_GENERAL;
-			return qtrue;
-		}
-		BG_EvaluateTrajectoryDelta( &shot->s.pos, level.time, v );
-		G_BounceMissile( shot, tr );
-		// it rolls on: only what goes into the wood gets lost
-		if ( tr->plane.normal[2] > 0.7f && shot->s.pos.trType != TR_STATIONARY ) {
-			shot->s.pos.trDelta[0] = v[0] * 0.86f;
-			shot->s.pos.trDelta[1] = v[1] * 0.86f;
-		}
-		if ( DotProduct( v, tr->plane.normal ) < -120 ) {
-			G_AddEvent( shot, EV_KEG_BOUNCE, 0 );
-		}
+		// (no bouncing: whatever it hits)
+		G_KegBlast( shot );
+		shot->s.eType = ET_GENERAL;
 		return qtrue;
 	}
 	return qfalse;

@@ -588,7 +588,7 @@ void G_DeckClear( void );
 void G_DeckFrame( void );
 void G_DeckHide( gentity_t *ent, qboolean hide );
 void G_DeckBlast( const vec3_t at, float radius, gentity_t *attacker );
-void G_DeckPowder( gentity_t *by, const vec3_t a, const vec3_t b, qboolean lit );
+void G_DeckPowder( gentity_t *by, const vec3_t a, const vec3_t b );
 void G_DeckSpark( const vec3_t at, gentity_t *attacker );
 void G_PourPowder( gentity_t *ent );
 void G_DeckPrecache( void );
@@ -599,6 +599,7 @@ qboolean G_DeckCommand( const char *cmd );
 void G_KrakenClear( void );
 void G_KrakenFrame( void );
 gentity_t *G_KrakenNear( const vec3_t at, float range, vec3_t aim );
+gentity_t *G_KrakenHit( gentity_t *part, gentity_t *inflictor, gentity_t *attacker, const vec3_t point, int *damage, int dflags );
 qboolean G_KrakenCommand( const char *cmd );
 void G_ShipsThrown( gentity_t *targ, gentity_t *attacker );
 // g_pirateguns.c

@@ -230,6 +230,7 @@ extern	float		bg_sailing;		// how fast the ships go, 1 = as usual, 0 = at anchor
 #define SAIL_SPEED			160.0f
 
 qboolean BG_OnIsle( const vec3_t p );
+void BG_Tentacle( const entityState_t *es, const vec3_t org, const vec3_t held, int time, vec3_t *at );
 
 float BG_ShipWidth( float y );
 void BG_ToShip( int ship, const vec3_t p, vec3_t out );
@@ -286,6 +287,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define KRAKEN_EATS			3
 #define KRAKEN_WARNS		6000	// ms
 #define KRAKEN_TENTACLES	6
+#define TENT_PIECES			17
 #define TENT_RISES			0
 #define TENT_SWAYS			1
 #define TENT_AIMS			2		// raised over origin2
@@ -306,7 +308,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 // broadside: the guns (g_pirateguns.c)
 #define HOOK_FIRE_TIME		500
 #define MAP_REACH			100		// so close to the X, with the map in your hands
-#define POWDER_BURNS		650		// ms, one heap of it
+#define POWDER_BURNS		2000	// ms, one heap of it
 #define BLUNDER_AMMO		8
 #define BLUNDER_FIRE_TIME	1100
 #define BLUNDER_PELLETS		14
@@ -323,12 +325,15 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define HARPOON_PULL_TIME	1600
 #define CANNON_AMMO			15		// the hand cannon
 #define CANNON_FIRE_TIME	533
+#define CANNON_SPEED		1500
+#define CANNON_GRAVITY		600		// its balls fall: aim higher at the other ship
+#define CANNON_DAMAGE		130
+#define CANNON_BLAST		120		// near it
 #define KEG_AMMO			8		// (a box of them has 4)
 #define KEG_FIRE_TIME		600
 #define BUTTON_POUR			BUTTON_AFFIRMATIVE	// with kegs in your hands: right mouse button (cg_deck.c)
 #define KEG_SPEED			620
 #define KEG_FUSE			2400
-#define KEG_LIT				900		// a keg that stood there, when something lights it
 #define KEG_STANDS			90000
 #define KEG_DAMAGE			130
 #define KEG_RADIUS			200

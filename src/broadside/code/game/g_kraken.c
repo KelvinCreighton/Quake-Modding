@@ -15,12 +15,17 @@ pulls it down, with everybody who's still on it. What you see: cgame/cg_kraken.c
 #define SLAM_DAMAGE		34
 #define SLAM_RADIUS		125
 #define HOLD_TIME		2600
+#define FIRST_PART		4		// the pieces of an arm below this one are behind the hull
+#define PARTS			( TENT_PIECES - FIRST_PART )
+#define PART_WIDE		32		// it's 26 at the root and 4 at the end: near is good enough
 
 enum { K_SLEEPS, K_WARNS, K_GRIPS, K_MOUTH, K_LEAVES };
 
 static struct {
 	int			state, since, next, ship, cut;
 	gentity_t	*arm[KRAKEN_TENTACLES], *mouth;
+	gentity_t	*part[KRAKEN_TENTACLES][PARTS];		// boxes along each arm, that can be shot. Nobody sees them
+	int			blastTime[KRAKEN_TENTACLES], blastBy[KRAKEN_TENTACLES], blast[KRAKEN_TENTACLES], bled[KRAKEN_TENTACLES];
 	float		by[MAX_CLIENTS];
 } kr;
 
@@ -66,6 +71,106 @@ static void ArmState( gentity_t *arm, int state ) {
 	arm->s.time = level.time;
 }
 
+static void FreeParts( int arm ) {
+	int		i;
+
+	for ( i = 0 ; i < PARTS ; i++ ) {
+		if ( kr.part[arm][i] ) {
+			G_FreeEntity( kr.part[arm][i] );
+			kr.part[arm][i] = NULL;
+		}
+	}
+}
+
+// the boxes go where the arm is now
+static void MoveParts( int num ) {
+	gentity_t	*arm = kr.arm[num], *part, *e;
+	vec3_t		at[TENT_PIECES + 1];
+	int			i, k, n;
+	qboolean	in;
+
+	BG_Tentacle( &arm->s, arm->r.currentOrigin, arm->s.origin2, level.time, at );
+	for ( i = 0 ; i < PARTS ; i++ ) {
+		part = kr.part[num][i];
+		if ( !part ) {
+			part = kr.part[num][i] = G_ShipSpawnOn( at[0], -2, "tentacle_part", ET_TENTACLE );
+			part->s.groundEntityNum = ENTITYNUM_NONE;
+			part->r.svFlags |= SVF_NOCLIENT;
+			part->flags |= FL_NO_KNOCKBACK;
+			part->takedamage = qtrue;
+			part->health = 1;
+			part->parent = arm;
+			part->count = num;
+		}
+		n = FIRST_PART + i;
+		VectorCopy( at[n], part->r.currentOrigin );
+		for ( k = 0 ; k < 3 ; k++ ) {
+			part->r.mins[k] = ( at[n + 1][k] < at[n][k] ? at[n + 1][k] - at[n][k] : 0 ) - PART_WIDE;
+			part->r.maxs[k] = ( at[n + 1][k] > at[n][k] ? at[n + 1][k] - at[n][k] : 0 ) + PART_WIDE;
+		}
+		// not around somebody's gun: their own rocket would blow up in their face
+		in = qfalse;
+		for ( k = 0, e = g_entities ; k < level.maxclients && !in ; k++, e++ ) {
+			if ( e->inuse && e->client && e->health > 0 && e->client->ps.pm_type == PM_NORMAL ) {
+				in = fabs( e->client->ps.origin[0] - at[n][0] - ( part->r.mins[0] + part->r.maxs[0] ) * 0.5f ) < ( part->r.maxs[0] - part->r.mins[0] ) * 0.5f + 16
+					&& fabs( e->client->ps.origin[1] - at[n][1] - ( part->r.mins[1] + part->r.maxs[1] ) * 0.5f ) < ( part->r.maxs[1] - part->r.mins[1] ) * 0.5f + 16
+					&& fabs( e->client->ps.origin[2] + e->client->ps.viewheight - at[n][2] - ( part->r.mins[2] + part->r.maxs[2] ) * 0.5f ) < ( part->r.maxs[2] - part->r.mins[2] ) * 0.5f + 16;
+			}
+		}
+		part->r.contents = in ? 0 : CONTENTS_CORPSE;
+		trap_LinkEntity( part );
+	}
+}
+
+// (from G_Damage) one of the boxes was hit, or the arm itself: which arm gets it, and how much. NULL = nothing
+gentity_t *G_KrakenHit( gentity_t *part, gentity_t *inflictor, gentity_t *attacker, const vec3_t point, int *damage, int dflags ) {
+	gentity_t	*arm = part, *te;
+	int			num, by = attacker ? attacker->s.number : ENTITYNUM_WORLD, was;
+	vec3_t		at;
+
+	if ( part->parent ) {
+		arm = part->parent;
+		if ( !arm->inuse || !arm->takedamage || arm->s.eType != ET_TENTACLE ) {
+			return NULL;
+		}
+	}
+	for ( num = 0 ; num < KRAKEN_TENTACLES && kr.arm[num] != arm ; num++ ) {
+	}
+	if ( num == KRAKEN_TENTACLES ) {
+		return arm;
+	}
+	// one explosion reaches many boxes: only the strongest counts, and none after a direct hit
+	if ( ( dflags & DAMAGE_RADIUS ) || ( inflictor && inflictor->s.eType != ET_PLAYER && inflictor != attacker ) ) {
+		was = kr.blastTime[num] == level.time && kr.blastBy[num] == by ? kr.blast[num] : 0;
+		if ( dflags & DAMAGE_RADIUS ) {
+			if ( *damage <= was ) {
+				return NULL;
+			}
+			kr.blast[num] = *damage;
+			*damage -= was;
+		} else {
+			kr.blast[num] = 99999;
+		}
+		kr.blastTime[num] = level.time;
+		kr.blastBy[num] = by;
+	}
+	if ( attacker && attacker->client ) {
+		attacker->client->ps.persistant[PERS_HITS]++;		// (the sound of a hit)
+	}
+	if ( level.time - kr.bled[num] >= 100 ) {
+		kr.bled[num] = level.time;
+		if ( point && !( dflags & DAMAGE_RADIUS ) ) {
+			VectorCopy( point, at );
+		} else {
+			VectorAdd( part->r.absmin, part->r.absmax, at );
+			VectorScale( at, 0.5f, at );
+		}
+		te = G_TempEntity( at, EV_TENTACLE );
+		te->s.generic1 = 4;
+	}
+	return arm;
+}
+
 static void Arm_Die( gentity_t *arm, gentity_t *inflictor, gentity_t *attacker, int damage, int mod ) {
 	vec3_t	at;
 
@@ -80,6 +185,15 @@ static void Arm_Die( gentity_t *arm, gentity_t *inflictor, gentity_t *attacker, 
 	ArmState( arm, TENT_LEAVES );
 	arm->think = G_FreeEntity;
 	arm->nextthink = level.time + 2500;
+	{
+		int		i;
+
+		for ( i = 0 ; i < KRAKEN_TENTACLES ; i++ ) {
+			if ( kr.arm[i] == arm ) {
+				FreeParts( i );
+			}
+		}
+	}
 	kr.cut++;
 	if ( attacker && attacker->client ) {
 		kr.by[attacker->s.number] += 1;
@@ -311,6 +425,7 @@ static void Release( void ) {
 			kr.arm[i]->nextthink = level.time + 2500;
 		}
 		kr.arm[i] = NULL;
+		FreeParts( i );
 	}
 }
 
@@ -400,6 +515,7 @@ void G_KrakenFrame( void ) {
 			}
 			if ( kr.arm[i] ) {
 				RunArm( kr.arm[i] );
+				MoveParts( i );
 			}
 		}
 		if ( kr.cut >= NEED ) {
@@ -440,6 +556,7 @@ void G_KrakenFrame( void ) {
 				if ( kr.arm[i] ) {
 					ArmLetGo( kr.arm[i], vec3_origin );
 					kr.arm[i]->takedamage = qfalse;
+					FreeParts( i );
 					ArmState( kr.arm[i], TENT_SWAYS );
 				}
 			}

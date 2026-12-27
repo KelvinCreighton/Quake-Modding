@@ -839,6 +839,12 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	if (!targ->takedamage) {
 		return;
 	}
+	if ( targ->s.eType == ET_TENTACLE ) {		// broadside
+		targ = G_KrakenHit( targ, inflictor, attacker, point, &damage, dflags );
+		if ( !targ ) {
+			return;
+		}
+	}
 
 	// the intermission has already been qualified for, so don't
 	// allow any extra scoring

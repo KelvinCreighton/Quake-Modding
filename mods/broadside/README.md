@@ -13,7 +13,7 @@ To play: `./play.sh broadside +map broadside`
 - The more damage, the deeper a ship lies and the higher the water stands inside: first the gun
   deck, then the main deck. It burns and smokes more and more.
 - At nothing left it goes down, and you have about 15 seconds to get off. Whoever did most of the
-  damage gets 2 points. In a busy match a ship lasts about 3 to 5 minutes.
+  damage gets 2 points. In a busy match a ship lasts about 1 to 2.5 minutes.
 
 ## Land ho!
 
@@ -45,11 +45,11 @@ To play: `./play.sh broadside +map broadside`
 | **Hook Hand** | 1 | You always have it. A hit steals the gun the other one holds (not the machinegun) | |
 | **Machinegun** | 2 | As ever | |
 | **Blunderbuss** | 3 | A bucket of scrap: deadly close by. The pellets bounce off wood once. It kicks you back | main deck, galley |
-| **Hand Cannon** | 5 | Shoots small cannonballs that blow up | captain's cabin |
+| **Hand Cannon** | 5 | Fast, heavy cannonballs that blow up. They fall: aim a bit higher at the other ship | captain's cabin |
 | **Brass Musket** | 7 | One very strong shot, straight, that leaves a streak of smoke | crow's nest |
 | **Treasure Map** | 8 | See below | |
 | **Harpoon** | H | On a line. Hits a player: hold attack to reel them in. Hits wood: it pulls you there | front deck |
-| **Powder Kegs** | J | Rolls along the deck and blows up. Look down or crouch to put it there as a trap: it stays until it's shot. They leave a trail of powder that burns, and one keg sets off the next. **Hold the right mouse button and walk to pour a trail of powder** (costs no kegs): any shot or explosion lights it, and it sets off the kegs that stand in it | gun deck, at the front |
+| **Powder Kegs** | J | Blows up on whatever it hits. Look down or crouch to put it there as a trap: it stays until it's shot. One keg sets off the next. **Hold the right mouse button and walk to pour a trail of powder** (costs no kegs): any shot or explosion lights it, it burns for 2 seconds, and it sets off the kegs that stand in it | gun deck, at the front |
 
 The keys are in **Setup → Controls → Shoot**, if you want others.
 

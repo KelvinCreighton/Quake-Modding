@@ -12,7 +12,7 @@ Where they are and where it's wet: bg_ships.c. What you see and hear: cgame/cg_s
 */
 #include "g_local.h"
 
-#define SHIP_HEALTH		2600.0f
+#define SHIP_HEALTH		1300.0f
 #define HURT_BALL		46		// a ball from a gun that somebody fires
 #define HURT_CREW		24		// ... that the crew fires
 #define HURT_KEG		60

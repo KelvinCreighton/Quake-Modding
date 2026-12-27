@@ -6,7 +6,7 @@ of the bend.
 */
 #include "cg_ships.h"
 
-#define PIECES		17
+#define PIECES		TENT_PIECES
 
 static struct {
 	qhandle_t	piece, tip, stump, mouth;
@@ -59,90 +59,31 @@ static float Ease( float f ) {
 	return f * f * ( 3 - 2 * f );
 }
 
-static void Mix( const vec3_t a, const vec3_t b, float f, vec3_t out ) {
-	int		i;
-
-	for ( i = 0 ; i < 3 ; i++ ) {
-		out[i] = a[i] + ( b[i] - a[i] ) * f;
-	}
-}
-
 void CG_Tentacle( centity_t *cent ) {
 	entityState_t	*es = &cent->currentState;
-	int				state = es->frame, age = cg.time - es->time, i, k, num = es->number, last;
-	float			side, t, f, up, thick, len, wave = cg.time * 0.0017f + num * 2.1f;
-	vec3_t			root, a, b, c, reach, rest[2], hit[2], p, q, old, d, x, y;
+	int				state = es->frame, age = cg.time - es->time, i, last;
+	float			side, t, f, thick;
+	vec3_t			at[TENT_PIECES + 1], held, p, q, old, d, x, y;
 	refEntity_t		re;
 	qboolean		cut = state == TENT_LEAVES && !es->time2;
-	centity_t		*who;
 
 	side = cent->lerpOrigin[0] > ( es->generic1 & 1 ? SHIP_GAP : -SHIP_GAP ) ? 1 : -1;		// it bends to -side
-	VectorCopy( cent->lerpOrigin, root );
-	root[2] -= 60;
-	up = 1;
-	if ( state == TENT_RISES ) {
-		up = Ease( age / 1300.0f );
-	} else if ( state == TENT_LEAVES ) {
-		up = 1 - Ease( ( age - ( cut ? 500 : 0 ) ) / 1600.0f );
-	}
-	// at rest: up along the hull, and the end sways over the deck
-	VectorSet( rest[0], root[0] + side * 46, root[1] + sin( wave * 0.7f ) * 40, root[2] + 330 );
-	VectorSet( rest[1], root[0] - side * 30 + sin( wave ) * 60, root[1] + cos( wave * 0.8f ) * 90, root[2] + SHIP_MAIN + 470 );
-	VectorSet( reach, root[0] - side * ( 190 + 60 * sin( wave * 1.1f ) ), root[1] + sin( wave * 0.9f ) * 150, root[2] + SHIP_MAIN + 340 + 60 * cos( wave * 1.3f ) );
-	// reaching out: flat over the deck
-	Mix( root, es->origin2, 0.35f, hit[0] );
-	hit[0][2] = root[2] + SHIP_MAIN + 330;
-	Mix( root, es->origin2, 0.72f, hit[1] );
-	hit[1][2] = es->origin2[2] + 110;
-	f = 0;
-	VectorCopy( es->origin2, c );
-	switch ( state ) {
-	case TENT_AIMS:			// high up over it
-		f = Ease( age / 550.0f );
-		hit[1][2] += 330;
-		c[2] += 300 + 14 * sin( cg.time * 0.02f );
-		break;
-	case TENT_HITS:
-		f = 1;
-		t = Ease( age / 130.0f );
-		hit[1][2] += 330 * ( 1 - t );
-		c[2] += 300 * ( 1 - t ) + 8;
-		if ( age > 450 ) {
-			f = 1 - Ease( ( age - 450 ) / 450.0f );
+	if ( state == TENT_HOLDS && es->otherEntityNum < MAX_CLIENTS ) {
+		if ( es->otherEntityNum == cg.predictedPlayerState.clientNum ) {
+			VectorCopy( cg.predictedPlayerState.origin, held );
+		} else {
+			VectorCopy( cg_entities[es->otherEntityNum].lerpOrigin, held );
 		}
-		break;
-	case TENT_HOLDS:
-		f = 1;
-		if ( es->otherEntityNum < MAX_CLIENTS ) {
-			who = &cg_entities[es->otherEntityNum];
-			if ( es->otherEntityNum == cg.predictedPlayerState.clientNum ) {
-				VectorCopy( cg.predictedPlayerState.origin, c );
-			} else {
-				VectorCopy( who->lerpOrigin, c );
-			}
-		}
-		c[2] -= 8;
-		hit[1][2] = c[2] + 60;
-		break;
+	} else {
+		VectorCopy( es->origin2, held );
 	}
-	Mix( rest[0], hit[0], f, a );
-	Mix( rest[1], hit[1], f, b );
-	Mix( reach, c, f, c );
-	root[2] -= ( 1 - up ) * 700;
-	a[2] -= ( 1 - up ) * 700;
-	b[2] -= ( 1 - up ) * 760;
-	c[2] -= ( 1 - up ) * 800;
+	BG_Tentacle( es, cent->lerpOrigin, held, cg.time, at );		// (the server knows where it is, too: it can be shot there)
 
 	last = cut ? 9 : PIECES;
-	VectorCopy( root, old );
-	len = Distance( root, a ) + Distance( a, b ) + Distance( b, c );
+	VectorCopy( at[0], old );
 	for ( i = 1 ; i <= last ; i++ ) {
 		t = i / (float)PIECES;
-		for ( k = 0 ; k < 3 ; k++ ) {
-			p[k] = root[k] * ( 1 - t ) * ( 1 - t ) * ( 1 - t ) + a[k] * 3 * t * ( 1 - t ) * ( 1 - t ) + b[k] * 3 * t * t * ( 1 - t ) + c[k] * t * t * t;
-		}
-		// it's never still
-		p[1] += sin( wave * 2 + i * 0.6f ) * 9 * t;
+		VectorCopy( at[i], p );
 		thick = 2.2f * ( 1 - 0.86f * t );
 		VectorSubtract( p, old, d );
 		f = VectorNormalize( d );
@@ -301,6 +242,9 @@ qboolean CG_KrakenEvent( centity_t *cent, int event, vec3_t position ) {
 		cutOff++;
 		CG_KrakenBlood( position, 16 );
 		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, kk.cut );
+		break;
+	case 4:			// somebody hit it
+		CG_KrakenBlood( position, 4 );
 		break;
 	}
 	return qtrue;

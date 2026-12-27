@@ -175,7 +175,7 @@ static void Powder_Burn( gentity_t *p ) {
 			}
 		} else if ( e->health > 0 && level.time - e->client->powderTime > 300 ) {
 			e->client->powderTime = level.time;
-			G_Damage( e, p, p->parent, NULL, NULL, 9, 0, MOD_POWDER );
+			G_Damage( e, p, p->parent, NULL, NULL, 18, 0, MOD_POWDER );
 		}
 	}
 }
@@ -193,7 +193,7 @@ static void Powder_Light( gentity_t *p, gentity_t *by ) {
 }
 
 // from a to b
-void G_DeckPowder( gentity_t *by, const vec3_t a, const vec3_t b, qboolean lit ) {
+void G_DeckPowder( gentity_t *by, const vec3_t a, const vec3_t b ) {
 	int			i, old = 0;
 	gentity_t	*p;
 
@@ -219,9 +219,6 @@ void G_DeckPowder( gentity_t *by, const vec3_t a, const vec3_t b, qboolean lit )
 	p->think = G_FreeEntity;
 	p->nextthink = level.time + POWDER_STAYS;
 	trap_LinkEntity( p );
-	if ( lit ) {
-		Powder_Light( p, by );
-	}
 }
 
 // a shot hits the wood: a spark

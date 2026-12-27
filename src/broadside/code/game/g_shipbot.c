@@ -551,7 +551,7 @@ static gentity_t *FindEnemy( gentity_t *self, shipBot_t *b ) {
 
 static float ShotSpeed( int weapon ) {
 	switch ( weapon ) {
-	case WP_ROCKET_LAUNCHER:	return 900;
+	case WP_ROCKET_LAUNCHER:	return CANNON_SPEED;
 	case WP_BFG:				return 2000;
 	case WP_HARPOON:			return HARPOON_SPEED;
 	case WP_KEG:				return KEG_SPEED;
@@ -627,6 +627,9 @@ static void Fight( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t *en
 		VectorMA( at, dist / speed * ( 0.3f + 0.7f * skill ), enemy->client->ps.velocity, at );
 		if ( weapon == WP_ROCKET_LAUNCHER && enemy->client->ps.groundEntityNum != ENTITYNUM_NONE && skill > 0.4f ) {
 			at[2] -= 18;
+		}
+		if ( weapon == WP_ROCKET_LAUNCHER ) {
+			at[2] += 0.5f * CANNON_GRAVITY * ( dist / speed ) * ( dist / speed );
 		}
 		if ( weapon == WP_KEG ) {
 			at[2] += 0.5f * 280 * ( dist / speed ) * ( dist / speed );
