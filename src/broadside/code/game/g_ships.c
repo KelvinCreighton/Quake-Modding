@@ -282,6 +282,13 @@ static void HideThings( int ship, qboolean hide ) {
 		if ( ent->s.eType != ET_ITEM ) {
 			continue;
 		}
+		if ( ent->flags & FL_DROPPED_ITEM ) {
+			if ( hide ) {
+				ent->think = G_FreeEntity;		// gone with the ship
+				ent->nextthink = level.time + 1;
+			}
+			continue;
+		}
 		if ( hide ) {
 			ent->shipHidden = qtrue;
 			ent->r.svFlags |= SVF_NOCLIENT;
@@ -1138,6 +1145,30 @@ gentity_t *G_TestEntityPosition( gentity_t *ent );
 The island goes to there, with everybody on it, and what's in its way comes along. (One by one: for
 G_MoverPush the first who can't move is the end of it, for all of them)
 */
+/*
+The island runs into somebody in the water: up the rock with them, and onto the beach. (Where there's a
+roof they are pushed along in front, for that long)
+*/
+#define ISLE_LIFTS		72
+static qboolean WashAshore( gentity_t *ent, int most ) {
+	float	was = ent->client->ps.origin[2];
+	int		up;
+
+	for ( up = 2 ; up <= most && was + up < 120 ; up += up < 12 ? 2 : 6 ) {
+		ent->client->ps.origin[2] = was + up;
+		if ( !G_TestEntityPosition( ent ) ) {
+			if ( ent->client->ps.velocity[2] < 0 ) {
+				ent->client->ps.velocity[2] = 0;
+			}
+			VectorCopy( ent->client->ps.origin, ent->r.currentOrigin );
+			trap_LinkEntity( ent );
+			return qtrue;
+		}
+	}
+	ent->client->ps.origin[2] = was;
+	return qfalse;
+}
+
 static void MoveIsle( const vec3_t to ) {
 	gentity_t	*hull = ships[2].hull, *ent;
 	vec3_t		move, was;
@@ -1161,6 +1192,9 @@ static void MoveIsle( const vec3_t to ) {
 		if ( !on && ( fabs( ent->r.currentOrigin[0] - to[0] ) > 1700 || fabs( ent->r.currentOrigin[1] - ISLE_Y - to[1] ) > 3000 || G_TestEntityPosition( ent ) != hull ) ) {
 			continue;
 		}
+		if ( !on && ent->client && ent->health > 0 && WashAshore( ent, ISLE_LIFTS ) ) {
+			continue;
+		}
 		VectorCopy( ent->r.currentOrigin, was );
 		if ( ent->client ) {
 			VectorCopy( ent->client->ps.origin, was );
@@ -1177,7 +1211,7 @@ static void MoveIsle( const vec3_t to ) {
 			if ( ent->client ) {
 				VectorCopy( was, ent->client->ps.origin );
 			}
-			if ( G_TestEntityPosition( ent ) == hull ) {
+			if ( G_TestEntityPosition( ent ) == hull && !( ent->client && ent->health > 0 && WashAshore( ent, 1000 ) ) ) {
 				if ( ent->client ) {
 					G_Damage( ent, hull, hull, NULL, NULL, 1000, 0, MOD_CRUSH );
 				} else {
@@ -1394,9 +1428,9 @@ static void RunShip( int ship ) {
 				}
 				Carry( ent, s );
 			}
-		} else if ( !ent->ship && ent->item && ent->s.eType == ET_ITEM && !( ent->flags & FL_DROPPED_ITEM ) && !ent->nextthink
-			&& ent->s.groundEntityNum == s->hull->s.number && bs->state == SHIP_AFLOAT ) {
-			// lies on the ship: it belongs to it now
+		} else if ( !ent->ship && ent->item && ent->s.eType == ET_ITEM && ent->s.pos.trType == TR_STATIONARY
+			&& ent->s.groundEntityNum == s->hull->s.number && ( bs->state == SHIP_AFLOAT || bs->state == SHIP_GOING ) ) {
+			// lies on the ship: it belongs to it now, what somebody dropped as well
 			ent->ship = ship + 1;
 			VectorSubtract( ent->r.currentOrigin, bs->org, ent->shipOffset );
 		} else if ( ent->s.groundEntityNum == s->hull->s.number && bs->state == SHIP_LOST && ent->s.eType != ET_MISSILE ) {
@@ -1480,8 +1514,7 @@ static void RunIsle( void ) {
 			// the map has just begun: find out what lies on it
 			if ( age < 1500 ) {
 				for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
-					if ( ent->inuse && !ent->ship && ent->item && ent->s.eType == ET_ITEM && !( ent->flags & FL_DROPPED_ITEM ) && ent->r.currentOrigin[1] < ISLE_Y + ISLE_LONG
-						&& !ent->nextthink ) {
+					if ( ent->inuse && !ent->ship && ent->item && ent->s.eType == ET_ITEM && !( ent->flags & FL_DROPPED_ITEM ) && ent->r.currentOrigin[1] < ISLE_Y + ISLE_LONG ) {
 						ent->ship = 3;
 						VectorCopy( ent->r.currentOrigin, ent->shipOffset );
 					}

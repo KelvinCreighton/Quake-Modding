@@ -505,7 +505,7 @@ void G_RunMover( gentity_t *ent ) {
 		return;
 	}
 
-	if ( ent->ship ) {
+	if ( ent->ship || ent->s.apos.trType == TR_COURSE ) {	// (nor the sea: its "angles" are how far they have sailed)
 		G_RunThink( ent );		// broadside: g_ships.c moves the ships, and nothing holds them up
 		return;
 	}

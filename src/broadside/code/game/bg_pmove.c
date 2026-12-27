@@ -467,6 +467,7 @@ PM_WaterMove
 
 ===================
 */
+#define SEA_FLOAT	-14		// so high a swimmer floats
 static void PM_WaterMove( void ) {
 	int		i;
 	vec3_t	wishvel;
@@ -504,13 +505,19 @@ static void PM_WaterMove( void ) {
 		wishvel[1] = 0;
 		wishvel[2] = -60;		// sink towards bottom
 		if ( BG_ShipAt( pm->ps->origin, 0 ) < 0 ) {		// broadside: in the sea you float
-			wishvel[2] = pm->waterlevel > 2 ? 60 : -10;
+			// (with the eyes well above the water: right in it the picture is cut in two)
+			wishvel[2] = pm->waterlevel > 2 ? 60 : pm->ps->origin[2] < SEA_FLOAT ? 30 : -10;
 		}
 	} else {
 		for (i=0 ; i<3 ; i++)
 			wishvel[i] = scale * pml.forward[i]*pm->cmd.forwardmove + scale * pml.right[i]*pm->cmd.rightmove;
 
 		wishvel[2] += scale * pm->cmd.upmove;
+		// broadside: who swims at the surface, and doesn't mean to dive, stays up there
+		if ( !pm->cmd.upmove && pm->ps->origin[2] > SEA_FLOAT - 20 && pm->ps->origin[2] < SEA_FLOAT
+			&& wishvel[2] < 40 && wishvel[2] > -60 && BG_ShipAt( pm->ps->origin, 0 ) < 0 ) {
+			wishvel[2] = 40;
+		}
 	}
 	if ( BG_ShipAt( pm->ps->origin, 0 ) < 0 ) {
 		wishvel[1] -= 55 * ( bg_sailing > 1.6f ? 1.6f : bg_sailing );		// broadside: the ships sail on without you
