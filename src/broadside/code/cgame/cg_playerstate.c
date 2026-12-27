@@ -52,7 +52,6 @@ void CG_CheckAmmo( void ) {
 		}
 		switch ( i ) {
 		case WP_ROCKET_LAUNCHER:
-		case WP_FLARE:
 		case WP_KEG:	// broadside
 		case WP_RAILGUN:
 		case WP_SHOTGUN:

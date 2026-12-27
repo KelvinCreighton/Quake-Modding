@@ -95,6 +95,7 @@ void CG_ShipsRegister( void ) {
 	memset( bg_ships, 0, sizeof( bg_ships ) );
 	hullNum[0] = hullNum[1] = floodNum[0] = floodNum[1] = seaNum = isleNum = 0;
 	bg_ships[2].state = SHIP_LOST;
+	CG_PourKey( qtrue );
 }
 
 void CG_PirateGunRegister( weaponInfo_t *w, int weaponNum ) {
@@ -104,13 +105,6 @@ void CG_PirateGunRegister( weaponInfo_t *w, int weaponNum ) {
 	switch ( weaponNum ) {
 	case WP_GAUNTLET:
 		w->flashSound[0] = SOUND( "hook" );
-		break;
-	case WP_AXE:
-		w->flashSound[0] = SOUND( "axe" );
-		break;
-	case WP_FLARE:
-		w->flashSound[0] = SOUND( "flare" );
-		VectorSet( w->flashDlightColor, 1, 0.2f, 0.15f );
 		break;
 	case WP_ROCKET_LAUNCHER:
 		w->flashSound[0] = SOUND( "handcannon" );
@@ -143,11 +137,11 @@ static void Turn( vec3_t axis[3], float pitch, float yaw, float roll ) {
 	MatrixMultiply( turn, old, axis );
 }
 
-// your own arms: a hook and an axe swing, a map you hold up
+// your own arms: a hook swings, a map you hold up
 void CG_PirateGunSwing( const playerState_t *ps, centity_t *cent, refEntity_t *hand ) {
 	// where it's in the picture: forward, left, up
 	static const float	place[WP_NUM_WEAPONS][3] = { { 0, 0, 0 }, { 9, -2, -5 }, { 0, 0, 0 }, { 0, 0, 0 }, { 20, -7, -13 }, { 5, -2, -1 }, { 7, 1, 3 }, { 5, 3, 3 }, { 13, 6, -3 } };
-	float	f = ( cg.time - cent->muzzleFlashTime ) / ( ps->weapon == WP_AXE ? 520.0f : 380.0f );
+	float	f = ( cg.time - cent->muzzleFlashTime ) / 380.0f;
 	int		i;
 
 	for ( i = 0 ; i < 3 ; i++ ) {
@@ -159,12 +153,7 @@ void CG_PirateGunSwing( const playerState_t *ps, centity_t *cent, refEntity_t *h
 	}
 	// fast there, slow back
 	f = f < 0.3f ? sin( f / 0.3f * M_PI / 2 ) : 0.5f + 0.5f * cos( ( f - 0.3f ) / 0.7f * M_PI );
-	if ( ps->weapon == WP_AXE ) {
-		Turn( hand->axis, -14, 48, 6 );
-		VectorMA( hand->origin, 10 * f, cg.refdef.viewaxis[0], hand->origin );
-		VectorMA( hand->origin, 9 * f, cg.refdef.viewaxis[1], hand->origin );
-		Turn( hand->axis, 66 * f, 14 * f, -20 * f );
-	} else if ( ps->weapon == WP_GAUNTLET ) {
+	if ( ps->weapon == WP_GAUNTLET ) {
 		VectorMA( hand->origin, 16 * f, cg.refdef.viewaxis[0], hand->origin );
 		VectorMA( hand->origin, 8 * f, cg.refdef.viewaxis[1], hand->origin );
 		Turn( hand->axis, 14 * f, 46 * f, -20 * f );
@@ -705,77 +694,6 @@ void CG_ShipPartDraw( const entityState_t *es, refEntity_t *re ) {
 	}
 }
 
-// qtrue = it isn't up there. It comes down, lies on everybody, and somebody drags it away
-qboolean CG_ShipSail( centity_t *cent ) {
-	entityState_t	*es = &cent->currentState;
-	int				age = cg.time - es->time, ship = es->generic1 >> 4, x, y, k, i;
-	float			f, g, h, wide, z0, z1, mast, w;
-	vec3_t			v;
-	polyVert_t		q[4];
-	static vec3_t	grid[9][7];
-	static byte		dim[9][7];
-
-	if ( ( es->generic1 & 15 ) != PART_SAIL || !es->generic1 ) {
-		return qfalse;
-	}
-	if ( !es->time || age < 0 ) {
-		return qfalse;
-	}
-	if ( age > SAIL_LIES || bg_ships[ship].state == SHIP_LOST ) {
-		return qtrue;
-	}
-	mast = es->angles2[0];
-	f = age / (float)SAIL_FALLS;
-	f = f > 1 ? 1 : f * f;
-	g = age > SAIL_LIES - 700 ? ( age - SAIL_LIES + 700 ) / 700.0f : 0;		// off with it
-	wide = 255;
-	for ( x = 0 ; x < 9 ; x++ ) {
-		for ( y = 0 ; y < 7 ; y++ ) {
-			w = ( x - 4 ) / 4.0f;
-			z0 = SHIP_MAIN + 300 + 340 * ( 1 - y / 6.0f );		// how it hung
-			h = 7 + 9 * sin( x * 2.3f + y * 1.4f + es->number ) * cos( y * 2.1f - x );
-			z1 = SHIP_MAIN + 10 + h;							// how it lies
-			// over whoever is below it
-			VectorSet( v, w * wide * ( 1 - g ) + g * wide, mast + ( y - 3 ) / 3.0f * 130 * f + 60 * f + ( 1 - f ) * 12, z0 + ( z1 - z0 ) * f );
-			v[2] += sin( f * M_PI ) * 34 * ( 1 - w * w );
-			OnShip( ship, v[0], v[1], v[2], grid[x][y] );
-			for ( i = 0 ; i < MAX_CLIENTS ; i++ ) {
-				centity_t	*who = &cg_entities[i];
-				vec3_t		d;
-				float		r;
-
-				if ( f < 0.5f || !who->currentValid || who->currentState.eType != ET_PLAYER ) {
-					continue;
-				}
-				VectorSubtract( who->lerpOrigin, grid[x][y], d );
-				r = sqrt( d[0] * d[0] + d[1] * d[1] );
-				if ( r < 70 && d[2] > -10 && d[2] < 90 ) {
-					r = who->lerpOrigin[2] + 40 - r * 0.55f;
-					if ( grid[x][y][2] < r ) {
-						grid[x][y][2] = r;
-					}
-				}
-			}
-			dim[x][y] = 185 + 60 * sin( x * 2.3f + y * 1.4f + f * 3 );
-		}
-	}
-	for ( x = 0 ; x < 8 ; x++ ) {
-		for ( y = 0 ; y < 6 ; y++ ) {
-			for ( k = 0 ; k < 4 ; k++ ) {
-				int		a = x + ( k == 1 || k == 2 ), b = y + ( k > 1 );
-
-				VectorCopy( grid[a][b], q[k].xyz );
-				q[k].st[0] = a / 8.0f;
-				q[k].st[1] = b / 6.0f;
-				q[k].modulate[0] = q[k].modulate[1] = q[k].modulate[2] = dim[a][b];
-				q[k].modulate[3] = 255;
-			}
-			trap_R_AddPolyToScene( sh.sail[ship], 4, q );
-		}
-	}
-	return qtrue;
-}
-
 void CG_Shark( centity_t *cent ) {
 	vec3_t	angles;
 
@@ -856,17 +774,6 @@ qboolean CG_ShipMissile( centity_t *cent ) {
 			cent->trailTime = cg.time;
 			VectorSet( v, crandom() * 6, crandom() * 6, 8 );
 			Puff( sh.puff, cent->lerpOrigin, v, 7, 0.62f, 0.6f, 0.57f, 0.42f, 900 );
-		}
-		return qtrue;
-	}
-	if ( es->weapon == WP_FLARE ) {
-		Sprite( sh.glow, cent->lerpOrigin, 26 + random() * 10, rand() % 360, 1, 0.25f, 0.15f, 1 );
-		Sprite( sh.glow, cent->lerpOrigin, 9, 0, 1, 0.9f, 0.8f, 1 );
-		trap_R_AddLightToScene( cent->lerpOrigin, 220 + rand() % 60, 1, 0.2f, 0.12f );
-		if ( cg.time - cent->trailTime > 24 ) {
-			cent->trailTime = cg.time;
-			VectorSet( v, crandom() * 10, crandom() * 10, 10 );
-			Puff( sh.puff, cent->lerpOrigin, v, 8, 0.85f, 0.12f, 0.1f, 0.6f, 1100 );
 		}
 		return qtrue;
 	}
@@ -1119,20 +1026,6 @@ qboolean CG_ShipEvent( centity_t *cent, int event, vec3_t position ) {
 			trap_S_StartLocalSound( sh.cannonFar, CHAN_LOCAL_SOUND );
 		}
 		return qtrue;
-	case EV_AXE:
-		ByteToDir( es->eventParm, dir );
-		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, es->generic1 == 0 ? sh.kegBounce : es->generic1 == 2 ? sh.rip : sh.stab );
-		if ( es->generic1 == 0 ) {
-			VectorScale( dir, -1, v );
-			for ( i = 0 ; i < 6 ; i++ ) {
-				Junk( sh.splinter, position, v, 160, 1, 1300 );
-			}
-		} else if ( es->generic1 == 3 ) {
-			CG_KrakenBlood( position, 5 );
-		} else if ( es->generic1 == 1 && es->otherEntityNum2 < MAX_CLIENTS ) {
-			CG_Bleed( position, es->otherEntityNum2 );
-		}
-		return qtrue;
 	case EV_STOLEN:
 		if ( es->eventParm > 0 && es->eventParm < WP_NUM_WEAPONS && cg_weapons[es->eventParm].item ) {
 			if ( es->otherEntityNum2 == cg.snap->ps.clientNum ) {
@@ -1142,14 +1035,6 @@ qboolean CG_ShipEvent( centity_t *cent, int event, vec3_t position ) {
 			}
 		}
 		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, sh.steal );
-		return qtrue;
-	case EV_SAIL:
-		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, sh.rip );
-		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, sh.crash );
-		VectorSet( dir, 0, 0, 1 );
-		for ( i = 0 ; i < 10 ; i++ ) {
-			Junk( sh.splinter, position, dir, 190, 1, 1600 );
-		}
 		return qtrue;
 	case EV_FLYING:
 		trap_S_StartSound( NULL, es->number, CHAN_AUTO, sh.whoosh );
@@ -1468,10 +1353,21 @@ void CG_AddShips( void ) {
 
 // the horizon leans a little. (Only sideways: you still hit what's in the middle)
 float CG_ShipSway( void ) {
+	static float	at = 1;		// so much of it
+	float			step;
+
 	if ( !cg_shipSway.value ) {
 		return 0;
 	}
-	return cg_shipSway.value * ( sin( cg.time * 0.00085f ) + 0.4f * sin( cg.time * 0.0019f + 1 ) );
+	// the island lies still. (Over a second, so the view doesn't jump at the pier)
+	step = cg.frametime * 0.001f;
+	if ( cg.snap && BG_OnIsle( cg.predictedPlayerState.origin ) ) {
+		at -= step;
+	} else {
+		at += step;
+	}
+	at = at < 0 ? 0 : ( at > 1 ? 1 : at );
+	return at * cg_shipSway.value * ( sin( cg.time * 0.00085f ) + 0.4f * sin( cg.time * 0.0019f + 1 ) );
 }
 
 // ------------------------------------------------------------ on the screen
@@ -1547,12 +1443,6 @@ void CG_DrawShips( void ) {
 	CG_DrawKraken();
 	if ( cg.snap->ps.stats[STAT_HEALTH] <= 0 || cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR ) {
 		return;
-	}
-	if ( cg.snap->ps.stats[STAT_HELD] & HELD_SAIL ) {
-		VectorSet( colour, 0.55f, 0.48f, 0.37f );
-		colour[3] = 0.72f + 0.06f * sin( cg.time * 0.01f );
-		CG_FillRect( 0, 0, 640, 480, colour );
-		CG_DrawStringExt( 320 - 14 * 4, 300, "Under the sail!", colorWhite, qfalse, qtrue, 8, 14, 0 );
 	}
 	if ( cg.snap->ps.stats[STAT_HELD] & HELD_TENTACLE ) {
 		CG_DrawStringExt( 320 - 26 * 4, 300, "It has got you! Shoot at it!", colorRed, qfalse, qtrue, 8, 14, 0 );

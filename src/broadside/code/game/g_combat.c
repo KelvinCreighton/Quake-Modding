@@ -324,7 +324,6 @@ char	*modNames[] = {
 	"MOD_KEG",
 	"MOD_CANNON",
 	"MOD_SHARK",
-	"MOD_AXE",
 	"MOD_FLYING",
 	"MOD_KRAKEN",
 	"MOD_POWDER",

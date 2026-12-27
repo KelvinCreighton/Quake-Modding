@@ -572,10 +572,6 @@ static void CG_Mover( centity_t *cent ) {
 
 	s1 = &cent->currentState;
 
-	if ( CG_ShipSail( cent ) ) {		// broadside: it lies on the deck
-		return;
-	}
-
 	// create the render entity
 	memset (&ent, 0, sizeof(ent));
 	VectorCopy( cent->lerpOrigin, ent.origin);
@@ -1056,9 +1052,6 @@ static void CG_AddCEntity( centity_t *cent ) {
 		break;
 	case ET_POWDER:
 		CG_Powder( cent );
-		break;
-	case ET_SIGNAL:
-		CG_Signal( cent );
 		break;
 	case ET_TREASURE:
 		CG_Treasure( cent );

@@ -2514,7 +2514,6 @@ static goreStyle_t CG_GoreStyle( int mod ) {
 	case MOD_BFG_SPLASH:
 		return GORE_HOLE;
 #ifdef GORE_PIRATE		// broadside
-	case MOD_AXE:
 	case MOD_SHARK:
 		return GORE_SAW;
 	case MOD_BLUNDER:

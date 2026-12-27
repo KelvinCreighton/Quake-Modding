@@ -1,14 +1,15 @@
 /*
-broadside: what lies on the decks: barrels and crates, powder, red smoke, the treasure map.
+broadside: what lies on the decks: barrels and crates, powder, the treasure map.
 
 What the server does: game/g_deck.c
 */
 #include "cg_ships.h"
+#include "../client/keycodes.h"
 
 static struct {
 	qhandle_t	skeleton[3], box[3], plank, splinter;
 	qhandle_t	glow, puff, powder, cross, parchment, dot;
-	sfxHandle_t	smash, burn, flareLands, hiss, treasure;
+	sfxHandle_t	smash, burn, treasure;
 } dk;
 
 static vec3_t	crossAt;
@@ -31,8 +32,6 @@ void CG_DeckRegister( void ) {
 	dk.dot = trap_R_RegisterShaderNoMip( "broadside/dot" );
 	dk.smash = SOUND( "smash" );
 	dk.burn = SOUND( "burn" );
-	dk.flareLands = SOUND( "flareland" );
-	dk.hiss = SOUND( "fuse" );
 	dk.treasure = SOUND( "treasure" );
 	crossTime = -10000;
 }
@@ -114,24 +113,6 @@ void CG_Powder( centity_t *cent ) {
 	}
 }
 
-void CG_Signal( centity_t *cent ) {
-	entityState_t	*es = &cent->currentState;
-	vec3_t			at, v;
-	int				left = es->time + FLARE_WAIT - cg.time;
-
-	VectorCopy( cent->lerpOrigin, at );
-	at[2] += 4;
-	Sprite( dk.glow, at, 30 + random() * 14, rand() % 360, 1, 0.22f, 0.12f, 1 );
-	Sprite( dk.glow, at, 10, 0, 1, 0.9f, 0.8f, 1 );
-	trap_R_AddLightToScene( at, 260 + rand() % 80, 1, 0.15f, 0.1f );
-	trap_S_AddLoopingSound( es->number, cent->lerpOrigin, vec3_origin, dk.hiss );
-	if ( cg.time - cent->miscTime > 45 && left > -1300 ) {
-		cent->miscTime = cg.time;
-		VectorSet( v, crandom() * 30, crandom() * 30 - 14, 90 + rand() % 90 );
-		Puff( dk.puff, at, v, 13 + rand() % 9, 0.85f, 0.08f, 0.07f, 0.75f, 1700 + rand() % 900 );
-	}
-}
-
 // the map itself, on the deck, shines a little
 void CG_MapLies( centity_t *cent ) {
 	vec3_t	at, up;
@@ -199,9 +180,6 @@ qboolean CG_DeckEvent( centity_t *cent, int event, vec3_t position ) {
 			trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, cgs.media.sfx_rockexp );
 		}
 		return qtrue;
-	case EV_FLARE:
-		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, dk.flareLands );
-		return qtrue;
 	case EV_TREASURE:
 		at[2] += 8;
 		for ( i = 0 ; i < 16 ; i++ ) {
@@ -230,12 +208,30 @@ static void OnMap( const vec3_t at, float *x, float *y ) {
 	*y = MAP_Y + MAP_H * ( 0.5f + at[0] / 2300 );
 }
 
+// the right mouse button, whatever it's bound to: with kegs in your hands it pours powder
+void CG_PourKey( qboolean stop ) {
+	static qboolean	pours;
+	qboolean		want = !stop && cg.snap && !cg.demoPlayback && cg.snap->ps.weapon == WP_KEG && cg.snap->ps.stats[STAT_HEALTH] > 0 && !( cg.snap->ps.pm_flags & PMF_FOLLOW )
+						&& !trap_Key_GetCatcher() && trap_Key_IsDown( K_MOUSE2 );
+
+	if ( stop || pours != want ) {
+		pours = want;
+		// (and not what else it does: usually the mouse would only move you sideways)
+		trap_SendConsoleCommand( want ? "+button5; -strafe; -zoom\n" : "-button5\n" );
+	}
+}
+
 void CG_DrawDeck( void ) {
 	vec3_t		d, me;
 	float		x, y, ahead, right, len, colour[4], a, s, c;
 	const char	*text;
 	int			w, dist;
 
+	if ( cg.snap->ps.weapon == WP_KEG && cg.snap->ps.stats[STAT_HEALTH] > 0 && cg.time - cg.weaponSelectTime < 5000 ) {
+		text = "Hold the right mouse button and walk: a trail of powder. A shot lights it";
+		w = CG_DrawStrlen( text ) * 6;
+		CG_DrawStringExt( 320 - w / 2, 330, text, colorYellow, qtrue, qtrue, 6, 11, 0 );
+	}
 	if ( cg.snap->ps.weapon != WP_MAP || cg.snap->ps.stats[STAT_HEALTH] <= 0 ) {
 		return;
 	}

@@ -8,7 +8,7 @@ this: cgame/cg_deck.c
 */
 #include "g_local.h"
 
-#define MAX_POWDER		36
+#define MAX_POWDER		60
 #define POWDER_STAYS	45000
 #define BREAK_BACK		40000
 #define MAP_FIRST		60000
@@ -46,7 +46,7 @@ static void Break_Back( gentity_t *ent ) {
 // what was in there, one time out of three
 static void Loot( gentity_t *ent ) {
 	static const char	*what[] = { "item_health", "item_health", "item_health_large", "item_armor_shard", "item_armor_shard", "ammo_bullets",
-		"ammo_blunderbuss", "ammo_blunderbuss", "ammo_rockets", "ammo_kegs", "ammo_harpoon", "ammo_flare" };
+		"ammo_blunderbuss", "ammo_blunderbuss", "ammo_rockets", "ammo_kegs", "ammo_harpoon" };
 	vec3_t		at, v;
 	gitem_t		*item;
 	int			i;
@@ -193,11 +193,11 @@ static void Powder_Light( gentity_t *p, gentity_t *by ) {
 }
 
 // from a to b
-void G_DeckPowder( gentity_t *keg, const vec3_t a, const vec3_t b, qboolean lit ) {
+void G_DeckPowder( gentity_t *by, const vec3_t a, const vec3_t b, qboolean lit ) {
 	int			i, old = 0;
 	gentity_t	*p;
 
-	if ( BG_ShipAt( b, 0 ) < 0 ) {
+	if ( BG_ShipAt( b, 0 ) < 0 && !BG_OnIsle( b ) ) {
 		return;
 	}
 	for ( i = 0 ; i < MAX_POWDER ; i++ ) {
@@ -215,12 +215,35 @@ void G_DeckPowder( gentity_t *keg, const vec3_t a, const vec3_t b, qboolean lit 
 	p = powder[old] = G_ShipSpawnOn( b, -1, "powder", ET_POWDER );
 	VectorSubtract( a, b, p->s.origin2 );		// (relative: it goes along)
 	p->s.time = level.time;
-	p->parent = keg->parent;
+	p->parent = by;
 	p->think = G_FreeEntity;
 	p->nextthink = level.time + POWDER_STAYS;
 	trap_LinkEntity( p );
 	if ( lit ) {
-		Powder_Light( p, keg->parent );
+		Powder_Light( p, by );
+	}
+}
+
+// a shot hits the wood: a spark
+void G_DeckSpark( const vec3_t at, gentity_t *attacker ) {
+	int			i;
+	gentity_t	*e;
+	vec3_t		d, v;
+	float		f, len;
+
+	for ( i = 0 ; i < MAX_POWDER ; i++ ) {
+		e = powder[i];
+		if ( !e || !e->inuse || e->s.eType != ET_POWDER || e->s.time2 ) {
+			continue;
+		}
+		VectorSubtract( at, e->r.currentOrigin, v );
+		len = DotProduct( e->s.origin2, e->s.origin2 );
+		f = len > 1 ? DotProduct( v, e->s.origin2 ) / len : 0;
+		f = f < 0 ? 0 : f > 1 ? 1 : f;
+		VectorScale( e->s.origin2, f, d );
+		if ( Distance( v, d ) < 22 ) {
+			Powder_Light( e, attacker );
+		}
 	}
 }
 
@@ -321,8 +344,11 @@ static void DigUp( gentity_t *who ) {
 	te = G_TempEntity( at, EV_TREASURE );
 	te->r.svFlags |= SVF_BROADCAST;
 	at[2] += 20;
-	VectorSet( v, 0, 0, 330 );
+	VectorSet( v, 60, 0, 330 );
 	LaunchItem( BG_FindItemForPowerup( PW_QUAD ), at, v );
+	// ... and a mega health, that jumps out on the other side
+	v[0] = -60;
+	LaunchItem( BG_FindItem( "Mega Health" ), at, v );
 	cl->ps.stats[STAT_WEAPONS] &= ~( 1 << WP_MAP );
 	cl->ps.ammo[WP_MAP] = 0;
 	cl->ps.weapon = WP_GAUNTLET;
@@ -429,8 +455,8 @@ void G_DeckFrame( void ) {
 }
 
 void G_DeckPrecache( void ) {
-	static const char	*names[] = { "item_health", "item_health_large", "item_armor_shard", "item_quad", "weapon_map", "ammo_bullets", "ammo_blunderbuss",
-		"ammo_rockets", "ammo_kegs", "ammo_harpoon", "ammo_flare", "ammo_slugs", "weapon_axe", "weapon_flare", "weapon_blunderbuss", "weapon_harpoon", "weapon_kegs", "weapon_railgun", "weapon_rocketlauncher" };
+	static const char	*names[] = { "item_health", "item_health_large", "item_armor_shard", "item_quad", "item_health_mega", "weapon_map", "ammo_bullets", "ammo_blunderbuss",
+		"ammo_rockets", "ammo_kegs", "ammo_harpoon", "ammo_slugs", "weapon_blunderbuss", "weapon_harpoon", "weapon_kegs", "weapon_railgun", "weapon_rocketlauncher" };
 	int			i;
 	gitem_t		*item;
 
@@ -469,7 +495,7 @@ qboolean G_DeckCommand( const char *cmd ) {
 		if ( g_entities[i].r.svFlags & SVF_BOT ) {
 			level.clients[i].ps.weapon = w;
 		}
-		level.clients[i].ps.ammo[w] = w == WP_AXE || w == WP_MAP || w == WP_GAUNTLET ? -1 : 50;
+		level.clients[i].ps.ammo[w] = w == WP_MAP || w == WP_GAUNTLET ? -1 : 50;
 		if ( target >= 0 ) {
 			vec3_t	at;
 

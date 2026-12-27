@@ -746,9 +746,7 @@ void CG_RegisterWeapon( int weaponNum ) {
 
 	case WP_GAUNTLET:		// broadside
 	case WP_BLUNDER:
-	case WP_AXE:
 	case WP_ROCKET_LAUNCHER:
-	case WP_FLARE:
 	case WP_RAILGUN:
 	case WP_MAP:
 	case WP_HARPOON:
@@ -1742,7 +1740,6 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 		break;
 #endif
 	case WP_KEG:		// broadside
-	case WP_FLARE:
 		mod = cgs.media.dishFlashModel;
 		shader = cgs.media.grenadeExplosionShader;
 		sfx = cgs.media.sfx_rockexp;

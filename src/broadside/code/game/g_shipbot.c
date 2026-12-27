@@ -357,7 +357,7 @@ static float Worth( gentity_t *self, gentity_t *it ) {
 		if ( cl->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) {
 			return cl->ps.ammo[w] >= 0 && cl->ps.ammo[w] < 5 ? 35 : 4;
 		}
-		return ( w == WP_MAP ? 150 : w == WP_ROCKET_LAUNCHER || w == WP_AXE || w == WP_RAILGUN ? 95 : 80 )
+		return ( w == WP_MAP ? 150 : w == WP_ROCKET_LAUNCHER || w == WP_RAILGUN ? 95 : 80 )
 			* ( cl->ps.stats[STAT_WEAPONS] >> WP_SHOTGUN ? 1 : 2.5f );
 	case IT_AMMO:
 		return ( cl->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) && cl->ps.ammo[w] < 12 ? 32 : 2;
@@ -553,7 +553,6 @@ static float ShotSpeed( int weapon ) {
 	switch ( weapon ) {
 	case WP_ROCKET_LAUNCHER:	return 900;
 	case WP_BFG:				return 2000;
-	case WP_FLARE:				return FLARE_SPEED;
 	case WP_HARPOON:			return HARPOON_SPEED;
 	case WP_KEG:				return KEG_SPEED;
 	default:					return 0;
@@ -578,9 +577,7 @@ static int BestGun( bot_state_t *bs, float dist ) {
 	} guns[] = {
 		{ WP_GAUNTLET, 0, 60, 12 },
 		{ WP_MACHINEGUN, 0, 4000, 20 },
-		{ WP_AXE, 0, 95, 95 },
 		{ WP_ROCKET_LAUNCHER, 130, 1000, 80 },
-		{ WP_FLARE, 380, 1500, 58 },
 		{ WP_RAILGUN, 250, 8000, 82 },
 		{ WP_BLUNDER, 0, 380, 80 },
 		{ WP_HARPOON, 180, 950, 66 },
@@ -631,8 +628,8 @@ static void Fight( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t *en
 		if ( weapon == WP_ROCKET_LAUNCHER && enemy->client->ps.groundEntityNum != ENTITYNUM_NONE && skill > 0.4f ) {
 			at[2] -= 18;
 		}
-		if ( weapon == WP_FLARE || weapon == WP_KEG ) {
-			at[2] += 0.5f * ( weapon == WP_KEG ? 280 : FLARE_GRAVITY ) * ( dist / speed ) * ( dist / speed );
+		if ( weapon == WP_KEG ) {
+			at[2] += 0.5f * 280 * ( dist / speed ) * ( dist / speed );
 		}
 	} else {
 		at[2] += 8;
@@ -651,10 +648,10 @@ static void Fight( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t *en
 	if ( level.time - b->enemySeen < 150 + 650 * ( 1 - skill ) || self->client->ps.weaponstate == WEAPON_RAISING || self->client->ps.stats[STAT_LINE] ) {
 		return;
 	}
-	if ( ( weapon == WP_ROCKET_LAUNCHER || weapon == WP_KEG || weapon == WP_FLARE ) && dist < 130 ) {
+	if ( ( weapon == WP_ROCKET_LAUNCHER || weapon == WP_KEG ) && dist < 130 ) {
 		return;
 	}
-	if ( ( weapon == WP_GAUNTLET && dist > 80 ) || ( weapon == WP_AXE && dist > 110 ) || weapon == WP_MAP ) {
+	if ( ( weapon == WP_GAUNTLET && dist > 80 ) || weapon == WP_MAP ) {
 		return;
 	}
 	VectorSubtract( at, eye, d );
@@ -1013,7 +1010,7 @@ qboolean G_ShipBot( bot_state_t *bs, float thinktime ) {
 
 		dist = Distance( eye, at );
 		bs->weaponnum = BestGun( bs, dist < 130 ? 80 : dist );
-		if ( bs->weaponnum == WP_HARPOON || bs->weaponnum == WP_FLARE ) {
+		if ( bs->weaponnum == WP_HARPOON ) {
 			bs->weaponnum = WP_MACHINEGUN;
 		}
 		AimAt( bs, eye, at );

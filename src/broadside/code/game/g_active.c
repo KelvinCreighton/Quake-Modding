@@ -854,9 +854,6 @@ void ClientThink_real( gentity_t *ent ) {
 		client->ps.speed *= 1.3;
 	}
 	// broadside
-	if ( client->sailUntil > level.time ) {
-		client->ps.speed *= 0.35f;
-	}
 	if ( ucmd->upmove < 10 ) {
 		client->spaceHeld = qfalse;
 	} else if ( !client->spaceHeld ) {
@@ -1170,6 +1167,7 @@ void ClientEndFrame( gentity_t *ent ) {
 	}
 
 	G_HarpoonFrame( ent );		// broadside
+	G_PourPowder( ent );
 	G_ShipsPlayer( ent );
 
 	// burn from lava, etc

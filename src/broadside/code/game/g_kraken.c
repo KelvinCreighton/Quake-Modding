@@ -3,7 +3,7 @@ broadside: the kraken.
 
 Every few minutes it comes for one of the ships. First the water next to it goes dark, then six
 tentacles come over the rails. They slam the deck, and pick people up and throw them. Cut off four of
-them (any gun, an axe is best) and it lets go. If nobody does, the mouth comes up under the ship and
+them (any gun) and it lets go. If nobody does, the mouth comes up under the ship and
 pulls it down, with everybody who's still on it. What you see: cgame/cg_kraken.c
 */
 #include "g_local.h"
@@ -363,6 +363,10 @@ void G_KrakenFrame( void ) {
 	}
 	switch ( kr.state ) {
 	case K_SLEEPS:
+		if ( bg_ships[0].state != SHIP_AFLOAT || bg_ships[1].state != SHIP_AFLOAT ) {
+			Sleep();		// one went down without it: it waits for the next fight, from the beginning
+			return;
+		}
 		if ( !g_kraken.integer || !level.numPlayingClients ) {
 			if ( kr.next < level.time + 60000 ) {
 				kr.next = level.time + 60000;

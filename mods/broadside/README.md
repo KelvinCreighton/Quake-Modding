@@ -17,8 +17,8 @@ To play: `./play.sh broadside +map broadside`
 
 ## Land ho!
 
-- The ship that's left looks for land. About 40 seconds later it **ties up at an island** and stays for
-  75 seconds, while the crew repairs it. A clock at the top counts down.
+- The ship that's left looks for land. About 45 seconds later it **ties up at an island** and stays for
+  75 seconds, with its damage: it is **not** repaired. A clock at the top counts down.
 - Two piers lead from the rail to the beach. The best things lie on land: mega health on the big hill, body armor in
   the hut, and nearly every gun.
 - **"All aboard!"** comes 15 seconds before it sails. If you're still ashore then, run or jump: whoever
@@ -45,13 +45,11 @@ To play: `./play.sh broadside +map broadside`
 | **Hook Hand** | 1 | You always have it. A hit steals the gun the other one holds (not the machinegun) | |
 | **Machinegun** | 2 | As ever | |
 | **Blunderbuss** | 3 | A bucket of scrap: deadly close by. The pellets bounce off wood once. It kicks you back | main deck, galley |
-| **Boarding Axe** | 4 | Very strong close by. Cuts ropes with people on them, three chops at a mast drop the sail on everybody below, best against tentacles | gun deck |
 | **Hand Cannon** | 5 | Shoots small cannonballs that blow up | captain's cabin |
-| **Signal Flare** | 6 | Red smoke marks a spot. 2 seconds later the guns of the other ship fire at it. A roof helps | at the wheel |
 | **Brass Musket** | 7 | One very strong shot, straight, that leaves a streak of smoke | crow's nest |
 | **Treasure Map** | 8 | See below | |
 | **Harpoon** | H | On a line. Hits a player: hold attack to reel them in. Hits wood: it pulls you there | front deck |
-| **Powder Kegs** | J | Rolls along the deck and blows up. Look down or crouch to put it there as a trap: it stays until it's shot. They leave a trail of powder that burns, and one keg sets off the next | gun deck, at the front |
+| **Powder Kegs** | J | Rolls along the deck and blows up. Look down or crouch to put it there as a trap: it stays until it's shot. They leave a trail of powder that burns, and one keg sets off the next. **Hold the right mouse button and walk to pour a trail of powder** (costs no kegs): any shot or explosion lights it, and it sets off the kegs that stand in it | gun deck, at the front |
 
 The keys are in **Setup → Controls → Shoot**, if you want others.
 
@@ -59,13 +57,14 @@ The keys are in **Setup → Controls → Shoot**, if you want others.
 
 There is only one, and it's the only way to get the **quad damage**. The first one turns up after
 about a minute, the next about a minute and a half after somebody used it. While you hold it you see
-a red X and how far it is, often on the other ship. Hold it near the X and the quad damage comes up
+a red X and how far it is, often on the other ship. Hold it near the X and the quad damage (90 seconds) and a mega health come up
 out of the floor. You can switch to another gun and fight whenever you like. If you die, you drop it.
 
 ## The kraken
 
-Every 4 to 5 minutes the water round one ship goes dark and bubbles. Then tentacles come up, slam
-onto the deck and grab people. **Cut off four within about 40 seconds** (the axe is best) and it
+When a fight has gone on for 4 to 5 minutes without a ship going down, the water round one ship goes
+dark and bubbles. (If one sinks before that, the kraken stays away until the next fight.) Then tentacles come up, slam
+onto the deck and grab people. **Cut off four within about 40 seconds** and it
 leaves; those who did it get points. If not, a giant mouth pulls the whole ship under.
 
 For trying things out, in the console (key `~`): `g_shipCrew 0` = the crew doesn't shoot,

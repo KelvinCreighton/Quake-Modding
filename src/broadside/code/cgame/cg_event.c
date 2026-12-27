@@ -298,17 +298,11 @@ static void CG_Obituary( entityState_t *ent ) {
 			message = "took";
 			message2 = "'s cannonball in the teeth";
 			break;
-		case MOD_AXE:
-			message = "was chopped up by";
-			break;
 		case MOD_FLYING:
 			message = "was hit by a flying";
 			break;
 		case MOD_POWDER:
 			message = "was set on fire by";
-			break;
-		case MOD_CRUSH:
-			message = "got a sail on the head from";
 			break;
 		case MOD_SHARK:		// (these three when somebody threw them in)
 			message = "was fed to the sharks by";

@@ -1749,6 +1749,7 @@ qboolean	CG_GoreGibStuck( localEntity_t *le );
 void		CG_ShipsRegister( void );
 void		CG_PirateGunRegister( weaponInfo_t *w, int weaponNum );
 qboolean	CG_ShipPartSolid( const entityState_t *es );
+void		CG_PourKey( qboolean stop );
 void		CG_ShipPartDraw( const entityState_t *es, refEntity_t *re );
 void		CG_ShipsNewFrame( void );
 qboolean	CG_ShipMark( qhandle_t shader, const vec3_t origin, const vec3_t dir, float turn, float r, float g, float b, float a, qboolean fade, float size );
@@ -1764,12 +1765,10 @@ float		CG_ShipSway( void );
 void		CG_DrawShips( void );
 void		CG_PirateGunSwing( const playerState_t *ps, centity_t *cent, refEntity_t *hand );
 void		CG_MusketTrail( const vec3_t start, const vec3_t end );
-qboolean	CG_ShipSail( centity_t *cent );
 #define GORE_PIRATE			1			// cg_gore.c: the ways to die here
 // cg_deck.c
 void		CG_Breakable( centity_t *cent );
 void		CG_Powder( centity_t *cent );
-void		CG_Signal( centity_t *cent );
 void		CG_Treasure( centity_t *cent );
 void		CG_MapLies( centity_t *cent );
 // cg_kraken.c

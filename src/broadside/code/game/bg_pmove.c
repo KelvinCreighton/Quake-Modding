@@ -1627,7 +1627,7 @@ PM_TorsoAnimation
 */
 static void PM_TorsoAnimation( void ) {
 	if ( pm->ps->weaponstate == WEAPON_READY ) {
-		if ( pm->ps->weapon == WP_GAUNTLET || pm->ps->weapon == WP_AXE ) {
+		if ( pm->ps->weapon == WP_GAUNTLET ) {
 			PM_ContinueTorsoAnim( TORSO_STAND2 );
 		} else {
 			PM_ContinueTorsoAnim( TORSO_STAND );
@@ -1707,7 +1707,7 @@ static void PM_Weapon( void ) {
 
 	if ( pm->ps->weaponstate == WEAPON_RAISING ) {
 		pm->ps->weaponstate = WEAPON_READY;
-		if ( pm->ps->weapon == WP_GAUNTLET || pm->ps->weapon == WP_AXE ) {
+		if ( pm->ps->weapon == WP_GAUNTLET ) {
 			PM_StartTorsoAnim( TORSO_STAND2 );
 		} else {
 			PM_StartTorsoAnim( TORSO_STAND );
@@ -1727,8 +1727,6 @@ static void PM_Weapon( void ) {
 	// start the animation even if out of ammo
 	if ( pm->ps->weapon == WP_GAUNTLET ) {
 		// (broadside: a hook, that swings when it hits nothing too)
-		PM_StartTorsoAnim( TORSO_ATTACK2 );
-	} else if ( pm->ps->weapon == WP_AXE ) {
 		PM_StartTorsoAnim( TORSO_ATTACK2 );
 	} else {
 		PM_StartTorsoAnim( TORSO_ATTACK );
@@ -1759,14 +1757,8 @@ static void PM_Weapon( void ) {
 	case WP_MACHINEGUN:
 		addTime = 100;
 		break;
-	case WP_AXE:		// broadside
-		addTime = AXE_FIRE_TIME;
-		break;
 	case WP_ROCKET_LAUNCHER:
-		addTime = 800;
-		break;
-	case WP_FLARE:		// broadside
-		addTime = FLARE_FIRE_TIME;
+		addTime = CANNON_FIRE_TIME;
 		break;
 	case WP_RAILGUN:
 		addTime = 1500;

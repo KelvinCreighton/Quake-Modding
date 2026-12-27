@@ -800,6 +800,7 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	cg.clientFrame++;
 
 	CG_ShipsNewFrame();		// broadside
+	CG_PourKey( qfalse );
 
 	// update cg.predictedPlayerState
 	CG_PredictPlayerState();

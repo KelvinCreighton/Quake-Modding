@@ -630,13 +630,13 @@ TREASURE = ((0, -470, MAIN), (-90, 0, MAIN), (0, 480, MAIN), (0, -560, QUARTER),
 def things():
     item("weapon_railgun", 0, 22, NEST); item("ammo_slugs", 36, -20, NEST); item("ammo_slugs", 80, 160, GUN)
     item("weapon_rocketlauncher", -20, -570, MAIN); item("ammo_rockets", 20, -570, MAIN); item("ammo_rockets", -80, 160, GUN); item("item_armor_combat", 84, -480, MAIN)
-    item("weapon_flare", 60, -450, QUARTER); item("ammo_flare", 80, -560, QUARTER); item("ammo_flare", -20, 560, FORE); item("item_health_large", -80, -600, QUARTER)
+    item("ammo_rockets", 60, -450, QUARTER); item("item_health_large", -80, -600, QUARTER)
     item("weapon_harpoon", 0, 600, FORE); item("ammo_harpoon", -40, 520, FORE); item("ammo_harpoon", 90, -420, GUN)
     for y in (480, 498, 516):
         item("item_armor_shard", 60, y, FORE)
     item("weapon_blunderbuss", -110, 60, MAIN); item("ammo_blunderbuss", -60, 330, GUN); item("ammo_blunderbuss", 135, -180, MAIN)
     item("weapon_blunderbuss", 40, 550, MAIN); item("ammo_blunderbuss", 20, 520, MAIN); item("item_health", -40, 560, MAIN); item("item_health", -40, 580, MAIN)
-    item("weapon_axe", -75, -92, GUN); item("item_armor_combat", 0, 380, GUN); item("ammo_bullets", 40, -420, GUN); item("ammo_bullets", -110, 200, MAIN)
+    item("item_armor_combat", 0, 380, GUN); item("ammo_bullets", 40, -420, GUN); item("ammo_bullets", -110, 200, MAIN)
     item("weapon_kegs", 40, 470, GUN); item("ammo_kegs", 0, 500, GUN); item("ammo_kegs", -95, -268, GUN)
     item("item_health", 60, 0, GUN); item("item_health", 60, 20, GUN); item("item_health_large", 60, 60, GUN); item("item_health", 135, 350, MAIN); item("item_health", 90, -280, MAIN)
     item("item_armor_body", 0, -630, GUN); item("item_health_mega", -290, 51, MAIN + 5)
@@ -850,9 +850,9 @@ for x, y, h, a in ((330, -940, 60, 0), (-250, 620, 70, 1), (240, 640, 58, 2), (-
     poly([(ix + x + (p - ix - x) * .66, iy + y + (q - iy - y) * .66) for p, q in pts], g + h * .55, g + h, ROCK, scale=1)
 # (what lies there belongs to it, g_ships.c)
 stuff = lambda name, x, y, h=0: ent(name, origin="%d %d %d" % (ix + x, iy + y, up(x, y) + 24 + h))
-for args in (("item_health_mega", 0, 760), ("item_armor_body", 0, 170, 28), ("weapon_rocketlauncher", 0, -640), ("ammo_rockets", 40, -620), ("weapon_axe", -330, -960, 14), ("weapon_blunderbuss", 300, 170),
-             ("ammo_blunderbuss", -330, 60), ("weapon_harpoon", -300, -130), ("weapon_kegs", 260, -300), ("ammo_kegs", -200, 330), ("weapon_railgun", 90, 800), ("ammo_slugs", -70, 720), ("weapon_flare", -160, -560),
-             ("ammo_flare", 340, 500), ("ammo_bullets", 180, 30), ("ammo_bullets", -240, -760), ("item_health_large", 0, -430), ("item_health_large", -330, 560), ("item_health", 440, -140), ("item_health", 420, -110),
+for args in (("item_health_mega", 0, 760), ("item_armor_body", 0, 170, 28), ("weapon_rocketlauncher", 0, -640), ("ammo_rockets", 40, -620), ("weapon_blunderbuss", 300, 170),
+             ("ammo_blunderbuss", -330, 60), ("weapon_harpoon", -300, -130), ("weapon_kegs", 260, -300), ("ammo_kegs", -200, 330), ("weapon_railgun", 90, 800), ("ammo_slugs", -70, 720),
+             ("ammo_bullets", 180, 30), ("ammo_bullets", -240, -760), ("item_health_large", 0, -430), ("item_health_large", -330, 560), ("item_health", 440, -140), ("item_health", 420, -110),
              ("item_health", -440, 420), ("item_health", 180, -900), ("item_armor_combat", 330, -640), ("item_armor_shard", -30, 420), ("item_armor_shard", 0, 440), ("item_armor_shard", 30, 420)):
     stuff(*args)
 for kind, x, y in (("crate", 210, 220), ("crate", -210, 130), ("barrel", -90, 300), ("red", 230, 90), ("barrel", 420, 330), ("crate", -420, -330), ("red", -260, -900), ("barrel", -400, -860), ("crate", 100, -480), ("barrel", 60, 960)):

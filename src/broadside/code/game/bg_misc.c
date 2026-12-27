@@ -230,7 +230,7 @@ gitem_t	bg_itemlist[] =
 		NULL, NULL, NULL},
 /* icon */		"icons/iconw_handcannon",
 /* pickup */	"Hand Cannon",
-		10,
+		CANNON_AMMO,
 		IT_WEAPON,
 		WP_ROCKET_LAUNCHER,
 /* precache */ "",
@@ -338,40 +338,6 @@ broadside
 /* sounds */ ""
 	},
 
-/*QUAKED weapon_axe (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
-broadside
-*/
-	{
-		"weapon_axe",
-		"sound/misc/w_pkup.wav",
-        { "models/broadside/axe.md3",
-		NULL, NULL, NULL},
-/* icon */		"icons/iconw_axe",
-/* pickup */	"Boarding Axe",
-		0,
-		IT_WEAPON,
-		WP_AXE,
-/* precache */ "",
-/* sounds */ ""
-	},
-
-/*QUAKED weapon_flare (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
-broadside
-*/
-	{
-		"weapon_flare",
-		"sound/misc/w_pkup.wav",
-        { "models/broadside/flaregun.md3",
-		NULL, NULL, NULL},
-/* icon */		"icons/iconw_flare",
-/* pickup */	"Signal Flare",
-		FLARE_AMMO,
-		IT_WEAPON,
-		WP_FLARE,
-/* precache */ "",
-/* sounds */ ""
-	},
-
 /*QUAKED weapon_map (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
 broadside
 */
@@ -385,23 +351,6 @@ broadside
 		0,
 		IT_WEAPON,
 		WP_MAP,
-/* precache */ "",
-/* sounds */ ""
-	},
-
-/*QUAKED ammo_flare (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
-broadside
-*/
-	{
-		"ammo_flare",
-		"sound/misc/am_pkup.wav",
-        { "models/broadside/ammo_flare.md3",
-		NULL, NULL, NULL},
-/* icon */		"icons/iconw_flare",
-/* pickup */	"Flares",
-		FLARE_AMMO,
-		IT_AMMO,
-		WP_FLARE,
 /* precache */ "",
 /* sounds */ ""
 	},
@@ -450,7 +399,7 @@ broadside
 		NULL, NULL, NULL},
 /* icon */		"icons/iconw_keg",
 /* pickup */	"More Kegs",
-		KEG_AMMO,
+		4,
 		IT_AMMO,
 		WP_KEG,
 /* precache */ "",
@@ -578,7 +527,7 @@ broadside
 		NULL, NULL },
 /* icon */		"icons/quad",
 /* pickup */	"Quad Damage",
-		30,
+		90,
 		IT_POWERUP,
 		PW_QUAD,
 /* precache */ "",
@@ -1475,12 +1424,9 @@ char *eventnames[] = {
 	"EV_BITE",
 	"EV_SHIP_DOWN",
 	"EV_SHIP_NEW",
-	"EV_AXE",
 	"EV_STOLEN",
 	"EV_BREAK",
-	"EV_FLARE",
 	"EV_TREASURE",
-	"EV_SAIL",
 	"EV_KRAKEN",
 	"EV_TENTACLE",
 	"EV_FLYING"

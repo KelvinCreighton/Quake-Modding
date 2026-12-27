@@ -206,6 +206,7 @@ void Bullet_Fire (gentity_t *ent, float spread, int damage, int mod ) {
 				ent->client->accuracy_hits++;
 			}
 		} else {
+			G_DeckSpark( tr.endpos, ent );		// broadside
 			tent = G_TempEntity( tr.endpos, EV_BULLET_HIT_WALL );
 			tent->s.eventParm = DirToByte( tr.plane.normal );
 		}
@@ -843,12 +844,6 @@ void FireWeapon( gentity_t *ent ) {
 		} else {
 			Bullet_Fire( ent, MACHINEGUN_SPREAD, MACHINEGUN_TEAM_DAMAGE, MOD_MACHINEGUN );
 		}
-		break;
-	case WP_AXE:			// broadside
-		Weapon_Axe_Fire( ent, muzzle, forward, s_quadFactor );
-		break;
-	case WP_FLARE:
-		Weapon_Flare_Fire( ent, muzzle, forward );
 		break;
 	case WP_ROCKET_LAUNCHER:
 		Weapon_RocketLauncher_Fire( ent );

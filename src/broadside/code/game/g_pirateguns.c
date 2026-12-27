@@ -61,6 +61,7 @@ void Weapon_Blunder_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad )
 				G_Damage( hit, ent, ent, d, tr.endpos, BLUNDER_DAMAGE * quad, 0, MOD_BLUNDER );
 				break;
 			}
+			G_DeckSpark( tr.endpos, ent );
 			// off the wall, once. (And now you can hit yourself)
 			left *= 1 - tr.fraction;
 			VectorMA( tr.endpos, 1, tr.plane.normal, from );
@@ -268,144 +269,6 @@ qboolean G_HookSteal( gentity_t *ent, gentity_t *from ) {
 	return qtrue;
 }
 
-// ------------------------------------------------------------ boarding axe
-
-void Weapon_Axe_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad ) {
-	int			i, k, num = 0, hit[5], what = -1;
-	vec3_t		angles, d, to, at, mins, maxs;
-	trace_t		tr;
-	gentity_t	*other, *te;
-	float		damage;
-
-	VectorSet( mins, -5, -5, -5 );
-	VectorSet( maxs, 5, 5, 5 );
-	VectorMA( start, AXE_REACH * 0.7f, dir, at );
-	if ( G_ShipsCutRope( at, ent ) ) {
-		what = 2;
-	}
-	for ( i = 0 ; i < 5 ; i++ ) {
-		// the middle first, then to both sides
-		VectorCopy( ent->client->ps.viewangles, angles );
-		angles[YAW] += ( i & 1 ? 1 : -1 ) * ( ( i + 1 ) / 2 ) * 19;
-		AngleVectors( angles, d, NULL, NULL );
-		VectorMA( start, AXE_REACH, d, to );
-		trap_Trace( &tr, start, mins, maxs, to, ent->s.number, MASK_SHOT );
-		if ( tr.fraction == 1 || ( tr.surfaceFlags & SURF_NOIMPACT ) ) {
-			continue;
-		}
-		other = &g_entities[tr.entityNum];
-		if ( !other->takedamage ) {
-			if ( !i ) {
-				VectorCopy( tr.endpos, at );
-				if ( what < 0 ) {
-					what = 0;
-				}
-				VectorMA( tr.endpos, 12, d, to );
-				G_ShipsChop( to, ent );
-			}
-			continue;
-		}
-		for ( k = 0 ; k < num && hit[k] != tr.entityNum ; k++ ) {
-		}
-		if ( k < num ) {
-			continue;
-		}
-		hit[num++] = tr.entityNum;
-		if ( LogAccuracyHit( other, ent ) ) {
-			ent->client->accuracy_hits++;
-		}
-		what = other->s.eType == ET_TENTACLE ? 3 : other->client ? 1 : what < 0 ? 0 : what;
-		VectorCopy( tr.endpos, at );
-		damage = AXE_DAMAGE * quad * ( other->s.eType == ET_TENTACLE ? 1.8f : 1 );
-		G_Damage( other, ent, ent, d, tr.endpos, damage, 0, MOD_AXE );
-	}
-	if ( what >= 0 ) {
-		te = G_TempEntity( at, EV_AXE );
-		te->s.generic1 = what;
-		te->s.eventParm = DirToByte( dir );
-		te->s.otherEntityNum = ent->s.number;
-		te->s.otherEntityNum2 = num ? hit[0] : ENTITYNUM_NONE;
-	}
-}
-
-// ------------------------------------------------------------ signal flare
-
-void Weapon_Flare_Fire( gentity_t *ent, vec3_t start, vec3_t dir ) {
-	gentity_t	*f = G_Spawn();
-
-	f->classname = "flare";
-	f->think = G_FreeEntity;
-	f->nextthink = level.time + 6000;
-	f->s.eType = ET_MISSILE;
-	f->s.weapon = WP_FLARE;
-	f->r.svFlags = SVF_USE_CURRENT_ORIGIN | SVF_BROADCAST;
-	f->r.ownerNum = ent->s.number;
-	f->parent = ent;
-	f->clipmask = MASK_SHOT;
-	f->s.pos.trType = TR_GRAVITY;
-	f->s.pos.trDuration = FLARE_GRAVITY;
-	f->s.pos.trTime = level.time;
-	VectorCopy( start, f->s.pos.trBase );
-	VectorScale( dir, FLARE_SPEED, f->s.pos.trDelta );
-	SnapVector( f->s.pos.trDelta );
-	VectorCopy( start, f->r.currentOrigin );
-	trap_LinkEntity( f );
-}
-
-static void Signal_Think( gentity_t *sig ) {
-	gentity_t	*who = sig->enemy;
-	int			age = level.time - sig->s.time;
-
-	sig->nextthink = level.time + 50;
-	if ( who ) {
-		// it sticks to somebody
-		if ( who->inuse && who->client && who->health > 0 ) {
-			VectorCopy( who->client->ps.origin, sig->r.currentOrigin );
-			sig->r.currentOrigin[2] -= 20;
-			VectorCopy( sig->r.currentOrigin, sig->s.pos.trBase );
-			sig->s.pos.trType = TR_INTERPOLATE;
-			trap_LinkEntity( sig );
-		} else {
-			sig->enemy = NULL;
-		}
-	}
-	if ( age > FLARE_WAIT - 1100 + sig->count * 230 && sig->count < FLARE_BALLS ) {
-		G_ShipsAnswer( sig->r.currentOrigin, sig->parent && sig->parent->inuse ? sig->parent : NULL, sig->count++ );
-	}
-	if ( age > FLARE_WAIT + FLARE_BALLS * 230 + 600 ) {
-		G_FreeEntity( sig );
-	}
-}
-
-static void FlareHit( gentity_t *f, trace_t *tr ) {
-	gentity_t	*sig, *other = &g_entities[tr->entityNum], *te;
-	vec3_t		at;
-
-	if ( tr->surfaceFlags & SURF_NOIMPACT ) {
-		G_FreeEntity( f );
-		return;
-	}
-	VectorMA( tr->endpos, 2, tr->plane.normal, at );
-	SnapVector( at );
-	sig = G_ShipSpawnOn( at, other->client ? -2 : -1, "signal", ET_SIGNAL );
-	if ( other->client ) {
-		sig->ship = 0;
-		sig->enemy = other;
-	}
-	sig->parent = f->parent;
-	sig->s.time = level.time;
-	sig->r.svFlags |= SVF_BROADCAST;
-	sig->think = Signal_Think;
-	sig->nextthink = level.time + 50;
-	trap_LinkEntity( sig );
-	te = G_TempEntity( at, EV_FLARE );
-	te->r.svFlags |= SVF_BROADCAST;
-	if ( other->takedamage ) {
-		G_Damage( other, f, f->parent, NULL, at, 15, 0, MOD_CANNON );
-	}
-	G_FreeEntity( f );
-}
-
 // ------------------------------------------------------------ powder kegs
 
 void G_KegBlast( gentity_t *keg ) {
@@ -538,6 +401,36 @@ void Weapon_Keg_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad ) {
 	trap_LinkEntity( k );
 }
 
+// kegs in your hands and the right mouse button: a trail of powder, wherever you walk
+void G_PourPowder( gentity_t *ent ) {
+	gclient_t	*cl = ent->client;
+	vec3_t		at, to;
+	trace_t		tr;
+
+	if ( ent->health <= 0 || cl->ps.pm_type != PM_NORMAL || cl->ps.weapon != WP_KEG || !( cl->pers.cmd.buttons & BUTTON_POUR ) || cl->ps.stats[STAT_SHIPGUN]
+		|| cl->ps.groundEntityNum == ENTITYNUM_NONE ) {
+		cl->pouring = qfalse;
+		return;
+	}
+	VectorCopy( cl->ps.origin, at );
+	VectorCopy( at, to );
+	to[2] -= 48;
+	trap_Trace( &tr, at, NULL, NULL, to, ent->s.number, CONTENTS_SOLID );
+	if ( tr.fraction == 1 || tr.startsolid || ( G_ShipsPointContents( tr.endpos, ent->s.number ) & CONTENTS_WATER ) ) {
+		cl->pouring = qfalse;
+		return;
+	}
+	if ( cl->pouring && Distance( tr.endpos, cl->pourAt ) < 40 ) {
+		return;
+	}
+	if ( !cl->pouring || Distance( tr.endpos, cl->pourAt ) > 130 ) {
+		VectorCopy( tr.endpos, cl->pourAt );		// the first heap, right here
+	}
+	G_DeckPowder( ent, cl->pourAt, tr.endpos, qfalse );
+	VectorCopy( tr.endpos, cl->pourAt );
+	cl->pouring = qtrue;
+}
+
 // (from G_RunMissile)
 void G_KegFrame( gentity_t *keg ) {
 	vec3_t	v, at, to;
@@ -564,7 +457,7 @@ void G_KegFrame( gentity_t *keg ) {
 			VectorCopy( keg->movedir, to );
 			to[2] = tr.endpos[2];
 			if ( Distance( to, tr.endpos ) < 130 ) {
-				G_DeckPowder( keg, to, tr.endpos, keg->noise_index );
+				G_DeckPowder( keg->parent, to, tr.endpos, keg->noise_index );
 			}
 			VectorCopy( tr.endpos, keg->movedir );
 		} else {
@@ -609,10 +502,6 @@ qboolean G_PirateImpact( gentity_t *shot, trace_t *tr ) {
 	}
 	if ( shot->s.weapon == WP_HARPOON ) {
 		HarpoonHit( shot, tr );
-		return qtrue;
-	}
-	if ( shot->s.weapon == WP_FLARE ) {
-		FlareHit( shot, tr );
 		return qtrue;
 	}
 	if ( shot->s.weapon == WP_KEG ) {

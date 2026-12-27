@@ -268,7 +268,6 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define ROPE_HOME_Z			( SHIP_MAIN + 60 )
 #define ROPE_GRAB			76
 #define ROPE_BACK			2600	// ms until it's home again after somebody let go
-#define ROPE_CUT			9000	// ... after somebody cut it
 #define SWING_SPEED			640
 #define SWING_ACCEL			420
 #define SWING_TUG			400
@@ -298,30 +297,14 @@ int BG_ShipContents( const vec3_t p, int contents );
 // what has got you (STAT_HELD)
 #define HELD_CANNON			1		// you sit in a gun of the ship, and are the ball
 #define HELD_TENTACLE		2
-#define HELD_SAIL			4		// under a sail that came down
 #define FLY_SPEED			1150	// out of the gun
 #define FLY_UP				62		// so steep at most
 #define FLY_LIFT			13		// higher than you look, so that what you look at is about where you land
 #define FLY_FROM			140		// this far in front of the gun you start
 
-#define SAIL_FALLS			700		// ms
-#define SAIL_LIES			4200	// until it's gone
-#define SAIL_BACK			40000	// until there's a new one
-#define SAIL_REACH_X		265
-#define SAIL_REACH_Y		135
 
 // broadside: the guns (g_pirateguns.c)
 #define HOOK_FIRE_TIME		500
-#define AXE_FIRE_TIME		650
-#define AXE_REACH			92
-#define AXE_DAMAGE			85
-#define FLARE_AMMO			3
-#define FLARE_FIRE_TIME		1400
-#define FLARE_SPEED			1300
-#define FLARE_GRAVITY		500
-#define FLARE_WAIT			2000	// ms until the guns answer
-#define FLARE_BALLS			5
-#define FLARE_DAMAGE		95
 #define MAP_REACH			100		// so close to the X, with the map in your hands
 #define POWDER_BURNS		650		// ms, one heap of it
 #define BLUNDER_AMMO		8
@@ -338,8 +321,11 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define HARPOON_DAMAGE		45
 #define HARPOON_PULL		760
 #define HARPOON_PULL_TIME	1600
-#define KEG_AMMO			4
-#define KEG_FIRE_TIME		1200
+#define CANNON_AMMO			15		// the hand cannon
+#define CANNON_FIRE_TIME	533
+#define KEG_AMMO			8		// (a box of them has 4)
+#define KEG_FIRE_TIME		600
+#define BUTTON_POUR			BUTTON_AFFIRMATIVE	// with kegs in your hands: right mouse button (cg_deck.c)
 #define KEG_SPEED			620
 #define KEG_FUSE			2400
 #define KEG_LIT				900		// a keg that stood there, when something lights it
@@ -482,8 +468,6 @@ typedef enum {
 
 	// broadside: these took the places (and keys) of guns that aren't here
 	WP_BLUNDER = WP_SHOTGUN,
-	WP_AXE = WP_GRENADE_LAUNCHER,
-	WP_FLARE = WP_LIGHTNING,
 	WP_MAP = WP_PLASMAGUN,			// the treasure map: you hold it to read it
 	WP_HARPOON = 12,
 	WP_KEG,				// powder kegs
@@ -627,12 +611,9 @@ typedef enum {
 	EV_BITE,
 	EV_SHIP_DOWN,			// generic1 = ship
 	EV_SHIP_NEW,
-	EV_AXE,					// generic1: 0 = wood, 1 = somebody, 2 = a rope, 3 = a tentacle
 	EV_STOLEN,				// a hook took a gun. eventParm = weapon, otherEntityNum = who has it now, otherEntityNum2 = who had it
 	EV_BREAK,				// generic1 = kind of ET_BREAKABLE
-	EV_FLARE,				// a signal lands
 	EV_TREASURE,
-	EV_SAIL,				// one comes down
 	EV_KRAKEN,				// generic1 = KRAKEN_*
 	EV_TENTACLE,			// generic1: 0 = comes up, 1 = hits the deck, 2 = grabs, 3 = is cut off
 	EV_FLYING				// somebody was fired out of a cannon
@@ -794,7 +775,6 @@ typedef enum {
 	MOD_KEG,
 	MOD_CANNON,
 	MOD_SHARK,
-	MOD_AXE,
 	MOD_FLYING,				// hit by a player from a cannon
 	MOD_KRAKEN,
 	MOD_POWDER,
@@ -890,7 +870,6 @@ typedef enum {
 	ET_SHARK,
 	ET_BREAKABLE,			// generic1 = BREAK_*, frame = 1: broken
 	ET_POWDER,				// on the deck, from origin to origin2. time2 = burns since then
-	ET_SIGNAL,				// red smoke. time = since when
 	ET_TREASURE,			// the X (only whoever has the map gets it)
 	ET_TENTACLE,			// see g_kraken.c
 	ET_MOUTH,
