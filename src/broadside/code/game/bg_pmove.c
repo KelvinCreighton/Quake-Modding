@@ -713,13 +713,16 @@ static void PM_SwingMove( void ) {
 		pm->ps->pm_flags &= ~PMF_GRAPPLE_PULL;
 		pm->ps->pm_flags |= PMF_JUMP_HELD;
 		pm->ps->stats[STAT_ROPE] = 0;
-		pm->ps->velocity[2] += 170;
+		pm->ps->velocity[2] += 210;
 		PM_AddEvent( EV_JUMP );
 		PM_AirMove();
 		return;
 	}
 	VectorSubtract( pm->ps->grapplePoint, pm->ps->origin, dir );
-	over = VectorNormalize( dir ) - pm->ps->stats[STAT_ROPE];
+	// up on both sides, so that you get over the rail and not against it
+	want = sqrt( dir[0] * dir[0] + dir[1] * dir[1] ) / SWING_LIFT_AT;
+	want = want > 1 ? 1 : want;
+	over = VectorNormalize( dir ) - pm->ps->stats[STAT_ROPE] + SWING_LIFT * want * want;
 
 	for ( i = 0 ; i < 3 ; i++ ) {
 		wishdir[i] = pml.forward[i] * pm->cmd.forwardmove + pml.right[i] * pm->cmd.rightmove;

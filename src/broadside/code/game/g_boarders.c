@@ -518,7 +518,6 @@ void G_BoardersCome( int ship ) {
 	}
 	VectorCopy( bg_ships[ship].org, bd.org );
 	BoardEvent( bg_ships[ship].org, BOARD_COMES, 0 )->r.svFlags |= SVF_BROADCAST;
-	G_ShipSay( va( "^2The undead climb up\nthe %s!", G_ShipName( ship ) ) );
 	G_LogPrintf( "Boarders: %i for %i\n", bd.all, ship );
 }
 

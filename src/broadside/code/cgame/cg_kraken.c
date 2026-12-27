@@ -316,15 +316,3 @@ void CG_AddKraken( void ) {
 		cg.refdef.vieworg[0] += f * 0.5f * sin( cg.time * 0.047f );
 	}
 }
-
-void CG_DrawKraken( void ) {
-	static float	g_red[4] = { 1, 0.35f, 0.25f, 1 };
-	const char	*text;
-	int			left = KRAKEN_TENTACLES - 2 - cutOff;
-
-	if ( !grips || cg.time - grips > 60000 || cg.time < grips || left <= 0 ) {
-		return;
-	}
-	text = va( "KRAKEN: %i more tentacle%s to cut off", left, left == 1 ? "" : "s" );
-	CG_DrawStringExt( 320 - CG_DrawStrlen( text ) * 5, 40, text, g_red, qtrue, qtrue, 10, 16, 0 );
-}

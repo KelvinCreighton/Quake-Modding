@@ -346,7 +346,6 @@ static void NewMaps( void ) {
 		PlaceMap();
 	}
 	nextMap = 0;
-	trap_SendServerCommand( -1, "cp \"^3Two treasure maps are somewhere on the ship!\n^7Both show the same X on the island\n\"" );
 }
 
 static void MapGone( gclient_t *cl ) {
@@ -398,9 +397,6 @@ static void RunTreasure( void ) {
 	}
 	i = G_IslePhase();
 	if ( i != ISLE_NEAR && i != ISLE_HERE ) {
-		if ( target >= 0 ) {
-			G_ShipSay( "The treasure stays on the island" );
-		}
 		target = -1;
 		mapUsed = qfalse;
 		nextMap = level.time + MAP_AFTER;

@@ -472,14 +472,3 @@ void CG_AddBoarders( void ) {
 	VectorSet( v, crandom() * 16, crandom() * 16, 20 + rand() % 50 );
 	Puff( rand() % 3 ? gh.puff : gh.splash, p, v, 12 + rand() % 20, 0.6f, 0.9f, 0.7f, 0.55f, 700 + rand() % 500 );
 }
-
-void CG_DrawBoarders( void ) {
-	static float	colour[4] = { 0.6f, 1, 0.5f, 1 };
-	const char		*text;
-
-	if ( !boardSince || boardLeft <= 0 ) {
-		return;
-	}
-	text = va( "UNDEAD: %i more to kill", boardLeft );
-	CG_DrawStringExt( 320 - CG_DrawStrlen( text ) * 5, 40, text, colour, qtrue, qtrue, 10, 16, 0 );
-}

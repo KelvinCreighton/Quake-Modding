@@ -959,7 +959,7 @@ static void RunRopes( gentity_t *ent ) {
 		// (short enough that your feet get over the edge)
 		cl->ps.stats[STAT_ROPE] = ROPE_LENGTH - 8;
 		cl->ps.pm_flags |= PMF_GRAPPLE_PULL | PMF_JUMP_HELD;
-		VectorSet( cl->ps.velocity, 260 * cl->ropeSide, 0, 60 );
+		VectorSet( cl->ps.velocity, SWING_START * cl->ropeSide, 0, 60 );
 		cl->ps.origin[2] += 6;
 		return;
 	}

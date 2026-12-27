@@ -632,7 +632,7 @@ STUFF = (("barrel", -162, 230, MAIN), ("barrel", -146, 218, MAIN), ("crate", -15
          ("barrel", -162, 334, GUN), ("red", -160, 316, GUN), ("crate", -156, -180, GUN), ("crate", -156, 250, GUN), ("barrel", -160, -330, GUN), ("crate", 20, -350, GUN), ("barrel", 90, 520, GUN),
          ("barrel", 152, 430, GUN), ("red", 160, 410, GUN), ("crate", -60, 440, GUN), ("crate", -90, 456, GUN), ("barrel", -160, -40, GUN), ("barrel", -146, -28, GUN), ("red", -160, 180, GUN),
          ("barrel", -130, -620, QUARTER), ("crate", 126, -600, QUARTER), ("barrel", -110, 450, FORE), ("crate", 84, 590, FORE))
-TREASURE = ((0, -470, MAIN), (-90, 0, MAIN), (0, 480, MAIN), (0, -560, QUARTER), (0, 480, FORE), (60, -160, GUN), (-90, 420, GUN), (0, -480, GUN), (-90, 40, GUN), (90, 40, GUN), (20, -640, GUN))
+TREASURE = ((0, 75, MAIN), (0, -290, MAIN), (0, 350, MAIN), (110, -60, MAIN), (0, -390, QUARTER), (0, 470, FORE))     # in the open, where everybody comes by
 
 
 def things():

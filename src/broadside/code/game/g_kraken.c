@@ -457,7 +457,6 @@ static void Come( int ship ) {
 	memset( kr.by, 0, sizeof( kr.by ) );
 	KrakenState( K_WARNS );
 	Tell( KRAKEN_COMES );
-	trap_SendServerCommand( -1, va( "print \"Something big is under the %s...\n\"", G_ShipName( ship ) ) );
 	G_LogPrintf( "Kraken: comes for %i\n", ship );
 }
 
@@ -517,7 +516,6 @@ void G_KrakenFrame( void ) {
 			KrakenState( K_GRIPS );
 			Tell( KRAKEN_GRIPS );
 			Grip();
-			G_ShipSay( va( "^1The kraken has the %s!\nCut off %i tentacles!", G_ShipName( kr.ship ), NEED ) );
 		}
 		return;
 	case K_GRIPS:
@@ -563,7 +561,6 @@ void G_KrakenFrame( void ) {
 			kr.mouth->r.svFlags |= SVF_BROADCAST;
 			trap_LinkEntity( kr.mouth );
 			Tell( KRAKEN_EATS );
-			G_ShipSay( va( "^1The %s is being eaten!\nGet off!", G_ShipName( kr.ship ) ) );
 			for ( i = 0 ; i < KRAKEN_TENTACLES ; i++ ) {
 				if ( kr.arm[i] ) {
 					ArmLetGo( kr.arm[i], vec3_origin );

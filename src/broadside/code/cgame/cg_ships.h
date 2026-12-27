@@ -27,7 +27,6 @@ qboolean	CG_GhostEvent( centity_t *cent, int event, vec3_t position );
 void		CG_BoardersRegister( void );
 qboolean	CG_BoardEvent( centity_t *cent, int event, vec3_t position );
 void		CG_AddBoarders( void );
-void		CG_DrawBoarders( void );
 // cg_crows.c
 void		CG_CrowsRegister( void );
 qboolean	CG_CrowEvent( centity_t *cent, int event, vec3_t position );
@@ -40,4 +39,3 @@ void		CG_KrakenRegister( void );
 qboolean	CG_KrakenEvent( centity_t *cent, int event, vec3_t position );
 void		CG_KrakenBlood( const vec3_t at, int num );
 void		CG_AddKraken( void );
-void		CG_DrawKraken( void );

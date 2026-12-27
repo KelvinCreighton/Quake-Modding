@@ -122,12 +122,12 @@ void CG_MapLies( centity_t *cent ) {
 	float	f = 0.55f + 0.2f * sin( cg.time * 0.003f );
 
 	VectorCopy( cent->lerpOrigin, at );
-	Sprite( dk.glow, at, 44, 0, f, 0.75f * f, 0.25f * f, 1 );
+	Sprite( dk.glow, at, 60, 0, f, 0.75f * f, 0.25f * f, 1 );
 	VectorCopy( at, up );
-	up[2] += 120;
-	Colour( a, 0.7f * f, 0.5f * f, 0.15f * f, 1 );
+	up[2] += 420;		// (you see it from anywhere on deck)
+	Colour( a, 1.2f * f, 0.85f * f, 0.25f * f, 1 );
 	Colour( b, 0, 0, 0, 1 );
-	Line( dk.glow, at, up, 11, 0.5f, 0.5f, a, b );
+	Line( dk.glow, at, up, 20, 0.5f, 0.5f, a, b );
 	trap_R_AddLightToScene( at, 170, 1, 0.75f, 0.3f );
 }
 

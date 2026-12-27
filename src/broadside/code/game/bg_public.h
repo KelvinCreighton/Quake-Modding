@@ -269,8 +269,11 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define ROPE_HOME_Z			( SHIP_MAIN + 60 )
 #define ROPE_GRAB			76
 #define ROPE_BACK			2600	// ms until it's home again after somebody let go
+#define SWING_START			345		// what you jump off with
+#define SWING_LIFT			64		// the rope gets so much shorter ...
+#define SWING_LIFT_AT		170		// ... this far from the middle: over the rails
 #define SWING_SPEED			640
-#define SWING_ACCEL			420
+#define SWING_ACCEL			70
 #define SWING_TUG			400
 #define CLIMB_SPEED			280
 

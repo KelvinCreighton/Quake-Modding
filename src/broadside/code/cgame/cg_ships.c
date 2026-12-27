@@ -1495,8 +1495,6 @@ void CG_DrawShips( void ) {
 	}
 	DrawIsle();
 	CG_DrawDeck();
-	CG_DrawKraken();
-	CG_DrawBoarders();
 	if ( cg.snap->ps.stats[STAT_HEALTH] <= 0 || cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR ) {
 		return;
 	}

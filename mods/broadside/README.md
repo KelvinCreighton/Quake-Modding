@@ -32,7 +32,7 @@ To play: `./play.sh broadside +map broadside`
 
 | | How |
 |---|---|
-| **Ropes** | Stand close to one at the rail and press **jump** to grab it: it swings you to the other ship. Jump again lets go |
+| **Ropes** | Stand close to one at the rail and press **jump** to grab it: it swings you up and over the rail of the other ship. Jump again lets go |
 | **Cannons** (below deck, and on the upper decks) | Stand behind one, look where it should shoot, press attack. 3.5 seconds to load. Your own gun stays quiet until you let go of attack |
 | **Cannon yourself** | At a cannon, press **jump** to climb in. The dots show where you'll fly. Attack fires you. Whoever you hit bursts; otherwise you land there. Jump climbs out again |
 | **Ladders** | Walk against them to climb: up from the sea, up the mast. Look down to climb down. (The nets are only there to look at: you go right through them) |
@@ -64,7 +64,7 @@ The keys are in **Setup → Controls → Shoot**, if you want others.
 ## The treasure map
 
 It's the only way to get the **quad damage**. When land is in sight, **two maps** turn up on the ship that goes
-there. Both show the same red X on a drawing of the island, and there is only one treasure: be there first. Hold the map near
+there, in the middle of the open decks, each under a golden beam. Nothing tells you: look for them. Both show the same red X on a drawing of the island, and there is only one treasure: be there first. Hold the map near
 the X and the quad damage (45 seconds) and a mega health come up out of the ground. The other map is worthless then, and gone. You can
 switch to another gun and fight whenever you like. If you die, you drop it, and nobody can carry both. When the ship
 sails, the treasure stays behind and the maps are gone.
@@ -73,7 +73,7 @@ sails, the treasure stays behind and the maps are gone.
 
 When a fight has gone on for 1 to 1.5 minutes without a ship going down, something comes out of the sea
 for the ship with the most players: the kraken or the undead crew, **by turns**. (If a ship sinks before
-that, they stay away until the next fight.)
+that, they stay away until the next fight.) Nothing announces them.
 
 The kraken: the water round the ship goes dark and bubbles. Then tentacles come up, slam
 onto the deck and grab people. **Cut off four within about 40 seconds** and it
@@ -82,8 +82,7 @@ leaves; those who did it get points. If not, a giant mouth pulls the whole ship 
 ## The undead crew
 
 Skeletons and drowned sailors climb up the sides of the ship and over the rail, and go for everybody on
-board with cutlasses, below deck too. **They can be killed** with any gun, also while they climb. The line
-at the top says how many are left. Some of them only chop holes in the ship, and all of them do when nobody
+board with cutlasses, below deck too. **They can be killed** with any gun, also while they climb. Some of them only chop holes in the ship, and all of them do when nobody
 is on board: leave them alone and it goes down. Every third one you kill is a point, and whoever killed most
 gets 2 more. After 80 seconds the sea takes the rest back.
 
