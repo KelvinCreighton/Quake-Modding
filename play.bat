@@ -204,7 +204,7 @@ start "" /min %HELPER% loop "%SHIPSERVER%" -Mod broadside
 :start
 rem fs_steampath is the engine's extra search path; we point it at mods\ so the
 rem game finds your mods there (and lists them in the Mods menu).
-start "" "game\ioquake3.x86_64.exe" +set fs_basepath "%~dp0game" +set fs_homepath "%~dp0home" +set fs_steampath "%~dp0mods" %DLARGS% %MODARG% %JOINARG%%ARGS%
+start "" "game\ioquake3.x86_64.exe" +set fs_basepath "%~dp0game" +set fs_homepath "%~dp0home" +set fs_steampath "%~dp0mods" +set com_hunkmegs 512 %DLARGS% %MODARG% %JOINARG%%ARGS%
 exit /b 0
 
 rem :ourmod MOD - its settings and its copy of shattered_void.pk3 (xcopy /d: only if newer)

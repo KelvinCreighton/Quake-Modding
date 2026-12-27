@@ -145,7 +145,8 @@ done
 # sv_dlRate is the speed limit in KB/s for everyone together (the game's own
 # default is 100; it can't do more than about 1000 per player).
 # (ui_browserMaster 0: Multiplayer opens with the servers at home, not the internet)
-DOWNLOAD_ARGS=(+set ui_browserMaster 0 +set cl_allowDownload 1 +set sv_allowDownload 1 +set sv_dlRate 100000)
+# (com_hunkmegs: memory for the game. Hosting Broadside yourself needs more than the normal 128)
+DOWNLOAD_ARGS=(+set com_hunkmegs 512 +set ui_browserMaster 0 +set cl_allowDownload 1 +set sv_allowDownload 1 +set sv_dlRate 100000)
 
 # The servers' newest files, now and while you play (live/helper.sh), so they can
 # update the mod in the middle of a match. (Of all of them: you can go from one to another.)
