@@ -1,0 +1,29 @@
+// broadside: what cg_ships.c, cg_deck.c and cg_kraken.c share
+#include "cg_local.h"
+
+#define MODEL( n )		trap_R_RegisterModel( "models/broadside/" n ".md3" )
+#define SHADER( n )		trap_R_RegisterShader( "broadside/" n )
+#define SOUND( n )		trap_S_RegisterSound( "sound/broadside/" n ".wav", qfalse )
+
+void		Colour( byte *c, float r, float g, float b, float a );
+void		Sprite( qhandle_t shader, const vec3_t at, float radius, float turn, float r, float g, float b, float a );
+void		Quad( qhandle_t shader, const vec3_t a, const vec3_t b, const vec3_t c, const vec3_t d, float s1, float s2, const byte *near, const byte *far );
+void		Line( qhandle_t shader, const vec3_t a, const vec3_t b, float wide, float s1, float s2, const byte *ca, const byte *cb );
+void		Rope( const vec3_t a, const vec3_t b, float sag, float wide );
+void		Model( qhandle_t model, const vec3_t at, const vec3_t angles, float scale );
+void		Puff( qhandle_t shader, const vec3_t at, const vec3_t vel, float radius, float r, float g, float b, float a, int msec );
+void		Junk( qhandle_t model, const vec3_t at, const vec3_t dir, float speed, float scale, int msec );
+void		Boom( vec3_t at, vec3_t dir, float size, float dark, int planks );
+void		Splash( const vec3_t at, float size );
+void		OnShip( int ship, float x, float y, float z, vec3_t out );
+// cg_deck.c
+void		CG_DeckRegister( void );
+qboolean	CG_DeckEvent( centity_t *cent, int event, vec3_t position );
+void		CG_AddSkeletons( void );
+void		CG_DrawDeck( void );
+// cg_kraken.c
+void		CG_KrakenRegister( void );
+qboolean	CG_KrakenEvent( centity_t *cent, int event, vec3_t position );
+void		CG_KrakenBlood( const vec3_t at, int num );
+void		CG_AddKraken( void );
+void		CG_DrawKraken( void );

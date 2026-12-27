@@ -356,7 +356,7 @@ PM_CheckJump
 =============
 */
 static qboolean PM_CheckJump( void ) {
-	if ( pm->ps->pm_flags & PMF_RESPAWNED ) {
+	if ( ( pm->ps->pm_flags & PMF_RESPAWNED ) || pm->ps->stats[STAT_SHIPGUN] || pm->ps->stats[STAT_HELD] ) {	// broadside: jump = into the gun
 		return qfalse;		// don't allow jump until all buttons are up
 	}
 
@@ -1627,7 +1627,7 @@ PM_TorsoAnimation
 */
 static void PM_TorsoAnimation( void ) {
 	if ( pm->ps->weaponstate == WEAPON_READY ) {
-		if ( pm->ps->weapon == WP_GAUNTLET ) {
+		if ( pm->ps->weapon == WP_GAUNTLET || pm->ps->weapon == WP_AXE ) {
 			PM_ContinueTorsoAnim( TORSO_STAND2 );
 		} else {
 			PM_ContinueTorsoAnim( TORSO_STAND );
@@ -1707,7 +1707,7 @@ static void PM_Weapon( void ) {
 
 	if ( pm->ps->weaponstate == WEAPON_RAISING ) {
 		pm->ps->weaponstate = WEAPON_READY;
-		if ( pm->ps->weapon == WP_GAUNTLET ) {
+		if ( pm->ps->weapon == WP_GAUNTLET || pm->ps->weapon == WP_AXE ) {
 			PM_StartTorsoAnim( TORSO_STAND2 );
 		} else {
 			PM_StartTorsoAnim( TORSO_STAND );
@@ -1716,8 +1716,8 @@ static void PM_Weapon( void ) {
 	}
 
 	// check for fire
-	// (broadside: not while you fire a gun of the ship, or while your harpoon is out)
-	if ( ! (pm->cmd.buttons & BUTTON_ATTACK) || pm->ps->stats[STAT_SHIPGUN]
+	// (broadside: not while you fire a gun of the ship, or while your harpoon is out. And a map doesn't shoot)
+	if ( ! (pm->cmd.buttons & BUTTON_ATTACK) || pm->ps->stats[STAT_SHIPGUN] || pm->ps->weapon == WP_MAP
 		|| ( pm->ps->weapon == WP_HARPOON && pm->ps->stats[STAT_LINE] ) ) {
 		pm->ps->weaponTime = 0;
 		pm->ps->weaponstate = WEAPON_READY;
@@ -1726,12 +1726,9 @@ static void PM_Weapon( void ) {
 
 	// start the animation even if out of ammo
 	if ( pm->ps->weapon == WP_GAUNTLET ) {
-		// the guantlet only "fires" when it actually hits something
-		if ( !pm->gauntletHit ) {
-			pm->ps->weaponTime = 0;
-			pm->ps->weaponstate = WEAPON_READY;
-			return;
-		}
+		// (broadside: a hook, that swings when it hits nothing too)
+		PM_StartTorsoAnim( TORSO_ATTACK2 );
+	} else if ( pm->ps->weapon == WP_AXE ) {
 		PM_StartTorsoAnim( TORSO_ATTACK2 );
 	} else {
 		PM_StartTorsoAnim( TORSO_ATTACK );
@@ -1757,25 +1754,19 @@ static void PM_Weapon( void ) {
 	switch( pm->ps->weapon ) {
 	default:
 	case WP_GAUNTLET:
-		addTime = 400;
-		break;
-	case WP_LIGHTNING:
-		addTime = 50;
-		break;
-	case WP_SHOTGUN:
-		addTime = 1000;
+		addTime = HOOK_FIRE_TIME;
 		break;
 	case WP_MACHINEGUN:
 		addTime = 100;
 		break;
-	case WP_GRENADE_LAUNCHER:
-		addTime = 800;
+	case WP_AXE:		// broadside
+		addTime = AXE_FIRE_TIME;
 		break;
 	case WP_ROCKET_LAUNCHER:
 		addTime = 800;
 		break;
-	case WP_PLASMAGUN:
-		addTime = 100;
+	case WP_FLARE:		// broadside
+		addTime = FLARE_FIRE_TIME;
 		break;
 	case WP_RAILGUN:
 		addTime = 1500;
@@ -2065,6 +2056,14 @@ void PmoveSingle (pmove_t *pmove) {
 	}
 
 	if (pm->ps->pm_type == PM_FREEZE) {
+		if ( pm->ps->stats[STAT_HELD] ) {		// broadside: in a gun, or in a tentacle (you can still fight that)
+			PM_CheckDuck();
+			PM_DropTimers();
+			if ( !( pm->ps->stats[STAT_HELD] & HELD_CANNON ) ) {
+				PM_Weapon();
+				PM_TorsoAnimation();
+			}
+		}
 		return;		// no movement at all
 	}
 

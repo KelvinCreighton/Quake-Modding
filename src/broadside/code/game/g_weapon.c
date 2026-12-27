@@ -78,7 +78,7 @@ qboolean CheckGauntletAttack( gentity_t *ent ) {
 
 	CalcMuzzlePoint ( ent, forward, right, up, muzzle );
 
-	VectorMA (muzzle, 32, forward, end);
+	VectorMA (muzzle, 46, forward, end);		// broadside: an arm and a hook
 
 	trap_Trace (&tr, muzzle, NULL, NULL, end, ent->s.number, MASK_SHOT);
 	if ( tr.surfaceFlags & SURF_NOIMPACT ) {
@@ -118,6 +118,9 @@ qboolean CheckGauntletAttack( gentity_t *ent ) {
 	damage = 50 * s_quadFactor;
 	G_Damage( traceEnt, ent, ent, forward, tr.endpos,
 		damage, 0, MOD_GAUNTLET );
+	if ( traceEnt->client ) {
+		G_HookSteal( ent, traceEnt );		// broadside
+	}
 
 	return qtrue;
 }
@@ -834,12 +837,6 @@ void FireWeapon( gentity_t *ent ) {
 	case WP_GAUNTLET:
 		Weapon_Gauntlet( ent );
 		break;
-	case WP_LIGHTNING:
-		Weapon_LightningFire( ent );
-		break;
-	case WP_SHOTGUN:
-		weapon_supershotgun_fire( ent );
-		break;
 	case WP_MACHINEGUN:
 		if ( g_gametype.integer != GT_TEAM ) {
 			Bullet_Fire( ent, MACHINEGUN_SPREAD, MACHINEGUN_DAMAGE, MOD_MACHINEGUN );
@@ -847,14 +844,14 @@ void FireWeapon( gentity_t *ent ) {
 			Bullet_Fire( ent, MACHINEGUN_SPREAD, MACHINEGUN_TEAM_DAMAGE, MOD_MACHINEGUN );
 		}
 		break;
-	case WP_GRENADE_LAUNCHER:
-		weapon_grenadelauncher_fire( ent );
+	case WP_AXE:			// broadside
+		Weapon_Axe_Fire( ent, muzzle, forward, s_quadFactor );
+		break;
+	case WP_FLARE:
+		Weapon_Flare_Fire( ent, muzzle, forward );
 		break;
 	case WP_ROCKET_LAUNCHER:
 		Weapon_RocketLauncher_Fire( ent );
-		break;
-	case WP_PLASMAGUN:
-		Weapon_Plasmagun_Fire( ent );
 		break;
 	case WP_RAILGUN:
 		weapon_railgun_fire( ent );

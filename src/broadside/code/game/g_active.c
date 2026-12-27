@@ -558,7 +558,7 @@ void ClientEvents( gentity_t *ent, int oldEventSequence ) {
 			if ( ent->s.eType != ET_PLAYER ) {
 				break;		// not in the player model
 			}
-			if ( g_dmflags.integer & DF_NO_FALLING ) {
+			if ( ( g_dmflags.integer & DF_NO_FALLING ) || level.time < client->softUntil ) {	// broadside
 				break;
 			}
 			if ( event == EV_FALL_FAR ) {
@@ -833,6 +833,8 @@ void ClientThink_real( gentity_t *ent ) {
 		client->ps.pm_type = PM_NOCLIP;
 	} else if ( client->ps.stats[STAT_HEALTH] <= 0 ) {
 		client->ps.pm_type = PM_DEAD;
+	} else if ( client->cannon || client->tentacle ) {	// broadside
+		client->ps.pm_type = PM_FREEZE;
 	} else {
 		client->ps.pm_type = PM_NORMAL;
 	}
@@ -850,6 +852,16 @@ void ClientThink_real( gentity_t *ent ) {
 #endif
 	if ( client->ps.powerups[PW_HASTE] ) {
 		client->ps.speed *= 1.3;
+	}
+	// broadside
+	if ( client->sailUntil > level.time ) {
+		client->ps.speed *= 0.35f;
+	}
+	if ( ucmd->upmove < 10 ) {
+		client->spaceHeld = qfalse;
+	} else if ( !client->spaceHeld ) {
+		client->spaceHeld = qtrue;
+		client->spaceTime = level.time;
 	}
 
 	// Let go of the hook if we aren't firing

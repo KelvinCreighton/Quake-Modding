@@ -459,6 +459,10 @@ void G_RunMissile( gentity_t *ent ) {
 		if ( !ent->inuse || ent->s.eType != ET_MISSILE ) {
 			return;
 		}
+		if ( ent->ship ) {			// it stands there, and goes with the ship
+			G_RunThink( ent );
+			return;
+		}
 	}
 
 	// get current position

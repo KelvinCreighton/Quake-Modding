@@ -1558,7 +1558,7 @@ int BotSynonymContext(bot_state_t *bs) {
 
 // broadside: the files that tell the bots about weapons don't know our guns
 static void BotWeaponInfo(bot_state_t *bs, weaponinfo_t *wi) {
-	trap_BotGetWeaponInfo(bs->ws, bs->weaponnum == WP_BLUNDER ? WP_SHOTGUN :
+	trap_BotGetWeaponInfo(bs->ws, 
 		bs->weaponnum == WP_HARPOON ? WP_RAILGUN : bs->weaponnum == WP_KEG ? WP_GRENADE_LAUNCHER : bs->weaponnum, wi);
 }
 

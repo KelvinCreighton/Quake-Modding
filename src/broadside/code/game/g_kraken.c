@@ -1,0 +1,507 @@
+/*
+broadside: the kraken.
+
+Every few minutes it comes for one of the ships. First the water next to it goes dark, then six
+tentacles come over the rails. They slam the deck, and pick people up and throw them. Cut off four of
+them (any gun, an axe is best) and it lets go. If nobody does, the mouth comes up under the ship and
+pulls it down, with everybody who's still on it. What you see: cgame/cg_kraken.c
+*/
+#include "g_local.h"
+
+#define GRIP_TIME		42000	// so long to beat it
+#define MOUTH_TIME		3600	// from when the mouth shows until the ship goes
+#define NEED			4		// of KRAKEN_TENTACLES
+#define REACH			560
+#define SLAM_DAMAGE		34
+#define SLAM_RADIUS		125
+#define HOLD_TIME		2600
+
+enum { K_SLEEPS, K_WARNS, K_GRIPS, K_MOUTH, K_LEAVES };
+
+static struct {
+	int			state, since, next, ship, cut;
+	gentity_t	*arm[KRAKEN_TENTACLES], *mouth;
+	float		by[MAX_CLIENTS];
+} kr;
+
+static const float	armY[KRAKEN_TENTACLES] = { -720, 60, 860, -640, 160, 700 };		// the first three between the ships
+
+static void Tell( int what ) {
+	gentity_t	*te;
+	vec3_t		at;
+
+	VectorSet( at, kr.ship ? SHIP_GAP : -SHIP_GAP, 0, 0 );
+	te = G_TempEntity( at, EV_KRAKEN );
+	te->s.generic1 = what;
+	te->s.otherEntityNum = kr.ship;
+	te->r.svFlags |= SVF_BROADCAST;
+}
+
+static void ArmEvent( gentity_t *arm, const vec3_t at, int what ) {
+	gentity_t	*te = G_TempEntity( (float *)at, EV_TENTACLE );
+
+	te->s.generic1 = what;
+	te->s.otherEntityNum = arm->s.number;
+	te->r.svFlags |= SVF_BROADCAST;
+}
+
+static void ArmLetGo( gentity_t *arm, const vec3_t vel ) {
+	gentity_t	*who = arm->enemy;
+
+	arm->enemy = NULL;
+	arm->s.otherEntityNum = ENTITYNUM_NONE;
+	if ( !who || !who->client || who->client->tentacle != arm ) {
+		return;
+	}
+	who->client->tentacle = NULL;
+	who->client->ps.stats[STAT_HELD] &= ~HELD_TENTACLE;
+	VectorCopy( vel, who->client->ps.velocity );
+	who->client->ps.groundEntityNum = ENTITYNUM_NONE;
+	who->client->ps.pm_flags |= PMF_TIME_KNOCKBACK;
+	who->client->ps.pm_time = 200;
+}
+
+static void ArmState( gentity_t *arm, int state ) {
+	arm->s.frame = state;
+	arm->s.time = level.time;
+}
+
+static void Arm_Die( gentity_t *arm, gentity_t *inflictor, gentity_t *attacker, int damage, int mod ) {
+	vec3_t	at;
+
+	VectorCopy( arm->r.currentOrigin, at );
+	at[2] += SHIP_MAIN + 70;
+	ArmLetGo( arm, vec3_origin );
+	arm->takedamage = qfalse;
+	arm->r.contents = 0;
+	arm->s.time2 = 0;
+	trap_LinkEntity( arm );
+	ArmEvent( arm, at, 3 );
+	ArmState( arm, TENT_LEAVES );
+	arm->think = G_FreeEntity;
+	arm->nextthink = level.time + 2500;
+	kr.cut++;
+	if ( attacker && attacker->client ) {
+		kr.by[attacker->s.number] += 1;
+		AddScore( attacker, at, 1 );
+		if ( kr.cut < NEED ) {
+			trap_SendServerCommand( -1, va( "print \"%s" S_COLOR_WHITE " cut off a tentacle! %i to go.\n\"", attacker->client->pers.netname, NEED - kr.cut ) );
+		}
+	}
+}
+
+static void Arm_Pain( gentity_t *arm, gentity_t *attacker, int damage ) {
+	if ( attacker && attacker->client ) {
+		kr.by[attacker->s.number] += damage * 0.004f;
+	}
+	arm->s.time2 = 1 + arm->health * 99 / arm->count;
+}
+
+static gentity_t *Prey( gentity_t *arm, float range ) {
+	int			i;
+	gentity_t	*e, *best = NULL;
+	float		d, bestDist = range;
+	vec3_t		v;
+
+	for ( i = 0, e = g_entities ; i < level.maxclients ; i++, e++ ) {
+		if ( !e->inuse || !e->client || e->health <= 0 || e->client->ps.pm_type != PM_NORMAL || ( e->flags & FL_NOTARGET ) ) {
+			continue;
+		}
+		BG_ToShip( kr.ship, e->client->ps.origin, v );
+		if ( v[2] < SHIP_MAIN - 4 || v[2] > SHIP_QUARTER + 120 || BG_ShipAt( e->client->ps.origin, 0 ) != kr.ship ) {
+			continue;		// below deck it can't get you
+		}
+		VectorSubtract( e->client->ps.origin, arm->r.currentOrigin, v );
+		v[2] = 0;
+		d = VectorLength( v ) * ( 0.7f + 0.6f * random() );
+		if ( d < bestDist ) {
+			bestDist = d;
+			best = e;
+		}
+	}
+	return best;
+}
+
+static void RunArm( gentity_t *arm ) {
+	int			age = level.time - arm->s.time, i;
+	gentity_t	*who = arm->enemy;
+	vec3_t		v, at;
+	float		f, side = arm->r.currentOrigin[0] > ( kr.ship ? SHIP_GAP : -SHIP_GAP ) ? 1 : -1;
+	trace_t		tr;
+
+	switch ( arm->s.frame ) {
+	case TENT_RISES:
+		if ( age > 1500 ) {
+			ArmState( arm, TENT_SWAYS );
+			arm->wait = level.time + 400 + rand() % 2200;
+		}
+		return;
+	case TENT_SWAYS:
+		if ( level.time < arm->wait ) {
+			return;
+		}
+		who = Prey( arm, REACH );
+		if ( !who ) {
+			arm->wait = level.time + 700;
+			return;
+		}
+		if ( rand() % 5 < 2 && Distance( who->client->ps.origin, arm->r.currentOrigin ) < REACH ) {
+			arm->random = 1;		// it wants to grab
+		} else {
+			arm->random = 0;
+		}
+		VectorCopy( who->client->ps.origin, at );
+		VectorMA( at, 0.25f, who->client->ps.velocity, at );
+		at[2] = who->client->ps.origin[2] - 24;
+		VectorCopy( at, arm->s.origin2 );
+		ArmState( arm, TENT_AIMS );
+		return;
+	case TENT_AIMS:
+		if ( age < TENT_AIM_TIME ) {
+			return;
+		}
+		ArmState( arm, TENT_HITS );
+		if ( arm->random ) {
+			// whoever is there now
+			for ( i = 0, who = g_entities ; i < level.maxclients ; i++, who++ ) {
+				if ( who->inuse && who->client && who->health > 0 && who->client->ps.pm_type == PM_NORMAL && !who->client->rope
+					&& Distance( who->client->ps.origin, arm->s.origin2 ) < 85 ) {
+					G_HarpoonFree( who );
+					who->client->tentacle = arm;
+					who->client->flyUntil = 0;
+					arm->enemy = who;
+					arm->s.otherEntityNum = who->s.number;
+					VectorCopy( who->client->ps.origin, arm->s.origin2 );
+					VectorCopy( who->client->ps.origin, arm->movedir );
+					ArmState( arm, TENT_HOLDS );
+					ArmEvent( arm, who->client->ps.origin, 2 );
+					arm->pain_debounce_time = level.time + 500;
+					return;
+				}
+			}
+		}
+		VectorCopy( arm->s.origin2, at );
+		at[2] += 16;
+		ArmEvent( arm, arm->s.origin2, 1 );
+		for ( i = 0 ; i < level.num_entities ; i++ ) {
+			who = &g_entities[i];
+			if ( !who->inuse || !who->takedamage || who->s.eType == ET_TENTACLE || who->s.eType == ET_MISSILE ) {
+				continue;
+			}
+			VectorSubtract( who->r.currentOrigin, at, v );
+			if ( fabs( v[2] ) > 90 ) {
+				continue;
+			}
+			v[2] = 0;
+			f = VectorNormalize( v );
+			if ( f > SLAM_RADIUS ) {
+				continue;
+			}
+			G_Damage( who, arm, arm, NULL, NULL, SLAM_DAMAGE * ( 1.15f - f / SLAM_RADIUS * 0.7f ), DAMAGE_NO_KNOCKBACK, MOD_KRAKEN );
+			if ( who->client && who->health > 0 ) {
+				VectorScale( v, 260, v );
+				v[2] = 270;
+				VectorAdd( who->client->ps.velocity, v, who->client->ps.velocity );
+				who->client->ps.groundEntityNum = ENTITYNUM_NONE;
+				who->client->ps.pm_flags |= PMF_TIME_KNOCKBACK;
+				who->client->ps.pm_time = 150;
+			}
+		}
+		return;
+	case TENT_HITS:
+		if ( age > 900 ) {
+			ArmState( arm, TENT_SWAYS );
+			arm->wait = level.time + 1300 + rand() % 2600;
+		}
+		return;
+	case TENT_HOLDS:
+		if ( !who || !who->inuse || !who->client || who->health <= 0 || who->client->tentacle != arm ) {
+			ArmLetGo( arm, vec3_origin );
+			ArmState( arm, TENT_SWAYS );
+			arm->wait = level.time + 1500;
+			return;
+		}
+		if ( age > HOLD_TIME ) {
+			// over the side
+			VectorSet( v, side * 420, crandom() * 200, 330 );
+			ArmEvent( arm, who->client->ps.origin, 2 );
+			who->client->softUntil = level.time + 3000;
+			ArmLetGo( arm, v );
+			ArmState( arm, TENT_SWAYS );
+			arm->wait = level.time + 2500;
+			return;
+		}
+		// up in the air, round and round
+		f = age / 700.0f;
+		if ( f > 1 ) {
+			f = 1;
+		}
+		f = f * f * ( 3 - 2 * f );
+		VectorSet( at, arm->r.currentOrigin[0] - side * ( 130 + 60 * sin( age * 0.0043f ) ), arm->r.currentOrigin[1] + 120 * sin( age * 0.0031f ), arm->r.currentOrigin[2] + SHIP_MAIN + 235 + 45 * sin( age * 0.006f ) );
+		for ( i = 0 ; i < 3 ; i++ ) {
+			at[i] = arm->movedir[i] + ( at[i] - arm->movedir[i] ) * f;
+		}
+		trap_Trace( &tr, who->client->ps.origin, who->r.mins, who->r.maxs, at, who->s.number, CONTENTS_SOLID );
+		if ( !tr.startsolid ) {
+			VectorCopy( tr.endpos, at );
+		}
+		VectorCopy( at, who->client->ps.origin );
+		VectorCopy( at, who->r.currentOrigin );
+		VectorClear( who->client->ps.velocity );
+		who->client->ps.stats[STAT_HELD] |= HELD_TENTACLE;
+		VectorCopy( at, arm->s.origin2 );
+		trap_LinkEntity( who );
+		if ( level.time > arm->pain_debounce_time ) {
+			arm->pain_debounce_time = level.time + 500;
+			G_Damage( who, arm, arm, NULL, NULL, 6, DAMAGE_NO_KNOCKBACK, MOD_KRAKEN );
+		}
+		return;
+	}
+}
+
+static void Grip( void ) {
+	int			i, side;
+	gentity_t	*arm;
+	vec3_t		v, at;
+
+	for ( i = 0 ; i < KRAKEN_TENTACLES ; i++ ) {
+		side = i < 3 ? 1 : -1;
+		VectorSet( v, side * ( BG_ShipWidth( armY[i] ) + SHIP_WALL + 48 ), armY[i], 0 );
+		BG_FromShip( kr.ship, v, at );
+		arm = kr.arm[i] = G_ShipSpawnOn( at, kr.ship, "tentacle", ET_TENTACLE );
+		arm->s.generic1 = kr.ship + 2 * i;
+		arm->s.otherEntityNum = ENTITYNUM_NONE;
+		arm->r.svFlags |= SVF_BROADCAST;
+		arm->r.contents = CONTENTS_CORPSE;		// shots hit it, nobody bumps into it
+		// over the rail, on the side of the ship
+		VectorSet( arm->r.mins, -34, -34, 0 );
+		VectorSet( arm->r.maxs, 34, 34, SHIP_MAIN + 230 );
+		if ( ( at[0] > ( kr.ship ? SHIP_GAP : -SHIP_GAP ) ) ) {
+			arm->r.mins[0] = -78;
+		} else {
+			arm->r.maxs[0] = 78;
+		}
+		arm->takedamage = qtrue;
+		arm->health = 110 + 40 * level.numPlayingClients;
+		if ( arm->health > 420 ) {
+			arm->health = 420;
+		}
+		arm->count = arm->health;
+		arm->s.time2 = 100;
+		arm->die = Arm_Die;
+		arm->pain = Arm_Pain;
+		arm->flags |= FL_NO_KNOCKBACK;
+		ArmState( arm, TENT_RISES );
+		ArmEvent( arm, at, 0 );
+		trap_LinkEntity( arm );
+	}
+}
+
+static void Release( void ) {
+	int		i;
+
+	for ( i = 0 ; i < KRAKEN_TENTACLES ; i++ ) {
+		if ( kr.arm[i] && kr.arm[i]->inuse && kr.arm[i]->s.eType == ET_TENTACLE && kr.arm[i]->s.frame != TENT_LEAVES ) {
+			ArmLetGo( kr.arm[i], vec3_origin );
+			kr.arm[i]->takedamage = qfalse;
+			kr.arm[i]->r.contents = 0;
+			trap_LinkEntity( kr.arm[i] );
+			ArmState( kr.arm[i], TENT_LEAVES );
+			kr.arm[i]->think = G_FreeEntity;
+			kr.arm[i]->nextthink = level.time + 2500;
+		}
+		kr.arm[i] = NULL;
+	}
+}
+
+static void Sleep( void ) {
+	Release();
+	if ( kr.mouth ) {
+		G_FreeEntity( kr.mouth );
+		kr.mouth = NULL;
+	}
+	kr.state = K_SLEEPS;
+	kr.next = level.time + ( g_kraken.integer < 30 ? 30 : g_kraken.integer ) * ( 850 + rand() % 300 );
+}
+
+static void KrakenState( int state ) {
+	kr.state = state;
+	kr.since = level.time;
+}
+
+void G_KrakenClear( void ) {
+	memset( &kr, 0, sizeof( kr ) );
+	kr.next = level.time + 240000;
+}
+
+static void Come( int ship ) {
+	kr.ship = ship;
+	kr.cut = 0;
+	memset( kr.by, 0, sizeof( kr.by ) );
+	KrakenState( K_WARNS );
+	Tell( KRAKEN_COMES );
+	trap_SendServerCommand( -1, va( "print \"Something big is under the %s...\n\"", G_ShipName( ship ) ) );
+	G_LogPrintf( "Kraken: comes for %i\n", ship );
+}
+
+void G_KrakenFrame( void ) {
+	int		i, age = level.time - kr.since;
+	vec3_t	at;
+
+	if ( level.intermissiontime ) {
+		return;
+	}
+	if ( kr.state != K_SLEEPS && kr.state != K_LEAVES && ( bg_ships[kr.ship].state == SHIP_LOST || ( kr.state != K_MOUTH && bg_ships[kr.ship].state != SHIP_AFLOAT ) ) ) {
+		// it's going down anyway
+		if ( kr.state == K_MOUTH ) {
+			KrakenState( K_LEAVES );
+		} else {
+			Tell( KRAKEN_LEAVES );
+			Sleep();
+		}
+		return;
+	}
+	switch ( kr.state ) {
+	case K_SLEEPS:
+		if ( !g_kraken.integer || !level.numPlayingClients ) {
+			if ( kr.next < level.time + 60000 ) {
+				kr.next = level.time + 60000;
+			}
+			return;
+		}
+		if ( level.time >= kr.next && bg_ships[0].state == SHIP_AFLOAT && bg_ships[1].state == SHIP_AFLOAT ) {
+			// where most of them are
+			int		on[2] = { 0, 0 };
+
+			for ( i = 0 ; i < level.maxclients ; i++ ) {
+				if ( level.clients[i].pers.connected == CON_CONNECTED && level.clients[i].sess.sessionTeam != TEAM_SPECTATOR ) {
+					on[level.clients[i].ps.origin[0] > 0]++;
+				}
+			}
+			Come( on[0] == on[1] ? rand() & 1 : on[1] > on[0] );
+		}
+		return;
+	case K_WARNS:
+		if ( age > KRAKEN_WARNS ) {
+			KrakenState( K_GRIPS );
+			Tell( KRAKEN_GRIPS );
+			Grip();
+			G_ShipSay( va( "^1The kraken has the %s!\nCut off %i tentacles!", G_ShipName( kr.ship ), NEED ) );
+		}
+		return;
+	case K_GRIPS:
+		for ( i = 0 ; i < KRAKEN_TENTACLES ; i++ ) {
+			if ( kr.arm[i] && ( !kr.arm[i]->inuse || kr.arm[i]->s.eType != ET_TENTACLE || kr.arm[i]->s.frame == TENT_LEAVES ) ) {
+				kr.arm[i] = NULL;
+			}
+			if ( kr.arm[i] ) {
+				RunArm( kr.arm[i] );
+			}
+		}
+		if ( kr.cut >= NEED ) {
+			gentity_t	*best = NULL;
+			float		most = 0.3f;
+
+			for ( i = 0 ; i < level.maxclients ; i++ ) {
+				if ( kr.by[i] > 0.4f && g_entities[i].inuse && level.clients[i].pers.connected == CON_CONNECTED ) {
+					AddScore( &g_entities[i], level.clients[i].ps.origin, 1 );
+				}
+				if ( kr.by[i] > most ) {
+					most = kr.by[i];
+					best = &g_entities[i];
+				}
+			}
+			Tell( KRAKEN_LEAVES );
+			G_ShipSay( best && best->client ? va( "The kraken lets go!\n%s" S_COLOR_WHITE " did the most", best->client->pers.netname ) : "The kraken lets go!" );
+			G_LogPrintf( "Kraken: beaten after %i\n", age );
+			Sleep();
+			return;
+		}
+		if ( age > GRIP_TIME ) {
+			if ( bg_ships[!kr.ship].state != SHIP_AFLOAT ) {
+				Tell( KRAKEN_LEAVES );		// (one of them has to stay)
+				Sleep();
+				return;
+			}
+			VectorSet( at, kr.ship ? SHIP_GAP : -SHIP_GAP, 0, 0 );
+			kr.mouth = G_ShipSpawnOn( at, -2, "kraken_mouth", ET_MOUTH );
+			kr.mouth->ship = 0;
+			kr.mouth->s.generic1 = kr.ship;
+			kr.mouth->s.time = level.time;
+			kr.mouth->r.svFlags |= SVF_BROADCAST;
+			trap_LinkEntity( kr.mouth );
+			Tell( KRAKEN_EATS );
+			G_ShipSay( va( "^1The %s is being eaten!\nGet off!", G_ShipName( kr.ship ) ) );
+			for ( i = 0 ; i < KRAKEN_TENTACLES ; i++ ) {
+				if ( kr.arm[i] ) {
+					ArmLetGo( kr.arm[i], vec3_origin );
+					kr.arm[i]->takedamage = qfalse;
+					ArmState( kr.arm[i], TENT_SWAYS );
+				}
+			}
+			KrakenState( K_MOUTH );
+		}
+		return;
+	case K_MOUTH:
+		if ( age > MOUTH_TIME && bg_ships[kr.ship].state == SHIP_AFLOAT ) {
+			if ( bg_ships[!kr.ship].state != SHIP_AFLOAT ) {
+				Tell( KRAKEN_LEAVES );
+				Sleep();
+				return;
+			}
+			G_ShipEaten( kr.ship );
+		}
+		return;
+	case K_LEAVES:
+		if ( kr.arm[0] || kr.arm[1] || kr.arm[2] || kr.arm[3] || kr.arm[4] || kr.arm[5] ) {
+			Release();
+		}
+		if ( age > 5000 ) {
+			Sleep();
+		}
+		return;
+	}
+}
+
+// for the bots: something to shoot at
+gentity_t *G_KrakenNear( const vec3_t at, float range, vec3_t aim ) {
+	int			i;
+	gentity_t	*best = NULL;
+	vec3_t		v;
+	float		d;
+
+	if ( kr.state != K_GRIPS ) {
+		return NULL;
+	}
+	for ( i = 0 ; i < KRAKEN_TENTACLES ; i++ ) {
+		if ( !kr.arm[i] || !kr.arm[i]->takedamage ) {
+			continue;
+		}
+		VectorAdd( kr.arm[i]->r.absmin, kr.arm[i]->r.absmax, v );
+		VectorScale( v, 0.5f, v );
+		v[2] = kr.arm[i]->r.currentOrigin[2] + SHIP_MAIN + 120;
+		d = Distance( at, v );
+		if ( d < range ) {
+			range = d;
+			best = kr.arm[i];
+			VectorCopy( v, aim );
+		}
+	}
+	return best;
+}
+
+qboolean G_KrakenCommand( const char *cmd ) {
+	char	s[32];
+
+	if ( !Q_stricmp( cmd, "kraken" ) ) {		// ship, or "win"
+		trap_Argv( 1, s, sizeof( s ) );
+		if ( !Q_stricmp( s, "win" ) ) {
+			kr.since = level.time - GRIP_TIME;
+		} else if ( kr.state == K_SLEEPS ) {
+			Come( atoi( s ) & 1 );
+		}
+		G_Printf( "KRAKEN state %i ship %i cut %i\n", kr.state, kr.ship, kr.cut );
+		return qtrue;
+	}
+	return qfalse;
+}

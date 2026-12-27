@@ -7,21 +7,19 @@ and the islands, birds and driftwood here go just as fast.
 
 What the server does: game/g_ships.c and g_pirateguns.c
 */
-#include "cg_local.h"
+#include "cg_ships.h"
 
 #define SAIL_SPEED		160.0f
+#define SHIP_WAKE		1424.0f
 #define MAX_SHIP_MARKS	96
-#define MODEL( n )		trap_R_RegisterModel( "models/broadside/" n ".md3" )
-#define SHADER( n )		trap_R_RegisterShader( "broadside/" n )
-#define SOUND( n )		trap_S_RegisterSound( "sound/broadside/" n ".wav", qfalse )
 
 static const char	*shipNames[] = { "Black Marlin", "Rusty Mermaid", "Widow's Grin", "Salty Kraken", "Gilded Rat", "Drowned Duke", "Crimson Gull", "Leaky Lady",
 	"Broken Compass", "Sea Goat", "Last Laugh", "Mad Oyster" };		// (the same as in game/g_ships.c)
 
 static struct {
-	qhandle_t	carriage, cannon, ball, isle[4], drift[2], shark, keg, harpoon, splinter, plank, blunder;
-	qhandle_t	glow, puff, splash, gull, wake, ballhole, line, white, feather;
-	sfxHandle_t	bell, bite, cannonShot, cannonFar, coin, crash, creak, flood, fuse, groan, gullCry, horn, kegBounce, reel, sea, splashSound, stab;
+	qhandle_t	carriage, cannon, ball, isle[4], drift[2], shark, keg, harpoon, splinter, plank;
+	qhandle_t	glow, puff, splash, gull, wake, ballhole, line, white, feather, smoketrail, sail[2];
+	sfxHandle_t	bell, bite, cannonShot, cannonFar, coin, crash, creak, flood, fuse, groan, gullCry, horn, kegBounce, reel, sea, splashSound, stab, rip, whoosh, steal;
 } sh;
 
 typedef struct {
@@ -65,6 +63,14 @@ void CG_ShipsRegister( void ) {
 	sh.line = SHADER( "line" );
 	sh.white = SHADER( "white" );
 	sh.feather = SHADER( "feather" );
+	sh.smoketrail = SHADER( "smoketrail" );
+	sh.sail[0] = SHADER( "sail_a" );
+	sh.sail[1] = SHADER( "sail_b" );
+	sh.rip = SOUND( "rip" );
+	sh.whoosh = SOUND( "whoosh" );
+	sh.steal = SOUND( "steal" );
+	CG_DeckRegister();
+	CG_KrakenRegister();
 	sh.bell = SOUND( "bell" );
 	sh.bite = SOUND( "bite" );
 	sh.cannonShot = SOUND( "cannon" );
@@ -90,9 +96,76 @@ void CG_ShipsRegister( void ) {
 }
 
 void CG_PirateGunRegister( weaponInfo_t *w, int weaponNum ) {
-	w->flashSound[0] = weaponNum == WP_BLUNDER ? SOUND( "blunder" ) : weaponNum == WP_HARPOON ? SOUND( "harpoon" ) : SOUND( "kegthrow" );
-	if ( weaponNum == WP_BLUNDER ) {
+	cgs.media.rocketExplosionShader = trap_R_RegisterShader( "rocketExplosion" );
+	cgs.media.grenadeExplosionShader = trap_R_RegisterShader( "grenadeExplosion" );
+	cgs.media.bulletExplosionShader = trap_R_RegisterShader( "bulletExplosion" );
+	switch ( weaponNum ) {
+	case WP_GAUNTLET:
+		w->flashSound[0] = SOUND( "hook" );
+		break;
+	case WP_AXE:
+		w->flashSound[0] = SOUND( "axe" );
+		break;
+	case WP_FLARE:
+		w->flashSound[0] = SOUND( "flare" );
+		VectorSet( w->flashDlightColor, 1, 0.2f, 0.15f );
+		break;
+	case WP_ROCKET_LAUNCHER:
+		w->flashSound[0] = SOUND( "handcannon" );
+		w->missileModel = MODEL( "ball" );
 		VectorSet( w->flashDlightColor, 1, 0.75f, 0.35f );
+		break;
+	case WP_RAILGUN:
+		w->flashSound[0] = SOUND( "musket" );
+		VectorSet( w->flashDlightColor, 1, 0.75f, 0.35f );
+		break;
+	case WP_BLUNDER:
+		w->flashSound[0] = SOUND( "blunder" );
+		VectorSet( w->flashDlightColor, 1, 0.75f, 0.35f );
+		break;
+	case WP_HARPOON:
+		w->flashSound[0] = SOUND( "harpoon" );
+		break;
+	case WP_KEG:
+		w->flashSound[0] = SOUND( "kegthrow" );
+		break;
+	}
+}
+
+static void Turn( vec3_t axis[3], float pitch, float yaw, float roll ) {
+	vec3_t	angles, turn[3], old[3];
+
+	VectorSet( angles, pitch, yaw, roll );
+	AnglesToAxis( angles, turn );
+	AxisCopy( axis, old );
+	MatrixMultiply( turn, old, axis );
+}
+
+// your own arms: a hook and an axe swing, a map you hold up
+void CG_PirateGunSwing( const playerState_t *ps, centity_t *cent, refEntity_t *hand ) {
+	// where it's in the picture: forward, left, up
+	static const float	place[WP_NUM_WEAPONS][3] = { { 0, 0, 0 }, { 9, -2, -5 }, { 0, 0, 0 }, { 0, 0, 0 }, { 20, -7, -13 }, { 5, -2, -1 }, { 7, 1, 3 }, { 5, 3, 3 }, { 13, 6, -3 } };
+	float	f = ( cg.time - cent->muzzleFlashTime ) / ( ps->weapon == WP_AXE ? 520.0f : 380.0f );
+	int		i;
+
+	for ( i = 0 ; i < 3 ; i++ ) {
+		VectorMA( hand->origin, place[ps->weapon][i], cg.refdef.viewaxis[i], hand->origin );
+	}
+
+	if ( f < 0 || f > 1 ) {
+		f = 1;
+	}
+	// fast there, slow back
+	f = f < 0.3f ? sin( f / 0.3f * M_PI / 2 ) : 0.5f + 0.5f * cos( ( f - 0.3f ) / 0.7f * M_PI );
+	if ( ps->weapon == WP_AXE ) {
+		Turn( hand->axis, -14, 48, 6 );
+		VectorMA( hand->origin, 10 * f, cg.refdef.viewaxis[0], hand->origin );
+		VectorMA( hand->origin, 9 * f, cg.refdef.viewaxis[1], hand->origin );
+		Turn( hand->axis, 66 * f, 14 * f, -20 * f );
+	} else if ( ps->weapon == WP_GAUNTLET ) {
+		VectorMA( hand->origin, 16 * f, cg.refdef.viewaxis[0], hand->origin );
+		VectorMA( hand->origin, 8 * f, cg.refdef.viewaxis[1], hand->origin );
+		Turn( hand->axis, 14 * f, 46 * f, -20 * f );
 	}
 }
 
@@ -111,6 +184,9 @@ qboolean CG_ShipPartSolid( const entityState_t *es ) {
 		floodNum[ship] = es->number;
 		return qfalse;
 	}
+	if ( part == PART_SAIL ) {
+		return qfalse;
+	}
 	return !hullNum[ship] || cg_entities[hullNum[ship]].currentState.weapon != SHIP_LOST;
 }
 
@@ -120,6 +196,12 @@ void CG_ShipsNewFrame( void ) {
 	centity_t	*cent;
 	float		f;
 	vec3_t		at, move;
+
+	// a hook took it (or the treasure is found): you hold what the server says
+	if ( cg.weaponSelect > WP_NONE && !( cg.snap->ps.stats[STAT_WEAPONS] & ( 1 << cg.weaponSelect ) ) && cg.snap->ps.stats[STAT_HEALTH] > 0
+		&& !( cg.snap->ps.pm_flags & PMF_FOLLOW ) && cg.snap->ps.weapon && cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR ) {
+		cg.weaponSelect = cg.snap->ps.weapon;
+	}
 
 	for ( i = 0 ; i < 2 ; i++ ) {
 		if ( !hullNum[i] || !floodNum[i] ) {
@@ -147,14 +229,14 @@ void CG_ShipsNewFrame( void ) {
 
 // ------------------------------------------------------------ drawing
 
-static void Colour( byte *c, float r, float g, float b, float a ) {
+void Colour( byte *c, float r, float g, float b, float a ) {
 	c[0] = r * 255;
 	c[1] = g * 255;
 	c[2] = b * 255;
 	c[3] = a * 255;
 }
 
-static void Sprite( qhandle_t shader, const vec3_t at, float radius, float turn, float r, float g, float b, float a ) {
+void Sprite( qhandle_t shader, const vec3_t at, float radius, float turn, float r, float g, float b, float a ) {
 	refEntity_t	re;
 
 	memset( &re, 0, sizeof( re ) );
@@ -167,7 +249,7 @@ static void Sprite( qhandle_t shader, const vec3_t at, float radius, float turn,
 	trap_R_AddRefEntityToScene( &re );
 }
 
-static void Quad( qhandle_t shader, const vec3_t a, const vec3_t b, const vec3_t c, const vec3_t d, float s1, float s2, const byte *near, const byte *far ) {
+void Quad( qhandle_t shader, const vec3_t a, const vec3_t b, const vec3_t c, const vec3_t d, float s1, float s2, const byte *near, const byte *far ) {
 	polyVert_t	v[4];
 	int			i;
 
@@ -187,7 +269,7 @@ static void Quad( qhandle_t shader, const vec3_t a, const vec3_t b, const vec3_t
 }
 
 // a band that turns to you
-static void Line( qhandle_t shader, const vec3_t a, const vec3_t b, float wide, float s1, float s2, const byte *ca, const byte *cb ) {
+void Line( qhandle_t shader, const vec3_t a, const vec3_t b, float wide, float s1, float s2, const byte *ca, const byte *cb ) {
 	vec3_t		d, side, v, p[4];
 	polyVert_t	q[4];
 	int			i, k;
@@ -213,7 +295,7 @@ static void Line( qhandle_t shader, const vec3_t a, const vec3_t b, float wide, 
 	trap_R_AddPolyToScene( shader, 4, q );
 }
 
-static void Rope( const vec3_t a, const vec3_t b, float sag, float wide ) {
+void Rope( const vec3_t a, const vec3_t b, float sag, float wide ) {
 	vec3_t	p, q;
 	byte	c[4];
 	int		i, k, n = sag ? 10 : 4;
@@ -233,7 +315,7 @@ static void Rope( const vec3_t a, const vec3_t b, float sag, float wide ) {
 	}
 }
 
-static void Model( qhandle_t model, const vec3_t at, const vec3_t angles, float scale ) {
+void Model( qhandle_t model, const vec3_t at, const vec3_t angles, float scale ) {
 	refEntity_t	re;
 	int			i;
 
@@ -255,13 +337,13 @@ static void Model( qhandle_t model, const vec3_t at, const vec3_t angles, float 
 }
 
 // smoke, spray: a puff that moves, grows and fades
-static void Puff( qhandle_t shader, const vec3_t at, const vec3_t vel, float radius, float r, float g, float b, float a, int msec ) {
+void Puff( qhandle_t shader, const vec3_t at, const vec3_t vel, float radius, float r, float g, float b, float a, int msec ) {
 	localEntity_t	*le = CG_SmokePuff( at, vel, radius, r, g, b, a, msec, cg.time, 0, 0, shader );
 
 	le->refEntity.rotation = rand() % 360;
 }
 
-static void Junk( qhandle_t model, const vec3_t at, const vec3_t dir, float speed, float scale, int msec ) {
+void Junk( qhandle_t model, const vec3_t at, const vec3_t dir, float speed, float scale, int msec ) {
 	localEntity_t	*le = CG_AllocLocalEntity();
 	refEntity_t		*re = &le->refEntity;
 	int				i;
@@ -385,6 +467,67 @@ static void Marks( void ) {
 
 // ------------------------------------------------------------ the guns of the ships, the ropes, the sharks
 
+// where you fly to if you fire now: a line of dots
+static void FlyWay( const centity_t *gun ) {
+	vec3_t	angles, dir, at, from, v;
+	float	yaw, pitch, t;
+	int		i;
+	trace_t	tr;
+
+	yaw = AngleSubtract( cg.predictedPlayerState.viewangles[YAW], gun->currentState.angles[YAW] );
+	yaw = yaw > 40 ? 40 : yaw < -40 ? -40 : yaw;
+	pitch = AngleNormalize180( cg.predictedPlayerState.viewangles[PITCH] );
+	pitch = pitch > SHIPGUN_DOWN ? SHIPGUN_DOWN : pitch < -FLY_UP ? -FLY_UP : pitch;
+	VectorSet( angles, pitch - FLY_LIFT, gun->currentState.angles[YAW] + yaw, 0 );
+	AngleVectors( angles, dir, NULL, NULL );
+	VectorCopy( gun->lerpOrigin, from );
+	from[0] += gun->currentState.generic1 ? -FLY_FROM : FLY_FROM;
+	from[2] += 34;
+	VectorScale( dir, FLY_SPEED, v );
+	VectorCopy( from, at );
+	for ( i = 1 ; i < 60 ; i++ ) {
+		vec3_t	next;
+
+		t = i * 0.055f;
+		VectorMA( from, t, v, next );
+		next[2] -= 0.5f * cg.predictedPlayerState.gravity * t * t;
+		CG_Trace( &tr, at, NULL, NULL, next, cg.predictedPlayerState.clientNum, MASK_SHOT | CONTENTS_WATER );
+		if ( tr.fraction < 1 ) {
+			t = tr.contents & CONTENTS_WATER ? 0.1f : 0.9f;
+			Sprite( sh.glow, tr.endpos, 34 + 5 * sin( cg.time * 0.01f ), 0, 1, t, 0.2f, 1 );
+			return;
+		}
+		Sprite( sh.glow, next, 7, 0, 0.9f, 0.7f, 0.3f, 1 );
+		VectorCopy( next, at );
+	}
+}
+
+// somebody's head looks out of it
+static void CG_InCannon( centity_t *cent, const vec3_t at, vec3_t axis[3] ) {
+	clientInfo_t	*ci = &cgs.clientinfo[cent->currentState.otherEntityNum];
+	refEntity_t		re;
+
+	if ( cent->currentState.otherEntityNum == cg.predictedPlayerState.clientNum && !cg.renderingThirdPerson ) {
+		FlyWay( cent );
+		return;
+	}
+	if ( !ci->infoValid ) {
+		return;
+	}
+	memset( &re, 0, sizeof( re ) );
+	re.hModel = ci->headModel;
+	re.customSkin = ci->headSkin;
+	VectorMA( at, 62, axis[0], re.origin );
+	VectorMA( re.origin, 2, axis[2], re.origin );
+	VectorCopy( re.origin, re.oldorigin );
+	VectorCopy( cent->lerpOrigin, re.lightingOrigin );
+	re.renderfx = RF_LIGHTING_ORIGIN | RF_NOSHADOW;
+	AxisCopy( axis, re.axis );
+	Turn( re.axis, 0, sin( cg.time * 0.003f ) * 25, 0 );
+	Colour( re.shaderRGBA, 1, 1, 1, 1 );
+	trap_R_AddRefEntityToScene( &re );
+}
+
 void CG_ShipGun( centity_t *cent ) {
 	entityState_t	*es = &cent->currentState;
 	refEntity_t		re;
@@ -431,6 +574,9 @@ void CG_ShipGun( centity_t *cent ) {
 	re.renderfx = RF_LIGHTING_ORIGIN | RF_NOSHADOW;
 	AnglesToAxis( angles, re.axis );
 	trap_R_AddRefEntityToScene( &re );
+	if ( es->frame && es->otherEntityNum < MAX_CLIENTS ) {
+		CG_InCannon( cent, at, re.axis );
+	}
 	if ( es->time2 ) {
 		// the crew has lit it
 		VectorMA( at, -24, re.axis[0], at );
@@ -440,6 +586,8 @@ void CG_ShipGun( centity_t *cent ) {
 		trap_S_AddLoopingSound( es->number, cent->lerpOrigin, vec3_origin, sh.fuse );
 	}
 }
+
+static int	ropeNear;
 
 void CG_ShipRope( centity_t *cent ) {
 	entityState_t	*es = &cent->currentState;
@@ -489,6 +637,18 @@ void CG_ShipRope( centity_t *cent ) {
 		end[0] += sin( cg.time * 0.0011f + es->number ) * 3;
 		end[2] += sin( cg.time * 0.0017f + es->number ) * 1.5f;
 	}
+	if ( age < 0 ) {
+		// cut off: what's left of it
+		VectorCopy( cent->lerpOrigin, end );
+		end[0] += sin( cg.time * 0.002f + es->number ) * 12;
+		end[2] -= 90;
+		Rope( cent->lerpOrigin, end, 0, 1.3f );
+		return;
+	}
+	VectorSubtract( cg.predictedPlayerState.origin, end, d );
+	if ( age >= ROPE_BACK && d[0] * d[0] + d[1] * d[1] < ROPE_GRAB * ROPE_GRAB && d[2] > -70 && d[2] < 60 ) {
+		ropeNear = cg.time;
+	}
 	Rope( cent->lerpOrigin, end, age < ROPE_BACK ? 0 : 7, 1.3f );
 	VectorSet( tail, end[0], end[1], end[2] - 38 );
 	Rope( end, tail, 0, 1.3f );
@@ -498,6 +658,77 @@ void CG_ShipRope( centity_t *cent ) {
 		f = 0.35f + 0.2f * sin( cg.time * 0.004f );
 		Sprite( sh.glow, end, 16, 0, 1.0f * f, 0.75f * f, 0.3f * f, 1 );
 	}
+}
+
+// qtrue = it isn't up there. It comes down, lies on everybody, and somebody drags it away
+qboolean CG_ShipSail( centity_t *cent ) {
+	entityState_t	*es = &cent->currentState;
+	int				age = cg.time - es->time, ship = es->generic1 >> 4, x, y, k, i;
+	float			f, g, h, wide, z0, z1, mast, w;
+	vec3_t			v;
+	polyVert_t		q[4];
+	static vec3_t	grid[9][7];
+	static byte		dim[9][7];
+
+	if ( ( es->generic1 & 15 ) != PART_SAIL || !es->generic1 ) {
+		return qfalse;
+	}
+	if ( !es->time || age < 0 ) {
+		return qfalse;
+	}
+	if ( age > SAIL_LIES || bg_ships[ship].state == SHIP_LOST ) {
+		return qtrue;
+	}
+	mast = es->angles2[0];
+	f = age / (float)SAIL_FALLS;
+	f = f > 1 ? 1 : f * f;
+	g = age > SAIL_LIES - 700 ? ( age - SAIL_LIES + 700 ) / 700.0f : 0;		// off with it
+	wide = 340;
+	for ( x = 0 ; x < 9 ; x++ ) {
+		for ( y = 0 ; y < 7 ; y++ ) {
+			w = ( x - 4 ) / 4.0f;
+			z0 = SHIP_MAIN + 300 + 340 * ( 1 - y / 6.0f );		// how it hung
+			h = 7 + 9 * sin( x * 2.3f + y * 1.4f + es->number ) * cos( y * 2.1f - x );
+			z1 = SHIP_MAIN + 10 + h;							// how it lies
+			// over whoever is below it
+			VectorSet( v, w * wide * ( 1 - g ) + g * wide, mast + ( y - 3 ) / 3.0f * 160 * f + 80 * f + ( 1 - f ) * 12, z0 + ( z1 - z0 ) * f );
+			v[2] += sin( f * M_PI ) * 34 * ( 1 - w * w );
+			OnShip( ship, v[0], v[1], v[2], grid[x][y] );
+			for ( i = 0 ; i < MAX_CLIENTS ; i++ ) {
+				centity_t	*who = &cg_entities[i];
+				vec3_t		d;
+				float		r;
+
+				if ( f < 0.5f || !who->currentValid || who->currentState.eType != ET_PLAYER ) {
+					continue;
+				}
+				VectorSubtract( who->lerpOrigin, grid[x][y], d );
+				r = sqrt( d[0] * d[0] + d[1] * d[1] );
+				if ( r < 70 && d[2] > -10 && d[2] < 90 ) {
+					r = who->lerpOrigin[2] + 40 - r * 0.55f;
+					if ( grid[x][y][2] < r ) {
+						grid[x][y][2] = r;
+					}
+				}
+			}
+			dim[x][y] = 185 + 60 * sin( x * 2.3f + y * 1.4f + f * 3 );
+		}
+	}
+	for ( x = 0 ; x < 8 ; x++ ) {
+		for ( y = 0 ; y < 6 ; y++ ) {
+			for ( k = 0 ; k < 4 ; k++ ) {
+				int		a = x + ( k == 1 || k == 2 ), b = y + ( k > 1 );
+
+				VectorCopy( grid[a][b], q[k].xyz );
+				q[k].st[0] = a / 8.0f;
+				q[k].st[1] = b / 6.0f;
+				q[k].modulate[0] = q[k].modulate[1] = q[k].modulate[2] = dim[a][b];
+				q[k].modulate[3] = 255;
+			}
+			trap_R_AddPolyToScene( sh.sail[ship], 4, q );
+		}
+	}
+	return qtrue;
 }
 
 void CG_Shark( centity_t *cent ) {
@@ -572,11 +803,40 @@ qboolean CG_ShipMissile( centity_t *cent ) {
 		}
 		return qtrue;
 	}
+	if ( es->weapon == WP_ROCKET_LAUNCHER ) {
+		VectorSet( angles, 0, cg.time % 360, 0 );
+		Model( sh.ball, cent->lerpOrigin, angles, 0.8f );
+		Sprite( sh.glow, cent->lerpOrigin, 11 + random() * 3, 0, 0.7f, 0.35f, 0.1f, 1 );
+		if ( cg.time - cent->trailTime > 28 ) {
+			cent->trailTime = cg.time;
+			VectorSet( v, crandom() * 6, crandom() * 6, 8 );
+			Puff( sh.puff, cent->lerpOrigin, v, 7, 0.62f, 0.6f, 0.57f, 0.42f, 900 );
+		}
+		return qtrue;
+	}
+	if ( es->weapon == WP_FLARE ) {
+		Sprite( sh.glow, cent->lerpOrigin, 26 + random() * 10, rand() % 360, 1, 0.25f, 0.15f, 1 );
+		Sprite( sh.glow, cent->lerpOrigin, 9, 0, 1, 0.9f, 0.8f, 1 );
+		trap_R_AddLightToScene( cent->lerpOrigin, 220 + rand() % 60, 1, 0.2f, 0.12f );
+		if ( cg.time - cent->trailTime > 24 ) {
+			cent->trailTime = cg.time;
+			VectorSet( v, crandom() * 10, crandom() * 10, 10 );
+			Puff( sh.puff, cent->lerpOrigin, v, 8, 0.85f, 0.12f, 0.1f, 0.6f, 1100 );
+		}
+		return qtrue;
+	}
 	if ( es->weapon == WP_HARPOON ) {
 		vectoangles( es->pos.trDelta, angles );
 		Model( sh.harpoon, cent->lerpOrigin, angles, 1 );
 		MuzzleOf( es->otherEntityNum, from );
 		Rope( from, cent->lerpOrigin, 0, 0.8f );
+		return qtrue;
+	}
+	if ( es->weapon == WP_KEG && es->time2 ) {
+		// somebody put it there. It waits
+		VectorCopy( cent->lerpOrigin, up );
+		VectorSet( angles, 0, es->number * 40, 0 );
+		Model( sh.keg, up, angles, 1.15f );
 		return qtrue;
 	}
 	if ( es->weapon == WP_KEG ) {
@@ -607,7 +867,7 @@ qboolean CG_ShipMissile( centity_t *cent ) {
 
 // ------------------------------------------------------------ bangs
 
-static void Boom( vec3_t at, vec3_t dir, float size, float dark, int planks ) {
+void Boom( vec3_t at, vec3_t dir, float size, float dark, int planks ) {
 	vec3_t			v, p;
 	int				i, k;
 	localEntity_t	*le;
@@ -629,7 +889,7 @@ static void Boom( vec3_t at, vec3_t dir, float size, float dark, int planks ) {
 	}
 }
 
-static void Splash( const vec3_t at, float size ) {
+void Splash( const vec3_t at, float size ) {
 	vec3_t	v, p;
 	int		i;
 
@@ -706,10 +966,65 @@ static void Blunder( const entityState_t *es ) {
 	}
 }
 
+// a musket: a straight line of smoke, that gets wider and drifts away
+void CG_MusketTrail( const vec3_t start, const vec3_t end ) {
+	localEntity_t	*le = CG_AllocLocalEntity();
+	vec3_t			d, at, v;
+	int				i;
+	float			len;
+
+	le->leType = LE_STREAK;
+	le->startTime = cg.time;
+	le->endTime = cg.time + 2600;
+	le->radius = 1;
+	VectorCopy( start, le->pos.trBase );
+	VectorCopy( end, le->pos.trDelta );
+	// and for a moment the ball itself
+	le = CG_AllocLocalEntity();
+	le->leType = LE_STREAK;
+	le->startTime = cg.time;
+	le->endTime = cg.time + 110;
+	VectorCopy( start, le->pos.trBase );
+	VectorCopy( end, le->pos.trDelta );
+	VectorSubtract( end, start, d );
+	len = VectorNormalize( d );
+	for ( i = 0 ; i < 6 ; i++ ) {
+		VectorMA( start, 10 + 9 * i, d, at );
+		VectorScale( d, 110 - 14 * i, v );
+		v[2] += 10;
+		Puff( sh.puff, at, v, 6 + 2 * i, 0.86f, 0.85f, 0.82f, 0.5f, 1100 + 150 * i );
+	}
+	for ( i = 1 ; i < 9 && i * 220 < len ; i++ ) {
+		VectorMA( start, i * 220 + crandom() * 60, d, at );
+		VectorSet( v, crandom() * 8, crandom() * 8 - 10, 6 );
+		Puff( sh.puff, at, v, 7, 0.88f, 0.87f, 0.85f, 0.35f, 1900 );
+	}
+}
+
 // (from CG_AddLocalEntities)
 void CG_ShipStreak( localEntity_t *le ) {
 	float	f = ( le->endTime - cg.time ) / (float)( le->endTime - le->startTime );
 	byte	a[4], b[4];
+
+	if ( le->radius ) {
+		vec3_t	p, q, last;
+		int		i, k;
+		float	len = Distance( le->pos.trBase, le->pos.trDelta );
+
+		Colour( a, 0.9f, 0.89f, 0.86f, 0.62f * f * f );
+		VectorCopy( le->pos.trBase, last );
+		for ( i = 1 ; i <= 8 ; i++ ) {
+			for ( k = 0 ; k < 3 ; k++ ) {
+				q[k] = le->pos.trBase[k] + ( le->pos.trDelta[k] - le->pos.trBase[k] ) * i / 8.0f;
+			}
+			q[1] -= 26 * ( 1 - f ) * ( 1 + sin( i * 2.4f ) * 0.7f );
+			q[2] += 13 * ( 1 - f ) * ( 1 + cos( i * 1.9f ) );
+			VectorCopy( last, p );
+			Line( sh.smoketrail, p, q, 1.6f + 9 * ( 1 - f ), ( i - 1 ) * len / 8 / 128, i * len / 8 / 128, a, a );
+			VectorCopy( q, last );
+		}
+		return;
+	}
 
 	Colour( a, 1 * f * 0.4f, 0.75f * f * 0.4f, 0.35f * f * 0.4f, 1 );
 	Colour( b, f, 0.85f * f, 0.5f * f, 1 );
@@ -758,6 +1073,41 @@ qboolean CG_ShipEvent( centity_t *cent, int event, vec3_t position ) {
 		if ( Distance( position, cg.refdef.vieworg ) > 600 ) {
 			trap_S_StartLocalSound( sh.cannonFar, CHAN_LOCAL_SOUND );
 		}
+		return qtrue;
+	case EV_AXE:
+		ByteToDir( es->eventParm, dir );
+		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, es->generic1 == 0 ? sh.kegBounce : es->generic1 == 2 ? sh.rip : sh.stab );
+		if ( es->generic1 == 0 ) {
+			VectorScale( dir, -1, v );
+			for ( i = 0 ; i < 6 ; i++ ) {
+				Junk( sh.splinter, position, v, 160, 1, 1300 );
+			}
+		} else if ( es->generic1 == 3 ) {
+			CG_KrakenBlood( position, 5 );
+		} else if ( es->generic1 == 1 && es->otherEntityNum2 < MAX_CLIENTS ) {
+			CG_Bleed( position, es->otherEntityNum2 );
+		}
+		return qtrue;
+	case EV_STOLEN:
+		if ( es->eventParm > 0 && es->eventParm < WP_NUM_WEAPONS && cg_weapons[es->eventParm].item ) {
+			if ( es->otherEntityNum2 == cg.snap->ps.clientNum ) {
+				CG_CenterPrint( va( "%s" S_COLOR_WHITE " took your %s!", cgs.clientinfo[es->otherEntityNum & 63].name, cg_weapons[es->eventParm].item->pickup_name ), 130, BIGCHAR_WIDTH );
+			} else if ( es->otherEntityNum == cg.snap->ps.clientNum ) {
+				CG_CenterPrint( va( "You took the %s!", cg_weapons[es->eventParm].item->pickup_name ), 130, BIGCHAR_WIDTH );
+			}
+		}
+		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, sh.steal );
+		return qtrue;
+	case EV_SAIL:
+		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, sh.rip );
+		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, sh.crash );
+		VectorSet( dir, 0, 0, 1 );
+		for ( i = 0 ; i < 10 ; i++ ) {
+			Junk( sh.splinter, position, dir, 190, 1, 1600 );
+		}
+		return qtrue;
+	case EV_FLYING:
+		trap_S_StartSound( NULL, es->number, CHAN_AUTO, sh.whoosh );
 		return qtrue;
 	case EV_BALL_HIT:
 		ByteToDir( es->eventParm, dir );
@@ -820,7 +1170,7 @@ qboolean CG_ShipEvent( centity_t *cent, int event, vec3_t position ) {
 		trap_S_StartLocalSound( sh.horn, CHAN_LOCAL_SOUND );
 		return qtrue;
 	}
-	return qfalse;
+	return CG_DeckEvent( cent, event, position ) || CG_KrakenEvent( cent, event, position );
 }
 
 // ------------------------------------------------------------ what sails past
@@ -864,7 +1214,7 @@ static void Driftwood( void ) {
 	static const struct {
 		float	x, y;
 		int		model;
-	} drift[] = { { 20, 0, 0 }, { -30, 1700, 1 }, { 760, 900, 1 }, { -820, 2600, 0 }, { 60, 3400, 1 }, { -1200, 4300, 1 }, { 1300, 5000, 0 }, { 10, 5600, 0 } };
+	} drift[] = { { 20, 0, 0 }, { -30, 1700, 1 }, { 1260, 900, 1 }, { -1320, 2600, 0 }, { 60, 3400, 1 }, { -1700, 4300, 1 }, { 1800, 5000, 0 }, { 10, 5600, 0 } };
 	int		i;
 	vec3_t	at, angles;
 	float	f;
@@ -889,8 +1239,8 @@ static void Gulls( void ) {
 
 	for ( i = 0 ; i < 7 ; i++ ) {
 		a = cg.time * ( 0.00022f + 0.00003f * i ) + i * 1.9f;
-		r = 420 + i * 130;
-		VectorSet( mid, i & 1 ? 300 : -260, i * 160 - 480, 860 + i * 45 );
+		r = 600 + i * 170;
+		VectorSet( mid, i & 1 ? 500 : -460, i * 300 - 900, 1300 + i * 60 );
 		VectorSet( at, mid[0] + r * cos( a ), mid[1] + r * sin( a ), mid[2] + 50 * sin( a * 2.3f ) );
 		VectorSet( forward, -sin( a ), cos( a ), 0 );
 		VectorSet( right, cos( a ), sin( a ), 0 );
@@ -919,13 +1269,13 @@ static void Gulls( void ) {
 
 // the white water along a hull, and what it leaves behind
 static void Foam( int ship ) {
-	static const float	ys[] = { -712, -560, -400, -130, 130, 380, 520, 620, 690, 734 };
+	static const float	ys[] = { -1424, -1120, -800, -260, 260, 760, 1040, 1240, 1380, 1472 };
 	vec3_t	a, b, c, d;
 	byte	near[4], far[4], none[4];
 	int		i, s;
 	float	w1, w2, y, strong, mid = ship ? SHIP_GAP : -SHIP_GAP, along;
 
-	strong = bg_ships[ship].org[2] < -SHIP_MAIN ? 1 - ( -SHIP_MAIN - bg_ships[ship].org[2] ) / 140 : 1;
+	strong = bg_ships[ship].org[2] < -SHIP_MAIN ? 1 - ( -SHIP_MAIN - bg_ships[ship].org[2] ) / 210 : 1;
 	if ( bg_ships[ship].state == SHIP_LOST || strong <= 0 ) {
 		return;
 	}
@@ -934,32 +1284,32 @@ static void Foam( int ship ) {
 	Colour( none, 0.9f, 0.97f, 1, 0 );
 	for ( s = -1 ; s < 2 ; s += 2 ) {
 		for ( i = 0 ; i < ARRAY_LEN( ys ) - 1 ; i++ ) {
-			w1 = i == ARRAY_LEN( ys ) - 1 ? 8 : BG_ShipWidth( ys[i] ) + 19;
-			w2 = i == ARRAY_LEN( ys ) - 2 ? 8 : BG_ShipWidth( ys[i + 1] ) + 19;
+			w1 = i == ARRAY_LEN( ys ) - 1 ? 8 : BG_ShipWidth( ys[i] ) + 38;
+			w2 = i == ARRAY_LEN( ys ) - 2 ? 8 : BG_ShipWidth( ys[i + 1] ) + 38;
 			along = 0.62f + 0.38f * i / ARRAY_LEN( ys );
 			Colour( near, 0.95f, 1, 1, strong * along );
 			VectorSet( a, mid + s * w1, y + ys[i], 1.2f );
 			VectorSet( b, mid + s * w2, y + ys[i + 1], 1.2f );
-			VectorSet( c, mid + s * ( w2 + 62 ), y + ys[i + 1] - 20, 0.8f );
-			VectorSet( d, mid + s * ( w1 + 62 ), y + ys[i] - 20, 0.8f );
+			VectorSet( c, mid + s * ( w2 + 90 ), y + ys[i + 1] - 20, 0.8f );
+			VectorSet( d, mid + s * ( w1 + 90 ), y + ys[i] - 20, 0.8f );
 			Quad( sh.wake, a, b, c, d, ys[i] / 200, ys[i + 1] / 200, near, far );
 		}
 		// astern
 		for ( i = 0 ; i < 4 ; i++ ) {
-			w1 = 150 + i * 60;
-			w2 = 150 + ( i + 1 ) * 60;
+			w1 = 300 + i * 80;
+			w2 = 300 + ( i + 1 ) * 80;
 			Colour( near, 0.95f, 1, 1, strong * 0.6f * ( 1 - i / 4.0f ) );
-			VectorSet( a, mid + s * w1, y - 712 - i * 420, 1.2f );
-			VectorSet( b, mid + s * w2, y - 712 - ( i + 1 ) * 420, 1.2f );
-			VectorSet( c, mid + s * w2 * 0.35f, y - 712 - ( i + 1 ) * 420, 0.8f );
-			VectorSet( d, mid + s * w1 * 0.35f, y - 712 - i * 420, 0.8f );
+			VectorSet( a, mid + s * w1, y - SHIP_WAKE - i * 420, 1.2f );
+			VectorSet( b, mid + s * w2, y - SHIP_WAKE - ( i + 1 ) * 420, 1.2f );
+			VectorSet( c, mid + s * w2 * 0.35f, y - SHIP_WAKE - ( i + 1 ) * 420, 0.8f );
+			VectorSet( d, mid + s * w1 * 0.35f, y - SHIP_WAKE - i * 420, 0.8f );
 			Quad( sh.wake, a, b, c, d, -i * 2.1f, -( i + 1 ) * 2.1f, near, none );
 		}
 	}
 }
 
 // a place on a ship, in its own numbers, to the world
-static void OnShip( int ship, float x, float y, float z, vec3_t out ) {
+void OnShip( int ship, float x, float y, float z, vec3_t out ) {
 	vec3_t	v;
 
 	VectorSet( v, x, y, z );
@@ -968,15 +1318,15 @@ static void OnShip( int ship, float x, float y, float z, vec3_t out ) {
 
 static void ShipSmoke( int ship ) {
 	static int			next[2], spray[2];
-	static const float	spots[5][3] = { { 90, 330, SHIP_GUN + 60 }, { 60, -100, SHIP_MAIN }, { -80, 250, SHIP_MAIN }, { 40, -480, SHIP_QUARTER }, { 0, 560, SHIP_FORE } };
+	static const float	spots[5][3] = { { 180, 660, SHIP_GUN + 90 }, { 120, -200, SHIP_MAIN }, { -160, 500, SHIP_MAIN }, { 80, -960, SHIP_QUARTER }, { 0, 1120, SHIP_FORE } };
 	vec3_t	at, v;
 	int		whole, i, n;
 
 	if ( !hullNum[ship] || bg_ships[ship].state == SHIP_LOST ) {
 		// bubbles, where it went
-		if ( bg_ships[ship].state == SHIP_LOST && bg_ships[ship].org[2] > -900 && cg.time > spray[ship] ) {
+		if ( bg_ships[ship].state == SHIP_LOST && bg_ships[ship].org[2] > -1300 && cg.time > spray[ship] ) {
 			spray[ship] = cg.time + 45;
-			OnShip( ship, crandom() * 170, crandom() * 640, 0, at );
+			OnShip( ship, crandom() * 340, crandom() * 1300, 0, at );
 			at[2] = 3;
 			VectorSet( v, crandom() * 30, -40, 25 + rand() % 50 );
 			Puff( rand() & 1 ? sh.splash : sh.puff, at, v, 14 + rand() % 22, 0.92f, 0.97f, 1, 0.7f, 900 );
@@ -988,12 +1338,12 @@ static void ShipSmoke( int ship ) {
 	if ( cg.time > spray[ship] && bg_ships[ship].org[2] > -SHIP_MAIN ) {
 		spray[ship] = cg.time + 70 + rand() % 60;
 		n = rand() & 1 ? 1 : -1;
-		OnShip( ship, n * ( 20 + rand() % 60 ), 745 - rand() % 50, 0, at );
+		OnShip( ship, n * ( 40 + rand() % 110 ), 1490 - rand() % 100, 0, at );
 		at[2] = 3;
 		VectorSet( v, ( ship ? -n : n ) * ( 40 + rand() % 50 ), -90, 60 + rand() % 60 );
 		Puff( rand() & 1 ? sh.splash : sh.puff, at, v, 13 + rand() % 14, 0.94f, 0.98f, 1, 0.6f, 800 );
 		if ( bg_ships[ship].state == SHIP_GOING ) {
-			OnShip( ship, crandom() * 200, crandom() * 700, 0, at );
+			OnShip( ship, crandom() * 400, crandom() * 1400, 0, at );
 			at[2] = 3;
 			VectorSet( v, crandom() * 30, -40, 40 + rand() % 60 );
 			Puff( sh.splash, at, v, 18 + rand() % 20, 0.92f, 0.97f, 1, 0.7f, 900 );
@@ -1053,6 +1403,8 @@ void CG_AddShips( void ) {
 		ShipSmoke( i );
 	}
 	Marks();
+	CG_AddSkeletons();
+	CG_AddKraken();
 	trap_S_AddLoopingSound( ENTITYNUM_WORLD, cg.refdef.vieworg, vec3_origin, sh.sea );
 	if ( cg.time > nextGull || cg.time < nextGull - 60000 ) {
 		if ( nextGull ) {
@@ -1078,6 +1430,10 @@ float CG_ShipSway( void ) {
 }
 
 // ------------------------------------------------------------ on the screen
+
+static void Prompt( int y, const char *text, float *colour ) {
+	CG_DrawStringExt( 320 - CG_DrawStrlen( text ) * 4, y, text, colour, qfalse, qtrue, 8, 14, 0 );
+}
 
 void CG_DrawShips( void ) {
 	int			i, whole, w, state;
@@ -1118,21 +1474,39 @@ void CG_DrawShips( void ) {
 			CG_DrawStringExt( i ? x : x + 120 - 63, 26, "SAIL HO!", colour, qtrue, qtrue, 7, 9, 0 );
 		}
 	}
-	if ( cg.snap->ps.stats[STAT_SHIPGUN] > 0 && cg.snap->ps.stats[STAT_HEALTH] > 0 ) {
-		int		age;
+	CG_DrawDeck();
+	CG_DrawKraken();
+	if ( cg.snap->ps.stats[STAT_HEALTH] <= 0 || cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR ) {
+		return;
+	}
+	if ( cg.snap->ps.stats[STAT_HELD] & HELD_SAIL ) {
+		VectorSet( colour, 0.55f, 0.48f, 0.37f );
+		colour[3] = 0.72f + 0.06f * sin( cg.time * 0.01f );
+		CG_FillRect( 0, 0, 640, 480, colour );
+		CG_DrawStringExt( 320 - 14 * 4, 300, "Under the sail!", colorWhite, qfalse, qtrue, 8, 14, 0 );
+	}
+	if ( cg.snap->ps.stats[STAT_HELD] & HELD_TENTACLE ) {
+		CG_DrawStringExt( 320 - 26 * 4, 300, "It has got you! Shoot at it!", colorRed, qfalse, qtrue, 8, 14, 0 );
+	}
+	if ( cg.snap->ps.stats[STAT_SHIPGUN] > 0 ) {
+		qboolean	in = cg.snap->ps.stats[STAT_HELD] & HELD_CANNON;
+		int			age;
 
 		cent = &cg_entities[cg.snap->ps.stats[STAT_SHIPGUN] - 1];
 		age = cg.time - cent->currentState.time;
 		if ( age >= SHIPGUN_RELOAD ) {
-			CG_DrawStringExt( 320 - 22 * 4, 300, "FIRE!  (attack button)", colorYellow, qfalse, qtrue, 8, 14, 0 );
+			Prompt( 300, in ? "ATTACK to fire yourself!" : "ATTACK to fire", colorYellow );
 		} else {
-			CG_DrawStringExt( 320 - 7 * 4, 298, "Loading", colorWhite, qfalse, qtrue, 8, 14, 0 );
+			Prompt( 298, "Loading", colorWhite );
 			CG_FillRect( 270, 316, 100, 5, back );
 			VectorSet( colour, 0.9f, 0.7f, 0.3f );
 			colour[3] = 0.9f;
 			CG_FillRect( 270, 316, age * 100.0f / SHIPGUN_RELOAD, 5, colour );
 		}
-	} else if ( cg.snap->ps.stats[STAT_ROPE] > 0 && cg.snap->ps.stats[STAT_HEALTH] > 0 ) {
-		CG_DrawStringExt( 320 - 15 * 4, 300, "JUMP to let go!", colorYellow, qfalse, qtrue, 8, 14, 0 );
+		Prompt( 324, in ? "SPACE to get out" : "SPACE to climb in", colorWhite );
+	} else if ( cg.snap->ps.stats[STAT_ROPE] > 0 ) {
+		Prompt( 300, "SPACE to let go", colorYellow );
+	} else if ( cg.time - ropeNear < 100 ) {
+		Prompt( 300, "SPACE to grab the rope", colorYellow );
 	}
 }

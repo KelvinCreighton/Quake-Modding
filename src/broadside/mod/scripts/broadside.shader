@@ -364,7 +364,7 @@ broadside/brassgun
 broadside/steel
 {
 	{
-		map textures/broadside/iron.tga
+		map textures/broadside/steel.tga
 		rgbGen lightingDiffuse
 	}
 	{
@@ -836,4 +836,251 @@ textures/broadside/nodrawns
 	surfaceparm trans
 	surfaceparm nomarks
 	surfaceparm nolightmap
+}
+
+// the second time around: other guns, the treasure map, the kraken
+broadside/smoketrail
+{
+	cull none
+	{
+		map textures/broadside/smoketrail.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+broadside/sail_a
+{
+	cull none
+	{
+		map textures/broadside/sail_a.tga
+		alphaFunc GE128
+		depthWrite
+		rgbGen vertex
+	}
+}
+
+broadside/sail_b
+{
+	cull none
+	{
+		map textures/broadside/sailskull_b.tga
+		alphaFunc GE128
+		depthWrite
+		rgbGen vertex
+	}
+}
+
+broadside/powder
+{
+	cull none
+	polygonOffset
+	{
+		map textures/broadside/powder.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+broadside/slime
+{
+	polygonOffset
+	{
+		clampmap textures/broadside/slime.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+broadside/cross
+{
+	cull none
+	polygonOffset
+	nopicmip
+	{
+		clampmap textures/broadside/cross.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+broadside/dot
+{
+	nopicmip
+	{
+		clampmap textures/broadside/dot.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+broadside/parchment
+{
+	nopicmip
+	{
+		clampmap textures/broadside/parchment.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+broadside/parchmentv
+{
+	cull none
+	nopicmip
+	{
+		clampmap textures/broadside/parchment.tga
+		alphaFunc GE128
+		depthWrite
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/darkwater
+{
+	cull none
+	{
+		clampmap textures/broadside/darkwater.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen identity
+		alphaGen vertex
+	}
+}
+
+broadside/krakeneye
+{
+	cull none
+	{
+		clampmap textures/broadside/krakeneye.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen vertex
+	}
+}
+
+broadside/tentacle
+{
+	{
+		map textures/broadside/tentacle.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/tentaclebig
+{
+	cull none
+	{
+		map textures/broadside/tentacle.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/sucker
+{
+	{
+		map textures/broadside/sucker.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/gullet
+{
+	cull none
+	{
+		map textures/broadside/gullet.tga
+		rgbGen lightingDiffuse
+		tcMod stretch sin 1 .02 0 .4
+	}
+}
+
+broadside/gulletv
+{
+	{
+		map textures/broadside/sucker.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/redbarrel
+{
+	{
+		map textures/broadside/redbarrel.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/redflat
+{
+	{
+		map textures/broadside/red.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/ragv
+{
+	{
+		map textures/broadside/sack.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/steelflat
+{
+	cull none
+	{
+		map textures/broadside/steel.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/oldbone
+{
+	{
+		map textures/broadside/oldbone.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/rag
+{
+	cull none
+	{
+		map textures/broadside/rag.tga
+		alphaFunc GE128
+		depthWrite
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/bandana
+{
+	cull none
+	{
+		map textures/broadside/bandana.tga
+		rgbGen lightingDiffuse
+	}
 }

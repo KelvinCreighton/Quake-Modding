@@ -105,6 +105,10 @@ void TossClientItems( gentity_t *self ) {
 		Drop_Item( self, item, 0 );
 	}
 
+	if ( weapon != WP_MAP ) {
+		G_TreasureDrop( self );		// broadside
+	}
+
 	// drop all the powerups if not in teamplay
 	if ( g_gametype.integer != GT_TEAM ) {
 		angle = 45;
@@ -319,7 +323,11 @@ char	*modNames[] = {
 	"MOD_HARPOON",
 	"MOD_KEG",
 	"MOD_CANNON",
-	"MOD_SHARK"
+	"MOD_SHARK",
+	"MOD_AXE",
+	"MOD_FLYING",
+	"MOD_KRAKEN",
+	"MOD_POWDER"
 };
 
 #ifdef MISSIONPACK

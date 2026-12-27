@@ -1761,6 +1761,19 @@ qboolean	CG_ShipEvent( centity_t *cent, int event, vec3_t position );
 void		CG_AddShips( void );
 float		CG_ShipSway( void );
 void		CG_DrawShips( void );
+void		CG_PirateGunSwing( const playerState_t *ps, centity_t *cent, refEntity_t *hand );
+void		CG_MusketTrail( const vec3_t start, const vec3_t end );
+qboolean	CG_ShipSail( centity_t *cent );
+#define GORE_PIRATE			1			// cg_gore.c: the ways to die here
+// cg_deck.c
+void		CG_Breakable( centity_t *cent );
+void		CG_Powder( centity_t *cent );
+void		CG_Signal( centity_t *cent );
+void		CG_Treasure( centity_t *cent );
+void		CG_MapLies( centity_t *cent );
+// cg_kraken.c
+void		CG_Tentacle( centity_t *cent );
+void		CG_KrakenMouth( centity_t *cent );
 extern	vmCvar_t	cg_shipSway;
 
 // broadside: cg_info.c, switching to a new version during a match

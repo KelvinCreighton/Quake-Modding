@@ -12,7 +12,7 @@ and a piece of sea that fits in goes up and down inside each of them: "flood" in
 bgShip_t	bg_ships[2];
 
 // y, half the width inside: RIB in maps/broadside.py
-static const float	rib[8][2] = { { -700, 128 }, { -560, 170 }, { -400, 180 }, { 380, 180 }, { 520, 158 }, { 620, 118 }, { 690, 64 }, { 720, 16 } };
+static const float	rib[8][2] = { { -1400, 256 }, { -1120, 340 }, { -800, 360 }, { 760, 360 }, { 1040, 316 }, { 1240, 236 }, { 1380, 128 }, { 1440, 32 } };
 
 float BG_ShipWidth( float y ) {
 	int		i;
@@ -54,7 +54,7 @@ int BG_ShipAt( const vec3_t p, float more ) {
 		return -1;
 	}
 	BG_ToShip( ship, p, v );
-	if ( v[1] < -720 - more || v[1] > 770 + more || v[2] < SHIP_KEEL - more || fabs( v[0] ) > BG_ShipWidth( v[1] ) + 20 + more ) {
+	if ( v[1] < SHIP_STERN - 40 - more || v[1] > SHIP_BOW + more || v[2] < SHIP_KEEL - more || fabs( v[0] ) > BG_ShipWidth( v[1] ) + SHIP_WALL + more ) {
 		return -1;
 	}
 	return ship;
@@ -73,7 +73,7 @@ int BG_ShipContents( const vec3_t p, int contents ) {
 		return contents;
 	}
 	BG_ToShip( ship, p, v );
-	if ( v[1] < -712 || v[1] > 736 || v[2] < SHIP_HOLD - 20 || v[2] > SHIP_MAIN || fabs( v[0] ) > BG_ShipWidth( v[1] ) + 8 ) {
+	if ( v[1] < SHIP_STERN - 24 || v[1] > SHIP_BOW - 68 || v[2] < SHIP_HOLD - 20 || v[2] > SHIP_MAIN || fabs( v[0] ) > BG_ShipWidth( v[1] ) + 16 ) {
 		return contents;
 	}
 	return p[2] < bg_ships[ship].flood ? contents : contents & ~CONTENTS_WATER;

@@ -256,14 +256,14 @@ static bind_t g_bindings[] =
 	{"+mlook", 			"mouse look",		ID_MOUSELOOK,	ANIM_IDLE,		'/',			-1,		-1, -1},
 	{"centerview", 		"center view",		ID_CENTERVIEW,	ANIM_IDLE,		K_END,			-1,		-1, -1},
 	{"+zoom", 			"zoom view",		ID_ZOOMVIEW,	ANIM_IDLE,		-1,				-1,		-1, -1},
-	{"weapon 1",		"gauntlet",			ID_WEAPON1,		ANIM_WEAPON1,	'1',			-1,		-1, -1},
+	{"weapon 1",		"hook hand",		ID_WEAPON1,		ANIM_WEAPON1,	'1',			-1,		-1, -1},
 	{"weapon 2",		"machinegun",		ID_WEAPON2,		ANIM_WEAPON2,	'2',			-1,		-1, -1},
-	{"weapon 3",		"shotgun",			ID_WEAPON3,		ANIM_WEAPON3,	'3',			-1,		-1, -1},
-	{"weapon 4",		"grenade launcher",	ID_WEAPON4,		ANIM_WEAPON4,	'4',			-1,		-1, -1},
-	{"weapon 5",		"rocket launcher",	ID_WEAPON5,		ANIM_WEAPON5,	'5',			-1,		-1, -1},
-	{"weapon 6",		"lightning",		ID_WEAPON6,		ANIM_WEAPON6,	'6',			-1,		-1, -1},
-	{"weapon 7",		"railgun",			ID_WEAPON7,		ANIM_WEAPON7,	'7',			-1,		-1, -1},
-	{"weapon 8",		"plasma gun",		ID_WEAPON8,		ANIM_WEAPON8,	'8',			-1,		-1, -1},
+	{"weapon 3",		"blunderbuss",		ID_WEAPON3,		ANIM_WEAPON3,	'3',			-1,		-1, -1},
+	{"weapon 4",		"boarding axe",	ID_WEAPON4,		ANIM_WEAPON4,	'4',			-1,		-1, -1},
+	{"weapon 5",		"hand cannon",		ID_WEAPON5,		ANIM_WEAPON5,	'5',			-1,		-1, -1},
+	{"weapon 6",		"signal flare",	ID_WEAPON6,		ANIM_WEAPON6,	'6',			-1,		-1, -1},
+	{"weapon 7",		"brass musket",	ID_WEAPON7,		ANIM_WEAPON7,	'7',			-1,		-1, -1},
+	{"weapon 8",		"treasure map",	ID_WEAPON8,		ANIM_WEAPON8,	'8',			-1,		-1, -1},
 	{"weapon 9",		"BFG",				ID_WEAPON9,		ANIM_WEAPON9,	'9',			-1,		-1, -1},
 	{"+attack", 		"attack",			ID_ATTACK,		ANIM_ATTACK,	K_CTRL,			-1,		-1, -1},
 	{"weapprev",		"prev weapon",		ID_WEAPPREV,	ANIM_IDLE,		'[',			-1,		-1, -1},
@@ -275,7 +275,7 @@ static bind_t g_bindings[] =
 	{"messagemode4", 	"chat - attacker",	ID_CHAT4,		ANIM_CHAT,		-1,				-1,		-1, -1},
 	{"togglemenu", 		"toggle menu",		ID_TOGGLEMENU,	ANIM_IDLE,		K_ESCAPE,		-1,		-1, -1},
 	// broadside
-	{"weapon 11",		"blunderbuss",		ID_WEAPON11,	ANIM_WEAPON11,	'g',			-1,		-1, -1},
+	{"weapon 11",		"-",				ID_WEAPON11,	ANIM_WEAPON11,	-1,			-1,		-1, -1},
 	{"weapon 12",		"harpoon",			ID_WEAPON12,	ANIM_WEAPON12,	'h',			-1,		-1, -1},
 	{"weapon 13",		"powder kegs",		ID_WEAPON13,	ANIM_WEAPON13,	'j',			-1,		-1, -1},
 	{(char*)NULL,		(char*)NULL,		0,				0,				-1,				-1,		-1,	-1},
@@ -323,8 +323,6 @@ static menucommon_s *g_weapons_controls[] = {
 	(menucommon_s *)&s_controls.lightning,   
 	(menucommon_s *)&s_controls.railgun,          
 	(menucommon_s *)&s_controls.plasma,           
-	(menucommon_s *)&s_controls.bfg,              
-	(menucommon_s *)&s_controls.blunderbuss,
 	(menucommon_s *)&s_controls.harpoon,
 	(menucommon_s *)&s_controls.kegs,
 	NULL,
@@ -1662,8 +1660,6 @@ static void Controls_MenuInit( void )
 	Menu_AddItem( &s_controls.menu, &s_controls.lightning );
 	Menu_AddItem( &s_controls.menu, &s_controls.railgun );
 	Menu_AddItem( &s_controls.menu, &s_controls.plasma );
-	Menu_AddItem( &s_controls.menu, &s_controls.bfg );
-	Menu_AddItem( &s_controls.menu, &s_controls.blunderbuss );
 	Menu_AddItem( &s_controls.menu, &s_controls.harpoon );
 	Menu_AddItem( &s_controls.menu, &s_controls.kegs );
 
@@ -1731,7 +1727,7 @@ void Controls_FirstBinds( void ) {
 	if ( trap_Cvar_VariableValue( "bs_bindsset" ) ) {
 		return;
 	}
-	for ( i = ID_WEAPON11; i <= ID_WEAPON13; i++ ) {
+	for ( i = ID_WEAPON12; i <= ID_WEAPON13; i++ ) {
 		Controls_GetKeyAssignment( g_bindings[i].command, twokeys );
 		if ( twokeys[0] != -1 ) {
 			continue;		// has a key already

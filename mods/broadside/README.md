@@ -12,31 +12,50 @@ To play: `./play.sh broadside +map broadside`
 - The more damage, the deeper a ship lies and the higher the water stands inside: first the hold,
   then the gun deck. It burns and smokes more and more.
 - At nothing left it goes down, and you have about 15 seconds to get off. Whoever did most of the
-  damage gets 2 points. Soon a **new ship** with another name sails in from behind.
+  damage gets 2 points. Soon a **new ship** with another name sails in from behind. In a busy match
+  a ship lasts about 3 to 5 minutes.
 
-## The ship's guns
+## Getting around
 
 | | How |
 |---|---|
-| **Cannons** (four below deck, one on the main deck, one at the back of each ship) | Stand behind one, look where it should shoot, and press attack. 3.5 seconds or so to load |
-| **Ropes** | Jump into one that hangs at the rail: it swings you to the other ship. Jump again to let go |
+| **Ropes** | Stand close to one at the rail and press **jump** to grab it: it swings you to the other ship. Jump again lets go |
+| **Cannons** (below deck, and on the upper decks) | Stand behind one, look where it should shoot, press attack. 3.5 seconds to load |
+| **Cannon yourself** | At a cannon, press **jump** to climb in. The dots show where you'll fly. Attack fires you. Whoever you hit bursts; otherwise you land there. Jump climbs out again |
 | **Nets** | Walk against them to climb: up from the sea, up the mast. Look down to climb down |
-| **Mortar** at the front | Step into it and it throws you onto the other ship |
-| **The brig**, deep below | The quad damage is in there. Whoever stands at the lever outside shuts the door for 7 seconds |
+| **The brig**, deep below | Body armor is in there. Whoever stands at the lever outside shuts the door for 7 seconds |
 | **The sea** | It carries you back past the ships. After 5 seconds the sharks come |
+| **Barrels and boxes** | They break. About one in three has health or ammo in it. The red ones blow up. They're back after 40 seconds |
 
-## The three new guns
+## The guns
 
 | Gun | Key | What it does | Where |
 |---|---|---|---|
-| **Blunderbuss** | G | A bucket of scrap: deadly close by. The pellets bounce off wood once. It kicks you back, so shoot at the floor to jump further | main deck |
-| **Harpoon** | H | On a line. Hits a player: hold attack to reel them in. Hits wood: it pulls you there | on the front deck |
-| **Powder Kegs** | J | Rolls along the deck and blows up after 2.4 seconds, or as soon as somebody shoots it. Floats. Very bad for ships | in the hold |
+| **Hook Hand** | 1 | You always have it. A hit steals the gun the other one holds (not the machinegun) | |
+| **Machinegun** | 2 | As ever | |
+| **Blunderbuss** | 3 | A bucket of scrap: deadly close by. The pellets bounce off wood once. It kicks you back | main deck, galley |
+| **Boarding Axe** | 4 | Very strong close by. Cuts ropes with people on them, three chops at a mast drop the sail on everybody below, best against tentacles | gun deck |
+| **Hand Cannon** | 5 | Shoots small cannonballs that blow up | captain's cabin |
+| **Signal Flare** | 6 | Red smoke marks a spot. 2 seconds later the guns of the other ship fire at it. A roof helps | at the wheel |
+| **Brass Musket** | 7 | One very strong shot, straight, that leaves a streak of smoke | crow's nest |
+| **Treasure Map** | 8 | See below | |
+| **Harpoon** | H | On a line. Hits a player: hold attack to reel them in. Hits wood: it pulls you there | front deck |
+| **Powder Kegs** | J | Rolls along the deck and blows up. Look down or crouch to put it there as a trap: it stays until it's shot. They leave a trail of powder that burns, and one keg sets off the next | hold |
 
 The keys are in **Setup → Controls → Shoot**, if you want others.
 
-The normal guns: **railgun in the crow's nest** (climb the net behind the big mast), rocket launcher
-and body armor in the captain's cabin, lightning gun up at the wheel, shotgun in the galley, grenade
-launcher on the gun deck, plasma gun in the hold. The mega health is at the end of the plank.
+## The treasure map
 
-For trying things out, in the console (key `~`): `g_shipCrew 0` = the crew doesn't shoot.
+There is only one, and it's the only way to get the **quad damage**. The first one turns up after
+about a minute, the next about a minute and a half after somebody used it. While you hold it you see
+a red X and how far it is, often on the other ship. Hold it near the X and the quad damage comes up
+out of the floor. You can switch to another gun and fight whenever you like. If you die, you drop it.
+
+## The kraken
+
+Every 4 to 5 minutes the water round one ship goes dark and bubbles. Then tentacles come up, slam
+onto the deck and grab people. **Cut off four within about 40 seconds** (the axe is best) and it
+leaves; those who did it get points. If not, a giant mouth pulls the whole ship under.
+
+For trying things out, in the console (key `~`): `g_shipCrew 0` = the crew doesn't shoot,
+`g_kraken 0` = no kraken (or the seconds between two visits).

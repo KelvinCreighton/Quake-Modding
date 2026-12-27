@@ -192,10 +192,10 @@ gitem_t	bg_itemlist[] =
 	{
 		"weapon_gauntlet", 
 		"sound/misc/w_pkup.wav",
-        { "models/weapons2/gauntlet/gauntlet.md3",
+        { "models/broadside/hookhand.md3",
 		NULL, NULL, NULL},
-/* icon */		"icons/iconw_gauntlet",
-/* pickup */	"Gauntlet",
+/* icon */		"icons/iconw_hook",
+/* pickup */	"Hook Hand",
 		0,
 		IT_WEAPON,
 		WP_GAUNTLET,
@@ -203,21 +203,6 @@ gitem_t	bg_itemlist[] =
 /* sounds */ ""
 	},
 
-/*QUAKED weapon_shotgun (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
-*/
-	{
-		"weapon_shotgun", 
-		"sound/misc/w_pkup.wav",
-        { "models/weapons2/shotgun/shotgun.md3", 
-		NULL, NULL, NULL},
-/* icon */		"icons/iconw_shotgun",
-/* pickup */	"Shotgun",
-		10,
-		IT_WEAPON,
-		WP_SHOTGUN,
-/* precache */ "",
-/* sounds */ ""
-	},
 
 /*QUAKED weapon_machinegun (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
 */
@@ -235,31 +220,16 @@ gitem_t	bg_itemlist[] =
 /* sounds */ ""
 	},
 
-/*QUAKED weapon_grenadelauncher (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
-*/
-	{
-		"weapon_grenadelauncher",
-		"sound/misc/w_pkup.wav",
-        { "models/weapons2/grenadel/grenadel.md3", 
-		NULL, NULL, NULL},
-/* icon */		"icons/iconw_grenade",
-/* pickup */	"Grenade Launcher",
-		10,
-		IT_WEAPON,
-		WP_GRENADE_LAUNCHER,
-/* precache */ "",
-/* sounds */ "sound/weapons/grenade/hgrenb1a.wav sound/weapons/grenade/hgrenb2a.wav"
-	},
 
 /*QUAKED weapon_rocketlauncher (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
 */
 	{
 		"weapon_rocketlauncher",
 		"sound/misc/w_pkup.wav",
-        { "models/weapons2/rocketl/rocketl.md3", 
+        { "models/broadside/handcannon.md3", 
 		NULL, NULL, NULL},
-/* icon */		"icons/iconw_rocket",
-/* pickup */	"Rocket Launcher",
+/* icon */		"icons/iconw_handcannon",
+/* pickup */	"Hand Cannon",
 		10,
 		IT_WEAPON,
 		WP_ROCKET_LAUNCHER,
@@ -267,31 +237,16 @@ gitem_t	bg_itemlist[] =
 /* sounds */ ""
 	},
 
-/*QUAKED weapon_lightning (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
-*/
-	{
-		"weapon_lightning", 
-		"sound/misc/w_pkup.wav",
-        { "models/weapons2/lightning/lightning.md3", 
-		NULL, NULL, NULL},
-/* icon */		"icons/iconw_lightning",
-/* pickup */	"Lightning Gun",
-		100,
-		IT_WEAPON,
-		WP_LIGHTNING,
-/* precache */ "",
-/* sounds */ ""
-	},
 
 /*QUAKED weapon_railgun (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
 */
 	{
 		"weapon_railgun", 
 		"sound/misc/w_pkup.wav",
-        { "models/weapons2/railgun/railgun.md3", 
+        { "models/broadside/musket.md3", 
 		NULL, NULL, NULL},
-/* icon */		"icons/iconw_railgun",
-/* pickup */	"Railgun",
+/* icon */		"icons/iconw_musket",
+/* pickup */	"Brass Musket",
 		10,
 		IT_WEAPON,
 		WP_RAILGUN,
@@ -299,21 +254,6 @@ gitem_t	bg_itemlist[] =
 /* sounds */ ""
 	},
 
-/*QUAKED weapon_plasmagun (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
-*/
-	{
-		"weapon_plasmagun", 
-		"sound/misc/w_pkup.wav",
-        { "models/weapons2/plasma/plasma.md3", 
-		NULL, NULL, NULL},
-/* icon */		"icons/iconw_plasma",
-/* pickup */	"Plasma Gun",
-		50,
-		IT_WEAPON,
-		WP_PLASMAGUN,
-/* precache */ "",
-/* sounds */ ""
-	},
 
 /*QUAKED weapon_bfg (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
 */
@@ -398,6 +338,74 @@ broadside
 /* sounds */ ""
 	},
 
+/*QUAKED weapon_axe (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"weapon_axe",
+		"sound/misc/w_pkup.wav",
+        { "models/broadside/axe.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_axe",
+/* pickup */	"Boarding Axe",
+		0,
+		IT_WEAPON,
+		WP_AXE,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED weapon_flare (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"weapon_flare",
+		"sound/misc/w_pkup.wav",
+        { "models/broadside/flaregun.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_flare",
+/* pickup */	"Signal Flare",
+		FLARE_AMMO,
+		IT_WEAPON,
+		WP_FLARE,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED weapon_map (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"weapon_map",
+		"sound/misc/w_pkup.wav",
+        { "models/broadside/map.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_map",
+/* pickup */	"Treasure Map",
+		0,
+		IT_WEAPON,
+		WP_MAP,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED ammo_flare (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"ammo_flare",
+		"sound/misc/am_pkup.wav",
+        { "models/broadside/ammo_flare.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_flare",
+/* pickup */	"Flares",
+		FLARE_AMMO,
+		IT_AMMO,
+		WP_FLARE,
+/* precache */ "",
+/* sounds */ ""
+	},
+
 /*QUAKED ammo_blunderbuss (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
 broadside
 */
@@ -453,21 +461,6 @@ broadside
 	// AMMO ITEMS
 	//
 
-/*QUAKED ammo_shells (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
-*/
-	{
-		"ammo_shells",
-		"sound/misc/am_pkup.wav",
-        { "models/powerups/ammo/shotgunam.md3", 
-		NULL, NULL, NULL},
-/* icon */		"icons/icona_shotgun",
-/* pickup */	"Shells",
-		10,
-		IT_AMMO,
-		WP_SHOTGUN,
-/* precache */ "",
-/* sounds */ ""
-	},
 
 /*QUAKED ammo_bullets (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
 */
@@ -485,63 +478,18 @@ broadside
 /* sounds */ ""
 	},
 
-/*QUAKED ammo_grenades (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
-*/
-	{
-		"ammo_grenades",
-		"sound/misc/am_pkup.wav",
-        { "models/powerups/ammo/grenadeam.md3", 
-		NULL, NULL, NULL},
-/* icon */		"icons/icona_grenade",
-/* pickup */	"Grenades",
-		5,
-		IT_AMMO,
-		WP_GRENADE_LAUNCHER,
-/* precache */ "",
-/* sounds */ ""
-	},
 
-/*QUAKED ammo_cells (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
-*/
-	{
-		"ammo_cells",
-		"sound/misc/am_pkup.wav",
-        { "models/powerups/ammo/plasmaam.md3", 
-		NULL, NULL, NULL},
-/* icon */		"icons/icona_plasma",
-/* pickup */	"Cells",
-		30,
-		IT_AMMO,
-		WP_PLASMAGUN,
-/* precache */ "",
-/* sounds */ ""
-	},
 
-/*QUAKED ammo_lightning (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
-*/
-	{
-		"ammo_lightning",
-		"sound/misc/am_pkup.wav",
-        { "models/powerups/ammo/lightningam.md3", 
-		NULL, NULL, NULL},
-/* icon */		"icons/icona_lightning",
-/* pickup */	"Lightning",
-		60,
-		IT_AMMO,
-		WP_LIGHTNING,
-/* precache */ "",
-/* sounds */ ""
-	},
 
 /*QUAKED ammo_rockets (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
 */
 	{
 		"ammo_rockets",
 		"sound/misc/am_pkup.wav",
-        { "models/powerups/ammo/rocketam.md3", 
+        { "models/broadside/ammo_balls.md3", 
 		NULL, NULL, NULL},
-/* icon */		"icons/icona_rocket",
-/* pickup */	"Rockets",
+/* icon */		"icons/iconw_handcannon",
+/* pickup */	"Cannonballs",
 		5,
 		IT_AMMO,
 		WP_ROCKET_LAUNCHER,
@@ -554,10 +502,10 @@ broadside
 	{
 		"ammo_slugs",
 		"sound/misc/am_pkup.wav",
-        { "models/powerups/ammo/railgunam.md3", 
+        { "models/broadside/ammo_musket.md3", 
 		NULL, NULL, NULL},
-/* icon */		"icons/icona_railgun",
-/* pickup */	"Slugs",
+/* icon */		"icons/iconw_musket",
+/* pickup */	"Musket Balls",
 		10,
 		IT_AMMO,
 		WP_RAILGUN,
@@ -1509,7 +1457,16 @@ char *eventnames[] = {
 	"EV_KEG_BLAST",
 	"EV_BITE",
 	"EV_SHIP_DOWN",
-	"EV_SHIP_NEW"
+	"EV_SHIP_NEW",
+	"EV_AXE",
+	"EV_STOLEN",
+	"EV_BREAK",
+	"EV_FLARE",
+	"EV_TREASURE",
+	"EV_SAIL",
+	"EV_KRAKEN",
+	"EV_TENTACLE",
+	"EV_FLYING"
 };
 
 /*

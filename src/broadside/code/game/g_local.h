@@ -314,6 +314,13 @@ struct gclient_s {
 	// broadside
 	gentity_t	*rope;				// g_ships.c: you hang on this
 	int			ropeSide, ropeNext;	// which way you swing, when you can grab the next
+	gentity_t	*cannon;			// you sit in it
+	int			spaceTime;			// when jump was pressed
+	qboolean	spaceHeld;
+	int			flyUntil, softUntil;	// out of a cannon; no fall damage until then
+	int			sailUntil;			// under a sail
+	int			powderTime;			// burnt by powder last
+	gentity_t	*tentacle;			// has got you
 	int			fireLatch;			// the fire button came up since your last shot with a ship's gun
 	gentity_t	*harpoon;			// g_pirateguns.c
 	int			lineStart;
@@ -569,6 +576,30 @@ gentity_t *G_ShipGunFor( gentity_t *player, vec3_t stand );
 qboolean G_ShipGunTaken( const vec3_t at );
 qboolean G_ShipRopeFree( const vec3_t p );
 float G_ShipWhole( int ship );
+qboolean G_ShipsCutRope( const vec3_t at, gentity_t *by );
+qboolean G_ShipsChop( const vec3_t at, gentity_t *by );
+void G_ShipsAnswer( const vec3_t at, gentity_t *by, int num );
+void G_ShipEaten( int ship );
+void G_ShipSay( const char *text );
+const char *G_ShipName( int ship );
+gentity_t *G_ShipSpawnOn( const vec3_t at, int ship, const char *classname, int eType );
+// g_deck.c
+void SP_misc_breakable( gentity_t *ent );
+void SP_info_treasure( gentity_t *ent );
+void G_DeckClear( void );
+void G_DeckFrame( void );
+void G_DeckHide( gentity_t *ent, qboolean hide );
+void G_DeckBlast( const vec3_t at, float radius, gentity_t *attacker );
+void G_DeckPowder( gentity_t *keg, const vec3_t a, const vec3_t b, qboolean lit );
+void G_DeckPrecache( void );
+void G_TreasureDrop( gentity_t *ent );
+qboolean G_TreasureSpot( vec3_t out );
+qboolean G_DeckCommand( const char *cmd );
+// g_kraken.c
+void G_KrakenClear( void );
+void G_KrakenFrame( void );
+gentity_t *G_KrakenNear( const vec3_t at, float range, vec3_t aim );
+qboolean G_KrakenCommand( const char *cmd );
 void G_ShipsThrown( gentity_t *targ, gentity_t *attacker );
 // g_pirateguns.c
 void Weapon_Blunder_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
@@ -577,6 +608,10 @@ void Weapon_Keg_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
 qboolean G_PirateImpact( gentity_t *shot, trace_t *tr );
 void G_HarpoonFrame( gentity_t *ent );
 void G_HarpoonFree( gentity_t *ent );
+qboolean G_HookSteal( gentity_t *ent, gentity_t *from );
+void Weapon_Axe_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
+void Weapon_Flare_Fire( gentity_t *ent, vec3_t start, vec3_t dir );
+void G_KegLight( gentity_t *keg, gentity_t *by, int msec );
 void G_KegBlast( gentity_t *keg );
 void G_KegFrame( gentity_t *keg );
 void G_PirateGunsPrecache( void );
@@ -776,6 +811,7 @@ extern	gentity_t		g_entities[MAX_GENTITIES];
 
 #define	FOFS(x) ((size_t)&(((gentity_t *)0)->x))
 
+extern	vmCvar_t	g_kraken;
 extern	vmCvar_t	g_gametype;
 extern	vmCvar_t	g_shipCrew;
 extern	vmCvar_t	g_dedicated;

@@ -201,6 +201,8 @@ spawn_t	spawns[] = {
 	{"misc_shiprope", SP_misc_shiprope},
 	{"misc_shipgun", SP_misc_shipgun},
 	{"info_nodes", SP_info_nodes},
+	{"misc_breakable", SP_misc_breakable},
+	{"info_treasure", SP_info_treasure},
 	{"func_pendulum", SP_func_pendulum},
 	{"func_train", SP_func_train},
 	{"func_group", SP_info_null},

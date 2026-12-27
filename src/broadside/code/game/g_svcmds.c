@@ -458,7 +458,7 @@ qboolean	ConsoleCommand( void ) {
 		return qtrue;
 	}
 
-	if ( G_ShipsCommand( cmd ) ) {	// broadside
+	if ( G_ShipsCommand( cmd ) || G_DeckCommand( cmd ) || G_KrakenCommand( cmd ) ) {	// broadside
 		return qtrue;
 	}
 	// broadside: see g_live.c

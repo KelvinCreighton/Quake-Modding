@@ -242,6 +242,9 @@ static void CG_Item( centity_t *cent ) {
 	if ( !es->modelindex || ( es->eFlags & EF_NODRAW ) ) {
 		return;
 	}
+	if ( bg_itemlist[es->modelindex].giType == IT_WEAPON && bg_itemlist[es->modelindex].giTag == WP_MAP ) {		// broadside
+		CG_MapLies( cent );
+	}
 
 	item = &bg_itemlist[ es->modelindex ];
 	if ( cg_simpleItems.integer && item->giType != IT_TEAM ) {
@@ -472,15 +475,6 @@ static void CG_Missile( centity_t *cent ) {
 	VectorCopy( cent->lerpOrigin, ent.origin);
 	VectorCopy( cent->lerpOrigin, ent.oldorigin);
 
-	if ( cent->currentState.weapon == WP_PLASMAGUN ) {
-		ent.reType = RT_SPRITE;
-		ent.radius = 16;
-		ent.rotation = 0;
-		ent.customShader = cgs.media.plasmaBallShader;
-		trap_R_AddRefEntityToScene( &ent );
-		return;
-	}
-
 	// flicker between two skins
 	ent.skinNum = cg.clientFrame & 1;
 	ent.hModel = weapon->missileModel;
@@ -577,6 +571,10 @@ static void CG_Mover( centity_t *cent ) {
 	entityState_t		*s1;
 
 	s1 = &cent->currentState;
+
+	if ( CG_ShipSail( cent ) ) {		// broadside: it lies on the deck
+		return;
+	}
 
 	// create the render entity
 	memset (&ent, 0, sizeof(ent));
@@ -1050,6 +1048,24 @@ static void CG_AddCEntity( centity_t *cent ) {
 		break;
 	case ET_SHARK:
 		CG_Shark( cent );
+		break;
+	case ET_BREAKABLE:
+		CG_Breakable( cent );
+		break;
+	case ET_POWDER:
+		CG_Powder( cent );
+		break;
+	case ET_SIGNAL:
+		CG_Signal( cent );
+		break;
+	case ET_TREASURE:
+		CG_Treasure( cent );
+		break;
+	case ET_TENTACLE:
+		CG_Tentacle( cent );
+		break;
+	case ET_MOUTH:
+		CG_KrakenMouth( cent );
 		break;
 	case ET_TEAM:
 		CG_TeamBase( cent );

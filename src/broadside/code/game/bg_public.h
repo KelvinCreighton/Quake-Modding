@@ -192,14 +192,18 @@ typedef struct {
 } pmove_t;
 
 // broadside: the ships (bg_ships.c, g_ships.c). The heights are those of maps/broadside.py
-#define SHIP_GAP			400		// the middle of each ship from x = 0
-#define SHIP_KEEL			-152
-#define SHIP_HOLD			-120
-#define SHIP_GUN			24
-#define SHIP_MAIN			168
-#define SHIP_QUARTER		304
-#define SHIP_FORE			264
-#define SHIP_NEST			648
+#define SHIP_GAP			600		// the middle of each ship from x = 0
+#define SHIP_KEEL			-228
+#define SHIP_HOLD			-180
+#define SHIP_GUN			36
+#define SHIP_MAIN			252
+#define SHIP_QUARTER		456
+#define SHIP_FORE			396
+#define SHIP_NEST			972
+#define SHIP_STERN			-1400	// y of its two ends
+#define SHIP_BOW			1540
+#define SHIP_SIDE			360		// half the width inside, in the middle
+#define SHIP_WALL			40
 
 #define SHIP_AFLOAT			0
 #define SHIP_GOING			1		// too much: down it goes
@@ -226,7 +230,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define PART_PANEL			3
 #define PART_GATE			4
 #define PART_LEVER			5
-#define PART_MORTAR			6
+#define PART_SAIL			6		// s.time = when it came down
 
 #define TR_SAIL				6		// a trajectory: comes from trBase + trDelta, slower and slower, and stops at trBase
 
@@ -243,17 +247,67 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define MISSILE_BALL		77		// s.generic1 of such an ET_MISSILE
 
 // the ropes
-#define ROPE_LENGTH			406
-#define ROPE_HOME_X			172		// where the free end waits, in the numbers of its ship
+#define ROPE_LENGTH			462
+#define ROPE_HOME_X			340		// where the free end waits, in the numbers of its ship
 #define ROPE_HOME_Z			( SHIP_MAIN + 60 )
-#define ROPE_GRAB			46
+#define ROPE_GRAB			76
 #define ROPE_BACK			2600	// ms until it's home again after somebody let go
+#define ROPE_CUT			9000	// ... after somebody cut it
 #define SWING_SPEED			640
 #define SWING_ACCEL			420
 #define SWING_TUG			400
-#define CLIMB_SPEED			250
+#define CLIMB_SPEED			280
+
+// things that break (g_deck.c)
+#define BREAK_BARREL		0
+#define BREAK_CRATE			1
+#define BREAK_RED			2		// powder
+
+// the kraken (g_kraken.c). ET_TENTACLE: origin = where it comes out of the sea, angles2[0] = its height over the
+// main deck, generic1 = ship + 2 * number, frame = TENT_*, time = since when, origin2 = what it reaches for, time2 = health %
+#define KRAKEN_COMES		0		// generic1 of EV_KRAKEN
+#define KRAKEN_GRIPS		1
+#define KRAKEN_LEAVES		2
+#define KRAKEN_EATS			3
+#define KRAKEN_WARNS		6000	// ms
+#define KRAKEN_TENTACLES	6
+#define TENT_RISES			0
+#define TENT_SWAYS			1
+#define TENT_AIMS			2		// raised over origin2
+#define TENT_HITS			3
+#define TENT_HOLDS			4		// otherEntityNum = somebody, at origin2
+#define TENT_LEAVES			5
+#define TENT_AIM_TIME		850
+
+// what has got you (STAT_HELD)
+#define HELD_CANNON			1		// you sit in a gun of the ship, and are the ball
+#define HELD_TENTACLE		2
+#define HELD_SAIL			4		// under a sail that came down
+#define FLY_SPEED			1150	// out of the gun
+#define FLY_UP				62		// so steep at most
+#define FLY_LIFT			13		// higher than you look, so that what you look at is about where you land
+#define FLY_FROM			140		// this far in front of the gun you start
+
+#define SAIL_FALLS			700		// ms
+#define SAIL_LIES			4200	// until it's gone
+#define SAIL_BACK			40000	// until there's a new one
+#define SAIL_REACH_X		350
+#define SAIL_REACH_Y		170
 
 // broadside: the guns (g_pirateguns.c)
+#define HOOK_FIRE_TIME		500
+#define AXE_FIRE_TIME		650
+#define AXE_REACH			92
+#define AXE_DAMAGE			85
+#define FLARE_AMMO			3
+#define FLARE_FIRE_TIME		1400
+#define FLARE_SPEED			1300
+#define FLARE_GRAVITY		500
+#define FLARE_WAIT			2000	// ms until the guns answer
+#define FLARE_BALLS			5
+#define FLARE_DAMAGE		95
+#define MAP_REACH			100		// so close to the X, with the map in your hands
+#define POWDER_BURNS		650		// ms, one heap of it
 #define BLUNDER_AMMO		8
 #define BLUNDER_FIRE_TIME	1100
 #define BLUNDER_PELLETS		14
@@ -272,6 +326,8 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define KEG_FIRE_TIME		1200
 #define KEG_SPEED			620
 #define KEG_FUSE			2400
+#define KEG_LIT				900		// a keg that stood there, when something lights it
+#define KEG_STANDS			90000
 #define KEG_DAMAGE			130
 #define KEG_RADIUS			200
 
@@ -297,7 +353,8 @@ typedef enum {
 	STAT_MAX_HEALTH,					// health / armor limit, changeable by handicap
 	STAT_ROPE,						// broadside: you hang on a rope, this long
 	STAT_SHIPGUN,					// broadside: the ship's gun you stand at, entity number + 1
-	STAT_LINE						// broadside: your harpoon is out: 1 = flying, 2 = stuck, 3 = in somebody
+	STAT_LINE,						// broadside: your harpoon is out: 1 = flying, 2 = stuck, 3 = in somebody
+	STAT_HELD						// broadside: HELD_*
 } statIndex_t;
 
 
@@ -407,8 +464,12 @@ typedef enum {
 	WP_CHAINGUN,
 #endif
 
-	WP_BLUNDER = 11,	// broadside: blunderbuss
-	WP_HARPOON,
+	// broadside: these took the places (and keys) of guns that aren't here
+	WP_BLUNDER = WP_SHOTGUN,
+	WP_AXE = WP_GRENADE_LAUNCHER,
+	WP_FLARE = WP_LIGHTNING,
+	WP_MAP = WP_PLASMAGUN,			// the treasure map: you hold it to read it
+	WP_HARPOON = 12,
 	WP_KEG,				// powder kegs
 
 	WP_NUM_WEAPONS
@@ -549,7 +610,16 @@ typedef enum {
 	EV_KEG_BLAST,
 	EV_BITE,
 	EV_SHIP_DOWN,			// generic1 = ship
-	EV_SHIP_NEW
+	EV_SHIP_NEW,
+	EV_AXE,					// generic1: 0 = wood, 1 = somebody, 2 = a rope, 3 = a tentacle
+	EV_STOLEN,				// a hook took a gun. eventParm = weapon, otherEntityNum = who has it now, otherEntityNum2 = who had it
+	EV_BREAK,				// generic1 = kind of ET_BREAKABLE
+	EV_FLARE,				// a signal lands
+	EV_TREASURE,
+	EV_SAIL,				// one comes down
+	EV_KRAKEN,				// generic1 = KRAKEN_*
+	EV_TENTACLE,			// generic1: 0 = comes up, 1 = hits the deck, 2 = grabs, 3 = is cut off
+	EV_FLYING				// somebody was fired out of a cannon
 
 } entity_event_t;
 
@@ -707,7 +777,11 @@ typedef enum {
 	MOD_HARPOON,
 	MOD_KEG,
 	MOD_CANNON,
-	MOD_SHARK
+	MOD_SHARK,
+	MOD_AXE,
+	MOD_FLYING,				// hit by a player from a cannon
+	MOD_KRAKEN,
+	MOD_POWDER
 } meansOfDeath_t;
 
 
@@ -797,6 +871,12 @@ typedef enum {
 	ET_SHIPROPE,			// otherEntityNum = who hangs on it, time = when they let go, origin2 = where the end was then
 	ET_HARPOON,				// stuck in something. otherEntityNum = whose, otherEntityNum2 = in whom
 	ET_SHARK,
+	ET_BREAKABLE,			// generic1 = BREAK_*, frame = 1: broken
+	ET_POWDER,				// on the deck, from origin to origin2. time2 = burns since then
+	ET_SIGNAL,				// red smoke. time = since when
+	ET_TREASURE,			// the X (only whoever has the map gets it)
+	ET_TENTACLE,			// see g_kraken.c
+	ET_MOUTH,
 
 	ET_EVENTS				// any of the EV_* events can be added freestanding
 							// by setting eType to ET_EVENTS + eventNum

@@ -3,8 +3,8 @@ broadside: how the bots get around.
 
 Quake 3's own way (.aas) doesn't know floors that go up and down, and ropes even less. So the bots
 get a net of places from the map (info_nodes, made by broadside.py), that goes with the ships.
-Where to go, who to shoot at and where to aim is decided here too. They climb, swing across, use
-the mortar, fire the ship's guns, and leave a ship that sinks. (From zerog/code/game/g_gravbot.c)
+Where to go, who to shoot at and where to aim is decided here too. They climb, swing across,
+fire the ship's guns, follow a treasure map, fight the kraken, and leave a ship that sinks. (From zerog/code/game/g_gravbot.c)
 */
 #include "g_local.h"
 #include "../botlib/botlib.h"
@@ -21,20 +21,20 @@ the mortar, fire the ship's guns, and leave a ship that sinks. (From zerog/code/
 #include "chars.h"
 #include "inv.h"
 
-#define MAX_NODES		1000
+#define MAX_NODES		1500
 #define MAX_NODE_LINKS	10
-#define PATH_LENGTH		96
-#define NODE_REACH		100
+#define PATH_LENGTH		128
+#define NODE_REACH		170
 
 #define NODE_CLIMB		1		// "to" is on top
 #define NODE_DROP		2		// step off, "to" is below
 #define NODE_ROPE		3		// "to" is on the other ship
-#define NODE_MORTAR		4
 #define NODE_GUN		5		// (walk as well)
 #define NODE_WATER		6		// in the sea, below a net
 
 #define GOAL_PLACE		0
 #define GOAL_GUN		-1
+#define GOAL_TREASURE	-2
 
 typedef struct {
 	vec3_t	p;				// when the ship is where it belongs
@@ -56,7 +56,7 @@ typedef struct {
 	int			strafeNode, strafeUntil, noStrafe;
 	vec3_t		err, lastPos;
 	int			stuckCheck, stuck;
-	int			shots, ropes, climbs, mortars;		// for the tests
+	int			shots, ropes, climbs;		// for the tests
 } shipBot_t;
 
 static node_t		nodes[MAX_NODES];
@@ -65,7 +65,7 @@ static shipBot_t	bots[MAX_CLIENTS];
 static int			from[MAX_NODES], hops[MAX_NODES], queue[MAX_NODES];
 
 /*QUAKED info_nodes (.3 .3 1) (-8 -8 -8) (8 8 8)
-"nodes"	places for the bots: x y z ship kind, and for kind 1, 2, 3, 4 and 6 also the x y z where it takes you
+"nodes"	places for the bots: x y z ship kind, and for kind 1, 2, 3 and 6 also the x y z where it takes you
 */
 void SP_info_nodes( gentity_t *ent ) {
 	char	*s;
@@ -115,7 +115,7 @@ static qboolean Walkable( const node_t *a, const node_t *b ) {
 	int			i;
 
 	VectorSubtract( b->p, a->p, d );
-	if ( fabs( d[0] ) > NODE_REACH || fabs( d[1] ) > NODE_REACH || fabs( d[2] ) > 60 || VectorLength( d ) > NODE_REACH
+	if ( fabs( d[0] ) > NODE_REACH || fabs( d[1] ) > NODE_REACH || fabs( d[2] ) > 84 || VectorLength( d ) > NODE_REACH
 		|| a->kind == NODE_WATER || b->kind == NODE_WATER ) {
 		return qfalse;
 	}
@@ -128,7 +128,7 @@ static qboolean Walkable( const node_t *a, const node_t *b ) {
 	for ( i = 1 ; i < 8 ; i++ ) {
 		VectorMA( a->p, i / 8.0f, d, p );
 		VectorCopy( p, end );
-		end[2] -= 52;
+		end[2] -= 62;
 		trap_Trace( &tr, p, NULL, NULL, end, ENTITYNUM_NONE, MASK_PLAYERSOLID );
 		if ( tr.fraction == 1 ) {
 			return qfalse;
@@ -321,9 +321,9 @@ static float Worth( gentity_t *self, gentity_t *it ) {
 	switch ( item->giType ) {
 	case IT_WEAPON:
 		if ( cl->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) {
-			return cl->ps.ammo[w] < 5 ? 35 : 4;
+			return cl->ps.ammo[w] >= 0 && cl->ps.ammo[w] < 5 ? 35 : 4;
 		}
-		return ( w == WP_ROCKET_LAUNCHER || w == WP_LIGHTNING || w == WP_PLASMAGUN || w == WP_RAILGUN ? 95 : 80 )
+		return ( w == WP_MAP ? 150 : w == WP_ROCKET_LAUNCHER || w == WP_AXE || w == WP_RAILGUN ? 95 : 80 )
 			* ( cl->ps.stats[STAT_WEAPONS] >> WP_SHOTGUN ? 1 : 2.5f );
 	case IT_AMMO:
 		return ( cl->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) && cl->ps.ammo[w] < 12 ? 32 : 2;
@@ -386,7 +386,7 @@ static void Plan( gentity_t *self, shipBot_t *b, gentity_t *enemy ) {
 		if ( w <= 0 ) {
 			continue;
 		}
-		n = NearNode( it->r.currentOrigin, 130, qfalse, 0 );
+		n = NearNode( it->r.currentOrigin, 170, qfalse, 0 );
 		if ( n < 0 || hops[n] < 0 || bg_ships[nodes[n].ship].state != SHIP_AFLOAT ) {
 			continue;
 		}
@@ -398,6 +398,31 @@ static void Plan( gentity_t *self, shipBot_t *b, gentity_t *enemy ) {
 			bestWorth = w;
 			best = n;
 			bestEnt = i;
+		}
+	}
+	// where the treasure is
+	if ( ( cl->ps.stats[STAT_WEAPONS] & ( 1 << WP_MAP ) ) && G_TreasureSpot( at ) ) {
+		at[2] += 24;
+		n = NearNode( at, 220, qfalse, 0 );
+		if ( n >= 0 && hops[n] >= 0 ) {
+			w = 420.0f / ( hops[n] + 4 );
+			if ( w > bestWorth ) {
+				bestWorth = w;
+				best = n;
+				bestEnt = GOAL_TREASURE;
+			}
+		}
+	}
+	// the kraken: up on deck, near a tentacle
+	if ( G_KrakenNear( cl->ps.origin, 3000, at ) ) {
+		at[0] += ( at[0] > ( at[0] > 0 ? SHIP_GAP : -SHIP_GAP ) ) ? -170 : 170;
+		at[2] -= 96;
+		n = NearNode( at, 260, qfalse, 0 );
+		if ( n >= 0 && hops[n] >= 0 && 150.0f / ( hops[n] + 4 ) > bestWorth ) {
+			bestWorth = 150.0f / ( hops[n] + 4 );
+			best = n;
+			bestEnt = GOAL_PLACE;
+			b->nextPlan = level.time + 2000;
 		}
 	}
 	// one of the ship's guns?
@@ -493,9 +518,8 @@ static gentity_t *FindEnemy( gentity_t *self, shipBot_t *b ) {
 static float ShotSpeed( int weapon ) {
 	switch ( weapon ) {
 	case WP_ROCKET_LAUNCHER:	return 900;
-	case WP_PLASMAGUN:			return 2000;
 	case WP_BFG:				return 2000;
-	case WP_GRENADE_LAUNCHER:	return 700;
+	case WP_FLARE:				return FLARE_SPEED;
 	case WP_HARPOON:			return HARPOON_SPEED;
 	case WP_KEG:				return KEG_SPEED;
 	default:					return 0;
@@ -520,12 +544,10 @@ static int BestGun( bot_state_t *bs, float dist ) {
 	} guns[] = {
 		{ WP_GAUNTLET, 0, 60, 12 },
 		{ WP_MACHINEGUN, 0, 4000, 20 },
-		{ WP_SHOTGUN, 0, 420, 60 },
-		{ WP_GRENADE_LAUNCHER, 180, 550, 35 },
+		{ WP_AXE, 0, 95, 95 },
 		{ WP_ROCKET_LAUNCHER, 130, 1000, 80 },
-		{ WP_LIGHTNING, 0, 700, 78 },
+		{ WP_FLARE, 380, 1500, 58 },
 		{ WP_RAILGUN, 250, 8000, 82 },
-		{ WP_PLASMAGUN, 60, 900, 68 },
 		{ WP_BLUNDER, 0, 380, 80 },
 		{ WP_HARPOON, 180, 950, 66 },
 		{ WP_KEG, 220, 560, 62 } };
@@ -575,8 +597,8 @@ static void Fight( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t *en
 		if ( weapon == WP_ROCKET_LAUNCHER && enemy->client->ps.groundEntityNum != ENTITYNUM_NONE && skill > 0.4f ) {
 			at[2] -= 18;
 		}
-		if ( weapon == WP_GRENADE_LAUNCHER || weapon == WP_KEG ) {
-			at[2] += 0.5f * 800 * ( dist / speed ) * ( dist / speed ) * ( weapon == WP_KEG ? 0.35f : 0.7f );
+		if ( weapon == WP_FLARE || weapon == WP_KEG ) {
+			at[2] += 0.5f * ( weapon == WP_KEG ? 280 : FLARE_GRAVITY ) * ( dist / speed ) * ( dist / speed );
 		}
 	} else {
 		at[2] += 8;
@@ -595,10 +617,10 @@ static void Fight( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t *en
 	if ( level.time - b->enemySeen < 150 + 650 * ( 1 - skill ) || self->client->ps.weaponstate == WEAPON_RAISING || self->client->ps.stats[STAT_LINE] ) {
 		return;
 	}
-	if ( ( weapon == WP_ROCKET_LAUNCHER || weapon == WP_KEG || weapon == WP_GRENADE_LAUNCHER ) && dist < 130 ) {
+	if ( ( weapon == WP_ROCKET_LAUNCHER || weapon == WP_KEG || weapon == WP_FLARE ) && dist < 130 ) {
 		return;
 	}
-	if ( weapon == WP_GAUNTLET && dist > 70 ) {
+	if ( ( weapon == WP_GAUNTLET && dist > 80 ) || ( weapon == WP_AXE && dist > 110 ) || weapon == WP_MAP ) {
 		return;
 	}
 	VectorSubtract( at, eye, d );
@@ -619,8 +641,8 @@ static void Fight( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t *en
 char *G_ShipBotSays( int client ) {
 	shipBot_t	*b = &bots[client];
 
-	return va( "BOT enemy %i goal %i to %i step %i/%i ride %i shots %i ropes %i climbs %i mortars %i", b->enemy - 1, b->goalEnt, b->goalNode, b->at, b->length,
-		b->ride ? nodes[b->ride - 1].kind : 0, b->shots, b->ropes, b->climbs, b->mortars );
+	return va( "BOT enemy %i goal %i to %i step %i/%i ride %i shots %i ropes %i climbs %i", b->enemy - 1, b->goalEnt, b->goalNode, b->at, b->length,
+		b->ride ? nodes[b->ride - 1].kind : 0, b->shots, b->ropes, b->climbs );
 }
 
 // ------------------------------------------------------------ on the way
@@ -646,7 +668,7 @@ static qboolean Outside( const vec3_t at, vec3_t out ) {
 		return qfalse;
 	}
 	BG_ToShip( ship, at, v );
-	if ( v[2] > SHIP_MAIN || v[1] > 700 || v[1] < -700 || fabs( v[0] ) < BG_ShipWidth( v[1] ) + 14 ) {
+	if ( v[2] > SHIP_MAIN || v[1] > 1400 || v[1] < -1400 || fabs( v[0] ) < BG_ShipWidth( v[1] ) + 30 ) {
 		return qfalse;
 	}
 	VectorSet( out, at[0] > ( ship ? SHIP_GAP : -SHIP_GAP ) ? 1 : -1, 0, 0 );
@@ -722,12 +744,6 @@ static qboolean Ride( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t 
 		}
 		return qtrue;
 	default:
-		if ( n->kind == NODE_MORTAR && cl->ps.groundEntityNum != ENTITYNUM_NONE ) {
-			NodePos( n - nodes, d );
-			VectorSubtract( d, cl->ps.origin, d );
-			d[2] = 0;
-			VectorNormalize( d );
-		}
 		trap_EA_Move( bs->client, d, 400 );
 		if ( !enemy ) {
 			vectoangles( d, bs->ideal_viewangles );
@@ -777,9 +793,9 @@ static qboolean Gunner( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_
 			trap_EA_Attack( bs->client );
 			b->shots++;
 			BG_FromShip( !( gun->ship - 1 ), vec3_origin, b->gunAim );
-			b->gunAim[0] += gun->ship == 1 ? -190 : 190;
-			b->gunAim[1] = gun->r.currentOrigin[1] + crandom() * 170;
-			b->gunAim[2] += 20 + random() * 170;
+			b->gunAim[0] += gun->ship == 1 ? -390 : 390;
+			b->gunAim[1] = gun->r.currentOrigin[1] + crandom() * 260;
+			b->gunAim[2] += 30 + random() * 260;
 			if ( b->gunAim[2] < 12 ) {
 				b->gunAim[2] = 12;
 			}
@@ -804,6 +820,18 @@ qboolean G_ShipBot( bot_state_t *bs, float thinktime ) {
 	if ( !numNodes ) {
 		return qfalse;
 	}
+	if ( cl && self->health > 0 && cl->tentacle ) {
+		// up in the air: at whatever holds us
+		VectorCopy( cl->ps.origin, eye );
+		eye[2] += cl->ps.viewheight;
+		if ( G_KrakenNear( eye, 900, at ) ) {
+			bs->weaponnum = BestGun( bs, 150 );
+			AimAt( bs, eye, at );
+			trap_EA_SelectWeapon( bs->client, bs->weaponnum );
+			trap_EA_Attack( bs->client );
+		}
+		return qtrue;
+	}
 	if ( !cl || self->health <= 0 || cl->ps.pm_type != PM_NORMAL ) {
 		b->length = b->ride = b->gunUntil = b->enemy = b->nextPlan = b->giveUp = 0;
 		return qfalse;
@@ -815,6 +843,9 @@ qboolean G_ShipBot( bot_state_t *bs, float thinktime ) {
 	eye[2] += cl->ps.viewheight;
 
 	enemy = level.intermissiontime ? NULL : FindEnemy( self, b );
+	if ( enemy && ( level.time / 4000 + bs->client ) % 3 && G_KrakenNear( eye, 520, at ) ) {
+		enemy = NULL;		// that thing first
+	}
 	air = cl->ps.groundEntityNum == ENTITYNUM_NONE && self->waterlevel < 2;
 
 	if ( Ride( bs, self, b, enemy ) ) {
@@ -886,8 +917,6 @@ qboolean G_ShipBot( bot_state_t *bs, float thinktime ) {
 						b->climbs++;
 					} else if ( n->kind == NODE_ROPE ) {
 						b->ropes++;
-					} else if ( n->kind == NODE_MORTAR ) {
-						b->mortars++;
 					}
 				}
 				b->length = 0;
@@ -904,7 +933,7 @@ qboolean G_ShipBot( bot_state_t *bs, float thinktime ) {
 				b->gunUntil = level.time + 9000 + rand() % 8000;
 				b->nextGun = b->gunUntil + 12000;
 				b->length = 0;
-				VectorSet( b->gunAim, nodes[b->goalNode].ship ? -190 : 190, cl->ps.origin[1] + crandom() * 150, 90 );
+				VectorSet( b->gunAim, nodes[b->goalNode].ship ? -200 : 200, cl->ps.origin[1] + crandom() * 200, 130 );
 			} else {
 				b->length = 0;
 			}
@@ -944,6 +973,33 @@ qboolean G_ShipBot( bot_state_t *bs, float thinktime ) {
 	}
 	if ( enemy ) {
 		Fight( bs, self, b, enemy, eye, skill );
+	} else if ( ( it = G_KrakenNear( eye, 900, at ) ) != NULL ) {
+		trace_t	tr;
+		vec3_t	view;
+
+		dist = Distance( eye, at );
+		bs->weaponnum = BestGun( bs, dist < 130 ? 80 : dist );
+		if ( bs->weaponnum == WP_HARPOON || bs->weaponnum == WP_FLARE ) {
+			bs->weaponnum = WP_MACHINEGUN;
+		}
+		AimAt( bs, eye, at );
+		AngleVectors( cl->ps.viewangles, view, NULL, NULL );
+		VectorMA( eye, dist, view, d );
+		trap_Trace( &tr, eye, NULL, NULL, d, self->s.number, MASK_SHOT );
+		if ( tr.entityNum == it->s.number ) {
+			trap_EA_Attack( bs->client );
+		}
 	}
+	// the map in their hands, where it says so
+	if ( ( cl->ps.stats[STAT_WEAPONS] & ( 1 << WP_MAP ) ) && G_TreasureSpot( at ) && Distance( at, cl->ps.origin ) < 220 && fabs( at[2] - cl->ps.origin[2] ) < 70 ) {
+		bs->weaponnum = WP_MAP;
+		if ( !enemy ) {
+			VectorSubtract( at, cl->ps.origin, d );
+			d[2] = 0;
+			VectorNormalize( d );
+			trap_EA_Move( bs->client, d, 400 );
+		}
+	}
+	trap_EA_SelectWeapon( bs->client, bs->weaponnum );
 	return qtrue;
 }

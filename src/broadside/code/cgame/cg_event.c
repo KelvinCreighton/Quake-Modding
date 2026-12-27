@@ -143,6 +143,15 @@ static void CG_Obituary( entityState_t *ent ) {
 	case MOD_CANNON:
 		message = "got in the way of a cannonball";
 		break;
+	case MOD_KRAKEN:
+		message = "was a snack for the kraken";
+		break;
+	case MOD_KEG:
+		message = "stood next to the wrong barrel";
+		break;
+	case MOD_POWDER:
+		message = "burned like powder";
+		break;
 	case MOD_TARGET_LASER:
 		message = "saw the light";
 		break;
@@ -198,6 +207,9 @@ static void CG_Obituary( entityState_t *ent ) {
 			break;
 		case MOD_CANNON:
 			message = "stood too close to the cannonball";
+			break;
+		case MOD_POWDER:
+			message = "played with fire";
 			break;
 		case MOD_BLUNDER:
 			message = "caught a coin";
@@ -283,6 +295,18 @@ static void CG_Obituary( entityState_t *ent ) {
 			message = "took";
 			message2 = "'s cannonball in the teeth";
 			break;
+		case MOD_AXE:
+			message = "was chopped up by";
+			break;
+		case MOD_FLYING:
+			message = "was hit by a flying";
+			break;
+		case MOD_POWDER:
+			message = "was set on fire by";
+			break;
+		case MOD_CRUSH:
+			message = "got a sail on the head from";
+			break;
 		case MOD_SHARK:		// (these three when somebody threw them in)
 			message = "was fed to the sharks by";
 			break;
@@ -293,7 +317,7 @@ static void CG_Obituary( entityState_t *ent ) {
 			message = "was thrown down by";
 			break;
 		case MOD_GAUNTLET:
-			message = "was pummeled by";
+			message = "was hooked by";
 			break;
 		case MOD_MACHINEGUN:
 			message = "was machinegunned by";
@@ -310,12 +334,12 @@ static void CG_Obituary( entityState_t *ent ) {
 			message2 = "'s shrapnel";
 			break;
 		case MOD_ROCKET:
-			message = "ate";
-			message2 = "'s rocket";
+			message = "caught";
+			message2 = "'s hand cannon ball";
 			break;
 		case MOD_ROCKET_SPLASH:
 			message = "almost dodged";
-			message2 = "'s rocket";
+			message2 = "'s hand cannon";
 			break;
 		case MOD_PLASMA:
 			message = "was melted by";
@@ -326,7 +350,8 @@ static void CG_Obituary( entityState_t *ent ) {
 			message2 = "'s plasmagun";
 			break;
 		case MOD_RAILGUN:
-			message = "was railed by";
+			message = "was shot by";
+			message2 = "'s musket";
 			break;
 		case MOD_LIGHTNING:
 			message = "was electrocuted by";
@@ -452,7 +477,8 @@ static void CG_ItemPickup( int itemNum ) {
 	// see if it should be the grabbed weapon
 	if ( bg_itemlist[itemNum].giType == IT_WEAPON ) {
 		// select it immediately
-		if ( cg_autoswitch.integer && bg_itemlist[itemNum].giTag != WP_MACHINEGUN ) {
+		if ( cg_autoswitch.integer && bg_itemlist[itemNum].giTag != WP_MACHINEGUN
+			&& bg_itemlist[itemNum].giTag != WP_MAP ) {			// broadside: you look at it when you want to
 			cg.weaponSelectTime = cg.time;
 			cg.weaponSelect = bg_itemlist[itemNum].giTag;
 		}

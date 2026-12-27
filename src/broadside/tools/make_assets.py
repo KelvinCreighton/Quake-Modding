@@ -540,14 +540,6 @@ bits = [move(lathe([(.01, 0), (2.6, 0), (2.6, .8), (.01, .8)], 8), (r * np.cos(a
 cup = move(lathe([(.01, 0), (4, 0), (1.2, 2), (1.2, 6), (4.5, 9), (5, 15), (4.2, 15), (.01, 9)], 10), (12, 14, 18))
 sk, ey = skull((-16, -8, 27), 1.2)
 md3("treasure", [(S("goldheap"), heap), (S("gold"), join(*bits, cup)), (S("bone"), join(*sk)), (S("black"), join(*ey))])
-# somebody who has been in the brig for a while (sits at the wall, looks along x)
-sk, ey = skull((6, 0, 34), 1.15)
-rib = [rod((0, y * 1, 14 + 3.4 * k), (5, y * 6, 13 + 3.4 * k), .7, .6, 5) for k in range(4) for y in (-1, 1)] + [rod((5, y * 6, 13 + 3.4 * k), (9, y * 1.5, 12.5 + 3.4 * k), .6, .5, 5) for k in range(4) for y in (-1, 1)]
-limb = [rod((0, 0, 2), (0, 0, 29), 1.3, 1.1, 6), rod((0, -5, 4), (0, 5, 4), 2.6, 2.6, 6)]
-for y in (-1, 1):
-    limb += [rod((2, y * 5, 4), (19, y * 8, 15), 1.3, 1.1, 6), rod((19, y * 8, 15), (32, y * 9, 1), 1.1, .9, 6), rod((32, y * 9, 1), (39, y * 10, 1.5), 1.2, .7, 6),
-             rod((1, y * 7, 26), (4, y * 13, 14), 1.0, .9, 6), rod((4, y * 13, 14), (14, y * 12, 5), .9, .8, 6), rod((0, 0, 27), (1, y * 7, 26), .9, .9, 6)]
-md3("prisoner", [(S("bone"), join(*sk, *rib)), (S("bone"), join(*limb)), (S("black"), join(*ey))])
 md3("bell", [(S("brassgun"), lathe([(.01, 13), (3, 13), (6, 10), (7, 2), (10, -3), (9, -3), (6, 2), (5, 9), (.01, 11)], 14)), (S("iron"), blob((0, 0, -3), (2, 2, 2.4), 8))])
 
 # far away
@@ -666,3 +658,491 @@ wav("gate", sum((t > s) * np.exp(-np.clip(t - s, 0, 9) * 12) * sum(np.sin(2 * np
 t = T(2.2)
 h = sum(np.sin(2 * np.pi * f_ * m_ * t) / m_ * np.clip((t - s) * 14, 0, 1) * np.exp(-np.clip(t - s - l, 0, 9) * 6) for f_, s, l in ((196, 0, .3), (262, .4, .3), (330, .8, .9)) for m_ in (1, 2, 3, 4, 5))
 wav("horn", h, .6)
+
+
+# --------------------------------------------------------------------------------------------------
+# The second time around: bigger ships, other guns, a treasure map, a kraken.
+# (All new things are down here: the noise above stays the same then, and so do those files.)
+# --------------------------------------------------------------------------------------------------
+def poly_mask(size, draw, blur=0):
+    im = Image.new("L", (size * 4, size * 4), 0)
+    draw(ImageDraw.Draw(im), size * 4)
+    im = im.resize((size, size), Image.LANCZOS)
+    return np.asarray(im.filter(ImageFilter.GaussianBlur(blur)) if blur else im) / 255
+
+
+# ------------------------------------------------------------ pictures
+y, x = np.mgrid[0:64, 0:128].astype(float)
+f = np.clip(1 - np.abs(y - 31.5) / 31.5, 0, 1) ** .7 * (.35 + .65 * clouds(64, 128, 13))
+tga("smoketrail", np.ones((64, 128, 3)), f)
+y, x = np.mgrid[0:64, 0:128].astype(float)                                  # powder: grains, thick in the middle
+k = np.clip(1 - np.abs(y - 31.5 - 5 * np.sin(x / 128 * 2 * np.pi * 2)) / 24, 0, 1)
+g = (rng.random((64, 128)) < .15 + .85 * k ** .8) * np.clip(k * 3, 0, 1)
+tga("powder", mix(C(.035, .035, .04), C(.24, .23, .23), rng.random((64, 128)) ** 3), g)
+
+
+def d_cross(d, n):
+    q = lambda *a: [v * n for v in a]
+    for a, b in (((.14, .17), (.86, .84)), ((.85, .13), (.16, .88))):
+        d.line(q(*a, *b), fill=255, width=int(n * .17))
+        for c in (a, b):
+            d.ellipse(q(c[0] - .08, c[1] - .08, c[0] + .08, c[1] + .08), fill=255)
+
+
+k = poly_mask(128, d_cross, .8)
+k = np.clip(k * (.55 + .8 * clouds(128, 128, 5)), 0, 1)
+tga("cross", mix(C(.42, .015, .01), C(.86, .06, .03), clouds(128, 128, 9)), np.clip(k * 1.5, 0, 1))
+tga("dot", np.ones((32, 32, 3)), poly_mask(32, lambda d, n: d.ellipse((n * .06, n * .06, n * .94, n * .94), fill=255)))
+
+
+def d_paper(d, n):
+    g = np.random.default_rng(4)
+    pts = []
+    for i in range(160):
+        a = i / 160 * 4
+        s, t = int(a), a % 1
+        o = .012 + .03 * abs(g.normal())
+        pts.append({0: (t, o), 1: (1 - o, t), 2: (1 - t, 1 - o), 3: (o, 1 - t)}[s])
+    d.polygon([(min(max(p[0], .01), .99) * n, min(max(p[1], .01), .99) * n) for p in pts], fill=255)
+
+
+PY, PX = lambda v: .5 + v / 3900, lambda v: .5 + v / 2300                  # as OnMap in cg_deck.c
+
+
+def d_ships(d, n):
+    rib = [(-1400, 256), (-1120, 340), (-800, 360), (760, 360), (1040, 316), (1240, 236), (1380, 128), (1500, 30)]
+    lw = int(n * .008)
+    for c in (-600, 600):
+        up, lo = [(PY(y_) * n, PX(c - w_) * n) for y_, w_ in rib], [(PY(y_) * n, PX(c + w_) * n) for y_, w_ in rib]
+        d.line(up + lo[::-1] + up[:1], fill=255, width=lw, joint="curve")
+        for y_ in (-640, 800):                                              # the high decks
+            d.line((PY(y_) * n, PX(c - 345) * n, PY(y_) * n, PX(c + 345) * n), fill=170, width=int(lw * .7))
+        for y_, r_ in ((-40, 60), (700, 46), (-1040, 40)):                  # masts
+            d.ellipse((PY(y_ - r_) * n, PX(c - r_ * .62) * n, PY(y_ + r_) * n, PX(c + r_ * .62) * n), outline=255, width=int(lw * .8))
+        for k_ in range(9):                                                 # planks
+            y_ = -1250 + k_ * 280
+            for o in (-160, 0, 160):
+                d.line((PY(y_ + o * .4) * n, PX(c + o) * n, PY(y_ + 150 + o * .4) * n, PX(c + o) * n), fill=70, width=max(1, lw // 3))
+    for i in range(7):                                                      # waves between them
+        a = -1500 + i * 460
+        d.arc((PY(a) * n, PX(-90) * n, PY(a + 150) * n, PX(60) * n), 200, 340, fill=150, width=lw // 2)
+        d.arc((PY(a + 130) * n, PX(-90) * n, PY(a + 280) * n, PX(60) * n), 200, 340, fill=150, width=lw // 2)
+    d.line((.955 * n, .20 * n, .955 * n, .04 * n), fill=255, width=lw // 2); d.polygon([(.955 * n, .03 * n), (.94 * n, .075 * n), (.97 * n, .075 * n)], fill=255)
+
+
+paper = mix(C(.62, .47, .27), C(.93, .82, .58), np.clip(clouds(256, 256, 50) * .7 + clouds(256, 256, 6) * .4, 0, 1))
+yy, xx = np.mgrid[0:256, 0:256] / 255 * 2 - 1
+edge = np.clip((np.maximum(np.abs(xx), np.abs(yy)) - .74) * 3.2, 0, 1)
+paper = mix(paper, C(.30, .17, .07), edge * .8)
+for c in (85, 171):                                                         # where it was folded
+    paper = paper * (1 - .22 * np.exp(-((np.arange(256) - c) / 2.0) ** 2))[None, :, None] * (1 + .10 * np.exp(-((np.arange(256) - c - 4) / 3.0) ** 2))[None, :, None]
+ink = poly_mask(256, d_ships)
+tga("parchment", mix(paper, C(.22, .11, .05), ink * .82), poly_mask(256, d_paper))
+yy, xx = np.mgrid[0:128, 0:128] / 127 * 2 - 1                               # the sea when something is below it
+f = np.clip((1 - np.abs(yy) ** 3) * 1.25, 0, 1) * np.clip((1 - np.abs(xx) ** 4) * 1.6, 0, 1)
+tga("darkwater", mix(C(.004, .008, .02), C(.02, .045, .06), clouds(128, 128, 9)), f * (.72 + .28 * clouds(128, 128, 16)))
+yy, xx = np.mgrid[0:128, 0:128] / 127 * 2 - 1                               # an eye in it
+r = np.hypot(xx, yy * 1.25)
+iris = np.clip(1 - np.abs(r - .36) / .34, 0, 1) * (.7 + .5 * np.abs(np.sin(np.arctan2(yy, xx) * 17)))
+slit = np.clip((np.hypot(xx * 1.05, yy * 5.6) - .42) * 6, 0, 1)
+tga("krakeneye", (iris * slit)[..., None] * C(1, .72, .12) + (np.clip(1 - r, 0, 1) ** 2 * .35 * slit)[..., None] * C(.3, .8, .35))
+k = clouds(256, 256, 24) * .6 + clouds(256, 256, 7) * .4                    # its skin
+skin = mix(C(.16, .035, .07), C(.50, .16, .17), k)
+spots = np.clip(clouds(256, 256, 11) * 5 - 3.3, 0, 1)
+tga("tentacle", mix(skin, C(.72, .42, .28), spots * .55) * (.8 + .35 * clouds(256, 256, 3))[..., None])
+yy, xx = np.mgrid[0:64, 0:64] / 63 * 2 - 1
+r = np.hypot(xx, yy)
+tga("sucker", mix(C(.80, .58, .50), C(.26, .08, .10), np.clip(1 - np.abs(r - .30) * 3.2, 0, 1)) * (.85 + .25 * clouds(64, 64, 6))[..., None])
+y, x = np.mgrid[0:256, 0:256].astype(float)                                 # its mouth: rings of wet flesh, black deep down (bottom of the picture)
+k = clouds(256, 256, 14)
+ringy = .5 + .5 * np.sin(y / 256 * 2 * np.pi * 7 + 5 * k)
+tga("gullet", mix(C(.22, .02, .035), C(.74, .20, .18), np.clip(ringy * .7 + k * .4, 0, 1)) * (np.clip(1.12 - y / 256 * 1.05, .03, 1) ** 1.4)[..., None])
+tga("slime", mix(C(.08, .06, .10), C(.30, .24, .30), clouds(128, 128, 7)), np.clip(1 - np.hypot(*(np.mgrid[0:128, 0:128] / 63.5 - 1)), 0, 1) ** .6 * np.clip(clouds(128, 128, 10) * 3 - .9, 0, 1))
+wood = planks(256, 10, C(.30, .035, .025), C(.66, .10, .06))
+m = np.asarray(Image.fromarray((skull_mask(256, False) * 255).astype("u1")).resize((108, 150), Image.LANCZOS)) / 255
+label = np.zeros((256, 256)); label[52:202, 10:118] = m; label[52:202, 138:246] = m
+tga("redbarrel", mix(wood, C(.93, .86, .70), label * (.6 + .4 * clouds(256, 256, 6))))
+rag = cloth(C(.78, .68, .54), C(.42, .32, .24), 3, 128)
+tga("rag", rag, torn(128, .42) * (clouds(128, 128, 10) < .8))
+rag = cloth(C(.42, .07, .06), C(.10, .03, .03), 2, 128)
+tga("bandana", rag)
+yy, xx = np.mgrid[0:128, 0:128] / 127 * 2 - 1
+k = clouds(128, 128, 22) * .55 + clouds(128, 128, 4) * .45
+tga("oldbone", mix(C(.34, .26, .16), C(.86, .79, .62), np.clip(k * 1.25, 0, 1)) * (.82 + .3 * clouds(128, 128, 2))[..., None])
+
+
+y, x = np.mgrid[0:128, 0:128].astype(float)
+k = clouds(128, 128, 3)[:, :1] * .5 + clouds(128, 128, 26) * .5
+tga("steel", mix(C(.36, .38, .41), C(.78, .80, .82), k) * (1 - .5 * np.clip(clouds(128, 128, 14) * 4 - 2.9, 0, 1))[..., None])
+
+
+# ------------------------------------------------------------ icons
+def p_hook(d):
+    d.arc((70, 30, 200, 160), 150, 395, fill=255, width=22)
+    d.line((186, 128, 150, 172), fill=255, width=20)
+    d.polygon([(74, 118), (100, 108), (66, 66)], fill=255)
+    d.polygon([(176, 150), (128, 176), (70, 240), (150, 244), (190, 196)], fill=255)
+
+
+def p_handcannon(d):
+    d.polygon([(70, 82), (222, 46), (236, 104), (86, 142)], fill=255); d.ellipse((210, 38, 246, 112), fill=255)
+    d.polygon([(66, 96), (108, 134), (62, 226), (18, 206)], fill=255)
+    d.ellipse((216, 56, 238, 96), fill=0)
+
+
+def p_musket(d):
+    d.line((74, 170, 246, 34), fill=255, width=15)
+    d.polygon([(10, 206), (34, 244), (108, 178), (84, 148)], fill=255)
+    d.arc((78, 142, 122, 192), 0, 190, fill=255, width=7); d.line((104, 134, 92, 108), fill=255, width=11)
+
+
+def p_axe(d):
+    d.line((52, 236, 174, 40), fill=255, width=17)
+    d.polygon([(136, 58), (190, 88), (176, 170), (72, 96)], fill=255)
+    d.pieslice((52, 34, 190, 172), 80, 205, fill=255)
+    d.polygon([(172, 46), (196, 62), (240, 34)], fill=255)
+
+
+def p_flare(d):
+    d.polygon([(44, 118), (170, 118), (170, 158), (100, 158), (84, 230), (38, 230), (56, 156), (44, 148)], fill=255)
+    for i in range(9):
+        w = i * np.pi / 4.5
+        d.line((206, 96, 206 + 44 * np.cos(w), 96 + 44 * np.sin(w)), fill=255, width=9)
+    d.ellipse((188, 78, 224, 114), fill=255)
+
+
+def p_map(d):
+    d.polygon([(28, 58), (96, 36), (160, 62), (230, 40), (230, 200), (160, 222), (96, 196), (28, 218)], fill=255)
+    for a in ((96, 40, 96, 194), (160, 64, 160, 220)):
+        d.line(a, fill=90, width=6)
+    d.line((174, 96, 214, 142), fill=0, width=13); d.line((214, 96, 174, 142), fill=0, width=13)
+    for i in range(4):
+        d.line((46 + i * 28, 168 - i * 13, 60 + i * 28, 162 - i * 13), fill=0, width=8)
+
+
+icon("hook", C(.85, .90, .95), p_hook)
+icon("handcannon", C(1, .72, .38), p_handcannon)
+icon("musket", C(1, .86, .45), p_musket)
+icon("axe", C(.80, .88, .95), p_axe)
+icon("flare", C(1, .30, .22), p_flare)
+icon("map", C(1, .86, .56), p_map)
+
+
+# ------------------------------------------------------------ guns (they point along x)
+def path(pts, rs, sides=8):
+    """A bent rod in one piece, closed at its ends"""
+    pts, rs = np.array(pts, float), list(rs)
+    d = np.gradient(pts, axis=0)
+    d /= np.linalg.norm(d, axis=1)[:, None] + 1e-9
+    u = np.cross(d[0], (0, 0, 1) if abs(d[0][2]) < .9 else (1, 0, 0))
+    v, n, st, tri = [], [], [], []
+    l_ = 0
+    for k_, (p_, e, r_) in enumerate(zip(pts, d, rs)):
+        u = u - e * np.dot(u, e); u /= np.linalg.norm(u)
+        w_ = np.cross(e, u)
+        l_ += np.linalg.norm(p_ - pts[k_ - 1]) if k_ else 0
+        for a in np.arange(sides + 1) * 2 * np.pi / sides:
+            o = u * np.cos(a) + w_ * np.sin(a)
+            v.append(p_ + o * r_); n.append(o); st.append((a / np.pi, l_ / 16))
+    for k_ in range(len(pts) - 1):
+        for a in range(sides):
+            q = k_ * (sides + 1) + a
+            tri += [(q, q + sides + 1, q + 1), (q + 1, q + sides + 1, q + sides + 2)]
+    for k_, e, up in ((0, -d[0], 0), (len(pts) - 1, d[-1], 1)):
+        c = len(v)
+        v.append(pts[k_] + e * rs[k_] * .45); n.append(e); st.append((0, 0))
+        for a in range(sides):
+            q = k_ * (sides + 1) + a
+            tri.append((q, c, q + 1) if up else (q, q + 1, c))
+    return np.array(v), np.array(n), np.array(st, float), np.array(tri)
+
+
+bend = [(15 + 5.6 * np.sin(a) - 0, 0, 5.4 - 5.4 * np.cos(a) - .4) for a in np.linspace(0, 4.35, 12)]
+md3("hookhand", [(S("steel"), path([(4, 0, -.4), (10, 0, -.4)] + bend, [1.35, 1.25] + list(np.linspace(1.2, .16, 12)))),
+                 (S("gunwood"), join(tox(lathe([(.01, -14), (3.4, -14), (3.7, -6), (3.3, 0), (.01, 0)], 12)))),
+                 (S("brassgun"), join(tox(lathe([(3.4, -1), (3.9, -1), (4.0, 1), (2.6, 3.6), (1.6, 4.6), (.01, 4.6)], 12)), *[move(tox(hoop(3.6, 0, 1.2, .3, 12)), (x_, 0, 0)) for x_ in (-12, -7)]))], [("tag_flash", (20, 0, 0))])
+stock = join(rod((-10, 0, -8), (-4, 0, -1.4), 2.1, 1.9), rod((-4, 0, -1.2), (6, 0, -1.4), 2.0, 2.1), blob((-10.4, 0, -8.6), (2.5, 2.2, 2.2), 10))
+tube = tox(lathe([(.01, -7), (1.2, -6.6), (1.6, -5.8), (1.0, -5.2), (3.6, -4.2), (4.0, -2.4), (3.7, -1.6), (3.6, 4), (4.0, 4.4), (4.0, 5.6), (3.4, 6), (3.2, 13), (4.4, 15), (4.7, 16.6), (4.2, 17.4), (2.9, 17.4), (2.8, 6), (.01, 6)], 16))
+md3("handcannon", [(S("gunwood"), stock), (S("cannon"), move(tube, (0, 0, 1.9))),
+                   (S("brassgun"), join(*[move(tox(hoop(r_, 0, 1.0, .45, 14)), (x_, 0, 1.9)) for x_, r_ in ((2, 3.6), (9.5, 3.35))], rod((-1, -4.4, 1.9), (-1, 4.4, 1.9), 1.0, 1.0, 8), rod((-3, 0, -3.4), (0, 0, -4.8), .4, .4, 5), rod((0, 0, -4.8), (2, 0, -3), .4, .4, 5))),
+                   (S("rope"), path([(-2.6, 0, 5.2), (-2.8, .4, 7.4), (-4.4, 1.0, 8.2)], [.45, .4, .3], 6))], [("tag_flash", (19, 0, 1.9))])
+stock = join(rod((-19, 0, -5.4), (-7, 0, -1.6), 2.5, 1.5), rod((-7, 0, -1.6), (16, 0, -.9), 1.5, 1.1), blob((-19, 0, -5.3), (1.5, 1.4, 3.1), 10))
+md3("musket", [(S("gunwood"), stock), (S("brassgun"), join(tox(move(lathe([(.01, -7), (1.35, -7), (1.35, -2), (1.0, 4), (.92, 30), (1.35, 31), (1.35, 32.4), (.7, 32.4), (.6, 28)], 12), (0, .9, 0))) if False else move(tox(lathe([(.01, -7), (1.35, -7), (1.35, -2), (1.0, 4), (.92, 30), (1.35, 31), (1.35, 32.4), (.7, 32.4), (.6, 28)], 12)), (0, 0, .9)),
+                                                           *[move(tox(hoop(1.35, 0, .9, .35, 10)), (x_, 0, .2)) for x_ in (3, 10, 16)], slab(-19.8, -.9, -8.2, -19.2, .9, -2.4),
+                                                           rod((-6, 0, -2.6), (-4, 0, -4.4), .35, .35, 5), rod((-4, 0, -4.4), (-1.4, 0, -2.4), .35, .35, 5))),
+               (S("iron"), join(slab(-6, 1.1, -.8, -.6, 2.1, 1.1), rod((-5, 1.7, .8), (-2.8, 1.7, 3.8), .55, .4, 6), rod((29, 0, 1.8), (29.6, 0, 3.0), .3, .15, 5)))], [("tag_flash", (34, 0, .9))])
+
+
+def blade(z, k=1.0):
+    """An axe's head, thin at its edge. The edge looks along x"""
+    out, inner = [(8.6, 6.4), (10.0, 3.4), (10.5, 0), (10.0, -3.8), (8.2, -7.6)], [(1.2, 2.0), (1.2, 1.2), (1.2, 0), (1.2, -1.4), (1.2, -2.4)]
+    f_ = lambda s_: sheet([[(a[0] * k, 0, z + a[1] * k) for a in out], [(b[0] * k, s_ * 1.0 * k, z + b[1] * k) for b in inner]])
+    return [f_(1), f_(-1)]
+
+
+helve = path([(-3.4, 0, -12), (-1.4, 0, -4), (0, 0, 6), (.4, 0, 21)], [1.25, 1.0, .95, 1.05])
+md3("axe", [(S("gunwood"), helve), (S("steelflat"), join(*blade(16.5, 1.15), rod((-1, 0, 16.5), (-7.4, 0, 15.4), 1.5, .15, 6))),
+            (S("iron"), join(slab(-1.7, -1.4, 14, 1.9, 1.4, 19.4))), (S("rope"), join(*[move(hoop(1.05, 0, 1.1, .3, 8), (-3.0 + i_ * .42, 0, -10.6 + i_ * 1.5)) for i_ in range(5)]))], [("tag_flash", (10, 0, 16))])
+grip = join(rod((-8, 0, -7.6), (-4.4, 0, -.6), 1.7, 1.45), rod((-4.4, 0, -.2), (2, 0, -.4), 1.4, 1.3), blob((-8.2, 0, -8), (1.9, 1.7, 1.6), 8))
+md3("flaregun", [(S("gunwood"), grip), (S("brassgun"), join(move(tox(lathe([(.01, -5), (2.2, -5), (2.4, -4), (2.4, 9), (2.8, 9.6), (2.8, 11), (1.9, 11), (1.8, 2), (.01, 2)], 14)), (0, 0, 1.4)), rod((-3, 0, -2.4), (-1, 0, -4.2), .35, .35, 5), rod((-1, 0, -4.2), (1.2, 0, -1.8), .35, .35, 5), rod((-5.4, 0, 2.6), (-7, 0, 4.6), .6, .45, 6))),
+                 (S("redflat"), join(*[move(tox(hoop(2.4, 0, 1.6, .25, 14)), (x_, 0, 1.4)) for x_ in (1.5, 5.5)]))], [("tag_flash", (13, 0, 1.4))])
+page = sheet([[(4.4 + .8 * np.cos(u_ * 5) + (v_ - .5) * -2.6, 10 - 20 * u_, 12 - 14.5 * v_) for u_ in np.linspace(0, 1, 9)] for v_ in np.linspace(0, 1, 4)])
+rolls = [move(toy(lathe([(.01, -10.6), (.9, -10.6), (.9, 10.6), (.01, 10.6)], 9)), (x_, 0, z_)) for x_, z_ in ((5.9, 12.2), (3.4, -2.6))]
+md3("map", [(S("parchmentv"), page), (S("ragv"), join(*rolls))], [("tag_flash", (8, 0, 5))])
+
+# ammunition
+w, i = barrel(6.4, 15, 12)
+cart = lambda x_, y_, z_: rod((x_, y_, z_), (x_, y_, z_ + 11), 1.9, 1.9, 9)
+md3("ammo_flare", [(S("crate"), join(slab(-9, -7, -13, 9, 7, -4))), (S("redflat"), join(*[cart(x_, y_, -8) for x_ in (-5, 0, 5) for y_ in (-3, 3)])), (S("brassgun"), join(*[move(hoop(1.9, 0, 1.6, .25, 9), (x_, y_, 2.2)) for x_ in (-5, 0, 5) for y_ in (-3, 3)]))])
+pile = [blob((4.4 * a, 4.4 * b, -9), (4.3, 4.3, 4.3), 10) for a, b in ((-1, -1), (1, -1), (-1, 1), (1, 1))] + [blob((0, 0, -2.8), (4.3, 4.3, 4.3), 10)]
+md3("ammo_balls", [(S("cannon"), join(*pile)), (S("crate"), slab(-10, -10, -14.5, 10, 10, -12.6))])
+sack_ = join(lathe([(.01, -13), (6.4, -13), (8.0, -8), (6.8, -2), (2.6, 1.4), (1.9, 2.6), (3.6, 5.2), (.01, 4.2)], 12))
+md3("ammo_musket", [(S("ragv"), sack_), (S("rope"), hoop(2.0, 2.4, 1.3, .6, 10)), (S("brassgun"), join(*[blob(p_, (1.5, 1.5, 1.5), 7) for p_ in ((8, 6, -11.6), (10, 2, -11.6), (9, -6, -11.6), (5.6, 9, -11.6), (8.6, 3.4, -9.4))]))])
+
+# ------------------------------------------------------------ things that break
+md3("barrel", [(S("barrelwood"), barrel(15, 42)[0]), (S("iron"), barrel(15, 42)[1])])
+w, i = barrel(15, 42)
+rr = np.hypot(w[0][:, 0], w[0][:, 1])
+ang = np.arctan2(w[0][:, 1], w[0][:, 0]) / (2 * np.pi) % 1
+n_ = w[2][:, 0] / 2                                                         # (0..1 around, no seam)
+w = (w[0], w[1], np.stack([n_ * 2, 1 - w[0][:, 2] / 42], 1), w[3])
+md3("redbarrel", [(S("redbarrel"), w), (S("iron"), i), (S("rope"), path([(3, 0, 40), (4, 1, 45), (7, 0, 47)], [.8, .6, .4], 6))])
+c_ = [slab(-18.6, -18.6, 1.4, 18.6, 18.6, 38.6, 37.2)]
+rail = [slab(a * 18 - 2, b * 18 - 2, 0, a * 18 + 2, b * 18 + 2, 40) for a in (-1, 1) for b in (-1, 1)]
+rail += [slab(-16, b * 18 - 2, z_, 16, b * 18 + 2, z_ + 4) for b in (-1, 1) for z_ in (0, 36)] + [slab(b * 18 - 2, -16, z_, b * 18 + 2, 16, z_ + 4) for b in (-1, 1) for z_ in (0, 36)]
+md3("crate", [(S("crate"), join(*c_)), (S("beam"), join(*rail))])
+
+
+# ------------------------------------------------------------ the skeletons in the brig
+def frame(up, front):
+    """Three directions: front, left, up"""
+    up = np.array(up, float) / np.linalg.norm(up)
+    front = np.array(front, float) - up * np.dot(front, up); front /= np.linalg.norm(front)
+    return np.array([front, np.cross(up, front), up])
+
+
+def put(m, f_, at_):
+    return m[0] @ f_ + np.array(at_, float), m[1] @ f_, m[2], m[3]
+
+
+def bone(a, b, r):
+    """Thin in the middle, with knobs"""
+    a, b = np.array(a, float), np.array(b, float)
+    e = (b - a) / np.linalg.norm(b - a)
+    s_ = np.cross(e, (.3, .2, 1)); s_ /= np.linalg.norm(s_)
+    at_ = lambda t_: a + (b - a) * t_
+    out = [path([a - e * r * .3, at_(.07), at_(.2), at_(.5), at_(.8), at_(.93), b + e * r * .3], [r * k_ for k_ in (1.0, 1.25, .8, .68, .8, 1.25, 1.0)], 6)]
+    return out + [blob(p_ + s_ * o * r * .75, (r * 1.1,) * 3, 5) for p_ in (a, b) for o in (-1, 1)]
+
+
+def skull2(jaw=.0):
+    """Looks along x, middle of the brain at 0. (bone, holes)"""
+    b_ = [blob((-.6, 0, 1.2), (5.2, 4.1, 4.3), 14), blob((2.2, 0, .6), (3.2, 3.6, 3.2), 12), blob((2.7, 0, -2.6), (2.5, 2.3, 2.0), 10)]
+    b_ += [blob((3.6, y_ * 2.4, -1.5), (1.5, 1.3, .9), 8) for y_ in (-1, 1)]                       # cheeks
+    b_ += [blob((4.5, y_ * 1.75, 1.7), (1.0, 1.7, .55), 8) for y_ in (-1, 1)]                      # brows
+    b_ += [path([(4.6 - abs(y_) * .28, y_, -3.4), (4.7 - abs(y_) * .28, y_, -4.7)], [.34, .26], 4) for y_ in np.linspace(-1.75, 1.75, 7)]
+    c_, s_ = np.cos(jaw), np.sin(jaw)
+    turn_ = lambda p_: ((p_[0] + 1) * c_ + (p_[2] + 2) * s_ - 1, p_[1], -(p_[0] + 1) * s_ + (p_[2] + 2) * c_ - 2)
+    arc = [turn_((x_, y_, z_)) for x_, y_, z_ in ((-1.4, 3.1, -1.8), (-.6, 3.0, -4.6), (2.4, 2.3, -6.2), (4.4, .9, -6.5), (4.4, -.9, -6.5), (2.4, -2.3, -6.2), (-.6, -3.0, -4.6), (-1.4, -3.1, -1.8))]
+    b_ += [path(arc, [.6, .75, .85, .95, .95, .85, .75, .6], 6)]
+    b_ += [path([turn_((4.5 - abs(y_) * .4, y_, -6.0)), turn_((4.6 - abs(y_) * .4, y_, -4.9))], [.32, .26], 4) for y_ in np.linspace(-1.5, 1.5, 6)]
+    h_ = [blob((4.35, y_ * 1.8, .25), (1.35, 1.32, 1.25), 9) for y_ in (-1, 1)] + [blob((5.1, 0, -1.7), (.55, .62, .95), 7)]
+    return join(*b_), join(*h_)
+
+
+def body_(hip, chest, neck, front, look, up, legs, arms, jaw=.1, hat=True, shirt=True):
+    """Points in the world. legs: (knee, foot, toes), arms: (elbow, hand, fingers) for right and left"""
+    hip, chest, neck = (np.array(p_, float) for p_ in (hip, chest, neck))
+    b_, black, rag_, red = [], [], [], []
+    f_ = frame(chest - hip, front)
+    p_ = put(join(blob((0, 3.4, .6), (2.0, 3.2, 3.3), 8), blob((0, -3.4, .6), (2.0, 3.2, 3.3), 8), blob((-1.2, 0, 0), (1.8, 2.2, 2.6), 8), blob((1.6, 0, -1.8), (.9, 2.6, 1.0), 8)), f_, hip)
+    b_.append(p_)
+    for a, c, n_v in ((hip, chest, 5), (chest, neck, 7)):                   # the spine
+        for k_ in range(n_v):
+            q_ = a + (c - a) * (k_ + .6) / n_v
+            fr = frame(c - a, front)
+            b_.append(put(join(blob((-1.6, 0, 0), (1.25, 1.35, .95), 6), path([(-2.4, 0, 0), (-4.0, 0, -.7)], [.5, .2], 4)), fr, q_))
+    fr = frame(neck - chest, front)
+    high = np.linalg.norm(neck - chest)
+    for k_ in range(7):                                                     # ribs: round, and hanging to the front
+        z_ = high * (.02 + .125 * k_)
+        w_, d_ = 5.9 - .30 * abs(k_ - 2.4) ** 1.35, 7.4 - .42 * abs(k_ - 2.2) ** 1.3
+        for s_ in (-1, 1):
+            if (k_, s_) in ((1, 1), (4, -1)):
+                pts = [(a, 1) for a in (0, .55, 1.1)]                       # a broken one
+            else:
+                pts = [(a, 1) for a in (0, .55, 1.1, 1.7, 2.25, 2.8)]
+            pp = [(-1.6 + d_ * .5 * (1 - np.cos(a)) , s_ * w_ * np.sin(a) ** .8 if a else s_ * .8, z_ + 1.0 - 2.9 * (a / 2.8)) for a, _ in pts]
+            b_.append(put(path(pp, list(np.linspace(.62, .42, len(pp))), 4), fr, chest))
+    b_.append(put(path([(5.4, 0, high * .74), (5.8, 0, high * .4), (5.2, 0, high * .08)], [.9, .95, .5], 6), fr, chest))
+    sh = [neck + fr[1] * s_ * 7.4 - fr[2] * 1.8 for s_ in (-1, 1)]
+    for s_, p_ in zip((-1, 1), sh):                                          # shoulders
+        b_ += [path([neck + fr[0] * 4.2 - fr[2] * 1.4 + fr[1] * s_ * .8, p_ + fr[0] * 1.8 + fr[2] * .8, p_], [.6, .55, .9], 6)]
+        b_.append(put(blob((-1.8, s_ * 5.2, high * .62), (.6, 2.2, 3.2), 7), fr, chest))
+    for (k_, a_, t_), s_ in zip(legs, (-1, 1)):
+        h_ = hip + f_[1] * s_ * 4.4 - f_[2] * .8
+        b_ += bone(h_, k_, 1.25) + bone(k_, a_, 1.0) + [blob(a_, (1.5, 1.5, 1.4), 7)]
+        k_, a_, t_ = (np.array(v_, float) for v_ in (k_, a_, t_))
+        side_ = np.cross(t_ - a_, (0, 0, 1)); side_ /= np.linalg.norm(side_) + 1e-9
+        for o in (-1.2, -.6, 0, .6, 1.2):
+            b_.append(path([a_, a_ + (t_ - a_) * .6 + side_ * o * .8, t_ + side_ * o * 1.15], [.55, .42, .25], 4))
+    for (e_, h_, t_), p_ in zip(arms, sh):
+        b_ += bone(p_, e_, 1.0) + bone(e_, h_, .82) + [blob(h_, (1.15, 1.15, .95), 7)]
+        h_, t_ = np.array(h_, float), np.array(t_, float)
+        side_ = np.cross(t_ - h_, (0.2, .1, 1)); side_ /= np.linalg.norm(side_) + 1e-9
+        for o in (-1.5, -.75, 0, .75, 1.5):
+            b_.append(path([h_, h_ + (t_ - h_) * .5 + side_ * o * .75, t_ + side_ * o * 1.1 - np.array((0, 0, .5 * abs(o)))], [.42, .34, .2], 4))
+    sk, ho = skull2(jaw)
+    fs = frame(up, look)
+    top_ = neck + fs[2] * 7.6 + fs[0] * .8
+    b_.append(rod(neck, neck + fs[2] * 4.5, .9, .9, 6))
+    b_.append(put(sk, fs, top_)); black.append(put(ho, fs, top_))
+    if hat:                                                                 # a scarf around the head
+        v_, n_, st_, tr_ = blob((-.7, 0, 1.5), (5.5, 4.45, 4.6), 14)
+        keep = (v_[tr_][:, :, 2] + v_[tr_][:, :, 0] * .12 > 1.7).all(1)
+        red.append(put((v_, n_, st_, tr_[keep]), fs, top_)); red.append(put(path([(-5.6, 1, 2), (-7.4, 1.6, -.5), (-7.8, 1.2, -4)], [.9, .8, .3], 5), fs, top_))
+    if shirt:                                                               # what's left of a shirt, and trousers
+        g_ = np.random.default_rng(int(abs(hip[0] * 7 + chest[2] * 3)) + 5)
+        rows = []
+        for j in range(6):
+            t_ = j / 5
+            row = []
+            for a in np.linspace(-2.6, 2.6, 13):
+                w_ = 7.0 + g_.normal() * .45 + t_ * .9
+                row.append((-1.2 + (5.6 + t_ * 1.4) * np.cos(a) * 1.0 + 1.2, w_ * np.sin(a), high * (.93 - t_ * 1.05)))
+            rows.append(row)
+        rag_.append(put(sheet(rows), fr, chest))
+        for (k_, a_, t_), s_ in zip(legs, (-1, 1)):
+            h_ = hip + f_[1] * s_ * 4.2; k_ = np.array(k_, float)
+            ax = frame(h_ - k_, front)
+            l_ = np.linalg.norm(k_ - h_)
+            rows = [[(np.cos(a) * (3.4 - .3 * j) + g_.normal() * .2, np.sin(a) * (3.4 - .3 * j) + g_.normal() * .2, l_ * (1.05 - .23 * j)) for a in np.linspace(0, 2 * np.pi, 10)] for j in range(4)]
+            for r_ in rows:
+                r_[-1] = r_[0]
+            rag_.append(put(sheet(rows), ax, k_))
+    return b_, black, rag_, red
+
+
+def shackle(at_, along, r=2.0):
+    f_ = frame(along, (.31, .2, .4))
+    return put(join(hoop(r, 0, 2.0, .7, 10)), f_, at_)
+
+
+def chain(a, b, sag=0.0, size=1.0):
+    """Links from a to b"""
+    a, b = np.array(a, float), np.array(b, float)
+    n = max(3, int(np.linalg.norm(b - a) * (1 + abs(sag) / 40) / (2.7 * size)))
+    p_ = [a + (b - a) * k_ / n - np.array((0, 0, 4 * sag * (k_ / n) * (1 - k_ / n))) for k_ in range(n + 1)]
+    out = []
+    for k_, (u_, v_) in enumerate(zip(p_, p_[1:])):
+        f_ = frame(v_ - u_, (.9, .1, .3) if k_ % 2 else (.1, .95, -.2))
+        l_ = np.linalg.norm(v_ - u_) * .72
+        ov = [(np.cos(a_) * size * .95, 0, np.sin(a_) * l_) for a_ in np.linspace(0, 2 * np.pi, 6)]
+        out.append(put(path(ov, [.32 * size] * 6, 3), f_, (u_ + v_) / 2))
+    return out
+
+
+def skeleton(name, made, iron_):
+    b_, black, rag_, red = made
+    parts = [(S("oldbone"), join(*b_)), (S("black"), join(*black)), (S("iron"), join(*iron_))]
+    if rag_:
+        parts.append((S("rag"), join(*rag_)))
+    if red:
+        parts.append((S("bandana"), join(*red)))
+    md3(name, parts)
+
+
+# one: sits at the wall (at x = 0, looks along x), a knee up, an arm on it, the head sunk to a shoulder
+s1 = body_((5.5, 0, 4.4), (4.6, .3, 14.5), (5.2, .8, 29), (1, 0, .1), (1, .45, -.55), (.42, .30, 1),
+           (((22, -8.5, 15), (28, -8, 1.6), (35, -9, 1.2)), ((22.5, 8, 3.0), (39.5, 11, 2.2), (43, 13, 7.5))),
+           (((13.5, -12.5, 17.5), (22.5, -7.5, 17.8), (28.5, -6.5, 14.2)), ((3.4, 14.5, 17), (9, 18.5, 3.4), (15, 20.5, 1.2))), .5)
+skeleton("skeleton1", s1, [shackle((37, 10.6, 2.4), (1, .2, 0)), move(toy(hoop(2.2, 0, .8, .7, 10)), (1, 24, 7))] + chain((35.6, 10.4, 1.0), (22, 20, .9), 0, 1.15) + chain((22, 20, .9), (1.4, 24, 5.4), 0, 1.15))
+# two: lies on the back, one arm stretched out after something (its head to +x)
+s2 = body_((-9, 0, 3.2), (1.5, .4, 4.2), (15.5, 1.5, 4.0), (0, .12, 1), (.25, .75, .62), (1, .25, -.05),
+           (((-24, -5, 9.5), (-39, -8, 1.8), (-43.5, -9.5, 6.8)), ((-26, 9, 2.6), (-20.5, 25, 2.0), (-20, 28.5, 6))),
+           (((8.5, -14.5, 1.6), (-2, -19.5, 1.6), (-8, -20.5, .9)), ((25, 15, 1.8), (37, 21.5, 1.6), (43.5, 24.5, .8))), .75)
+skeleton("skeleton2", s2, [shackle((-1, -19, 1.8), (1, .5, 0))] + chain((-2.6, -19.6, .9), (-20, -30, .9), 0, 1.15))
+# three: hangs at the wall by the wrists, the knees gave in
+s3 = body_((7.2, 0, 27), (5.4, 0, 37), (6.6, 0, 51.5), (1, 0, -.1), (1, -.35, -1.0), (.72, -.22, 1),
+           (((17.5, -6, 14.5), (5.5, -6.4, 2.6), (12, -7.4, 1.0)), ((18.6, 5, 16), (8, 6.6, 3.2), (14.4, 7.6, 1.0))),
+           (((8.4, -17.5, 58.5), (4.6, -21.5, 73), (6.6, -20.4, 78.6)), ((8.4, 17.5, 58.5), (4.6, 21.5, 73), (8.4, 23.5, 77.4))), .28, False)
+skeleton("skeleton3", s3, [shackle((4.9, s_ * 21, 71.4), (-.1, s_ * .25, 1)) for s_ in (-1, 1)] + chain((4, -21.8, 73.6), (.6, -26, 92), 0, 1.25) + chain((4, 21.8, 73.6), (.6, 26, 92), 0, 1.25)
+         + [move(tox(lathe([(.01, 0), (3.2, 0), (3.2, 1), (.01, 1)], 8)), (0, s_ * 26, 93)) for s_ in (-1, 1)])
+
+# ------------------------------------------------------------ the kraken
+# a piece of a tentacle: 32 long (z), 12 thick, the suckers at +y
+tube = lathe([(9.4, -5), (12, 1), (12.2, 16), (12, 31), (9.4, 37)], 12)
+sucks = []
+for z_ in (3, 13.5, 24):
+    for x_ in (-4.4, 4.4):
+        f_ = frame((x_ * .55, 1, 0), (0, 0, 1))
+        sucks.append(put(lathe([(4.1, -2.6), (4.3, 0), (3.4, 1.7), (2.2, 1.3), (1.6, -.6), (.01, -1.1)], 9), f_, (x_ * 1.02, 10.6, z_ + (2 if x_ > 0 else -2))))
+md3("tentacle", [(S("tentacle"), tube), (S("sucker"), join(*sucks))])
+tip = lathe([(9.4, -5), (12, 1), (11.4, 14), (8.4, 30), (4, 46), (.01, 54)], 12)
+md3("tentacle_tip", [(S("tentacle"), tip), (S("sucker"), join(*[put(lathe([(3.4 - i_ * .7, -2.2), (3.6 - i_ * .7, 0), (1.6, 1.0), (.01, -.8)], 8), frame((0, 1, .12 * i_), (0, 0, 1)), (0, 10.4 - i_ * 2.0, 3 + i_ * 11)) for i_ in range(3)]))])
+ragged = lathe([(9.4, -5), (12, 1), (12.4, 14), (12.0, 22), (9.8, 24)], 12)
+md3("tentacle_cut", [(S("tentacle"), ragged), (S("gulletv"), lathe([(9.8, 24), (7.4, 20.5), (4, 22), (.01, 19)], 12)), (S("sucker"), join(*sucks[:2])), (S("oldbone"), blob((0, 0, 20), (2.6, 2.6, 3), 8))])
+# the mouth: as big as a ship (the game draws it four times this size), rings of teeth that lean in
+RX, RY = 178, 412
+rows = []
+for r_, z_ in ((1.09, -95), (1.09, -4), (1.05, 11), (.985, 12), (.93, -2), (.86, -34), (.72, -74), (.5, -112), (.2, -140), (.01, -146)):
+    rows.append([(RX * r_ * np.cos(a), RY * r_ * np.sin(a), z_ + (3.4 * np.sin(a * 9) if z_ > -20 else 0)) for a in np.linspace(0, 2 * np.pi, 57)])
+for r_ in rows:
+    r_[-1] = r_[0]
+lip, throat = sheet(rows[:4][::-1]), sheet(rows[3:][::-1])
+rep = lambda m, a, b: (m[0], m[1], m[2] * (a, b), m[3])
+teeth = []
+for k_, (r_, z_, n, l_) in enumerate(((1.0, 8, 46, 46), (.925, -6, 40, 32), (.85, -40, 34, 26))):
+    for q_ in range(n):
+        a = 2 * np.pi * (q_ + .5 * k_) / n + rng.normal() * .015
+        l2 = l_ * rng.uniform(.72, 1.18)
+        p_ = np.array((RX * r_ * np.cos(a), RY * r_ * np.sin(a), z_))
+        o = np.array((np.cos(a) / RX, np.sin(a) / RY, 0)); o /= np.linalg.norm(o)
+        teeth.append(path([p_ - (0, 0, 5), p_ + o * 2 + (0, 0, l2 * .5), p_ - o * l2 * .34 + (0, 0, l2)], [6.4 * l_ / 36, 4.4 * l_ / 36, .25], 5))
+md3("mouth", [(S("tentaclebig"), rep(lip, 14, 2)), (S("gullet"), rep(throat, 9, 1)), (S("oldbone"), join(*teeth))])
+
+# ------------------------------------------------------------ sounds
+swish = lambda t, at_, w_, lo, hi: noise(t, lo, hi) * np.exp(-((t - at_) / w_) ** 2)
+tone = lambda t, fs, d_: sum(np.sin(2 * np.pi * f_ * t) * a_ for f_, a_ in fs) * np.exp(-t * d_)
+late = lambda a, s_: np.concatenate([np.zeros(int(s_ * RATE)), a])[:len(a)]
+t = T(.4)
+wav("hook", swish(t, .09, .045, 700, 4200) + tone(t, ((1900, .2), (3130, .12)), 14) * .5, .6)
+t = T(.5)
+wav("axe", swish(t, .14, .07, 250, 2200), .7)
+t = T(.5)
+wav("steal", late(tone(t, ((1480, .6), (2230, .5), (3710, .35), (5170, .2)), 11), .05) + swish(t, .05, .03, 1500, 7000), .75)
+t = T(1.3)
+wav("flare", noise(t, 80, 900) * np.exp(-t * 26) * 1.6 + noise(t, 1800, 8000) * np.exp(-t * 3.2) * np.clip(t * 20, 0, 1) * .7 + sweep(500, 1500, .8, t) * np.exp(-t * 4) * .15, .75)
+t = T(.9)
+wav("flareland", noise(t, 1500, 8000) * np.exp(-t * 5) + noise(t, 100, 600) * np.exp(-t * 20), .7)
+t = T(1.3)
+wav("handcannon", np.tanh((noise(t, 35, 260) * np.exp(-t * 5.5) * 1.5 + sweep(150, 38, .25, t) * np.exp(-t * 7) + noise(t, 400, 5000) * np.exp(-t * 18) * .8) * 1.9), .9)
+t = T(1.5)
+crack = noise(t, 900, 9000) * np.exp(-t * 38) * 1.4 + noise(t, 90, 900) * np.exp(-t * 11) + sweep(320, 70, .1, t) * np.exp(-t * 20)
+wav("musket", np.tanh(crack * 1.6) + late(crack, .19) * .22 + late(crack, .41) * .12 + noise(t, 80, 500) * np.exp(-t * 3) * .15, .92)
+t = T(.9)
+wav("rip", noise(t, 1200, 7500) * (np.clip(t * 9, 0, 1) * np.exp(-np.clip(t - .35, 0, 9) * 9)) * (.4 + .6 * (clouds(1, len(t), 130)[0] > .5)) + noise(t, 100, 500) * np.exp(-((t - .5) / .1) ** 2) * .8, .8)
+t = T(1.6)
+wav("whoosh", swish(t, .35, .28, 200, 1800) + swish(t, .5, .35, 900, 4000) * .4, .75)
+t = T(.8)
+wav("smash", sum(late(noise(t, 250 + 200 * i, 2200 + 900 * i) * np.exp(-t * (20 + 5 * i)), s_) * a for i, (s_, a) in enumerate(((0, 1.2), (.05, .8), (.11, .6), (.2, .4), (.33, .22)))) + noise(t, 70, 300) * np.exp(-t * 16), .85)
+t = T(1.4)
+n = noise(t, 900, 7000) * (.35 + .65 * clouds(1, len(t), 160)[0]) + noise(t, 100, 500) * .3; k = 1800
+wav("burn", np.concatenate([n[:k] * np.linspace(0, 1, k) + n[-k:] * np.linspace(1, 0, k), n[k:-k]]), .55, False)
+t = T(2.4)
+coins = sum(late(tone(t, ((2100 + 370 * (i % 5), .5), (3700 + 290 * (i % 4), .3)), 13), .05 + .085 * i + .02 * (i % 3)) for i in range(15)) * .35
+chord = sum(late(tone(t, ((f_, .5), (2 * f_, .22), (3 * f_, .1)), 2.2), s_) for f_, s_ in ((392, .1), (523, .24), (659, .38), (784, .52), (1046, .7)))
+wav("treasure", coins + chord * .7, .8)
+t = T(4.2)                                                                  # it roars, a long way down
+v = np.cumsum(52 - 14 * t / 4.2 + 9 * np.sin(t * 3.1) + 5 * clouds(1, len(t), 900)[0]) / RATE
+r_ = np.sign(np.sin(2 * np.pi * v)) * .5 + np.sin(2 * np.pi * v * .5) + band(np.sign(np.sin(2 * np.pi * v * 1.5)), 100, 900) * .8
+wav("roar", np.tanh((r_ * (.7 + .5 * clouds(1, len(t), 340)[0]) + noise(t, 40, 500) * .8) * 1.3) * np.sin(np.clip(t / 4.2, 0, 1) ** .7 * np.pi) ** .8, .95)
+t = T(1.2)
+wav("slam", np.tanh((noise(t, 30, 200) * np.exp(-t * 6) * 1.6 + sweep(110, 32, .2, t) * np.exp(-t * 8) + noise(t, 300, 3000) * np.exp(-t * 22) + late(noise(t, 400, 3500) * np.exp(-t * 9), .06) * .5) * 1.6), .95)
+t = T(.8)
+wav("grab", noise(t, 150, 1100) * np.exp(-((t - .12) / .07) ** 2) * 1.3 + noise(t, 600, 2600) * (np.sin(t * 95) > .2) * np.exp(-t * 6) * .4, .8)
+t = T(1.1)
+wav("cutoff", noise(t, 120, 1300) * np.exp(-t * 13) * 1.4 + late(noise(t, 250, 2400) * np.exp(-t * 6) * (.4 + .6 * clouds(1, len(t), 300)[0]), .1) + sweep(260, 90, .5, t) * np.exp(-t * 5) * .4, .85)
+t = T(3.6)
+g_ = np.sin(2 * np.pi * np.cumsum(70 + 60 * np.sin(t * 5.2) ** 2 - 12 * t) / RATE)
+wav("gulp", np.tanh((g_ * np.exp(-((t - 1.6) / 1.1) ** 2) * 1.5 + noise(t, 40, 700) * np.clip(t * 1.2, 0, 1) * np.exp(-np.clip(t - 1.8, 0, 9) * 2)) * 1.3), .95)

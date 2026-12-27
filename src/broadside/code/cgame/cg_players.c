@@ -2258,6 +2258,10 @@ void CG_Player( centity_t *cent ) {
 	vec3_t			dir, angles;
 #endif
 
+	if ( cent->currentState.eFlags & EF_NODRAW ) {
+		return;			// broadside: in a cannon
+	}
+
 	// the client number is stored in clientNum.  It can't be derived
 	// from the entity number, because a single client may have
 	// multiple corpses on the level using the same clientinfo
