@@ -527,7 +527,7 @@ broadside
 		NULL, NULL },
 /* icon */		"icons/quad",
 /* pickup */	"Quad Damage",
-		90,
+		45,
 		IT_POWERUP,
 		PW_QUAD,
 /* precache */ "",
@@ -1429,6 +1429,7 @@ char *eventnames[] = {
 	"EV_TREASURE",
 	"EV_KRAKEN",
 	"EV_TENTACLE",
+	"EV_GHOST",
 	"EV_FLYING"
 };
 

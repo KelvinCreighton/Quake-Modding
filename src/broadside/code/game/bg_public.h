@@ -296,6 +296,15 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define TENT_LEAVES			5
 #define TENT_AIM_TIME		850
 
+// the drowned dead (g_ghosts.c). ET_GHOST: origin2 = where on the island, frame = GHOST_* since time
+#define GHOST_LOOKS			4		// generic1
+#define GHOST_RISES			0
+#define GHOST_WALKS			1
+#define GHOST_SWINGS		2
+#define GHOST_FADES			3
+#define GHOST_RISE_TIME		1100
+#define GHOST_FADE_TIME		1800
+
 // what has got you (STAT_HELD)
 #define HELD_CANNON			1		// you sit in a gun of the ship, and are the ball
 #define HELD_TENTACLE		2
@@ -327,7 +336,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define CANNON_FIRE_TIME	355
 #define CANNON_SPEED		1500
 #define CANNON_GRAVITY		600		// its balls fall: aim higher at the other ship
-#define CANNON_DAMAGE		130
+#define CANNON_DAMAGE		98
 #define CANNON_BLAST		60		// near it
 #define CANNON_RADIUS		240
 #define KEG_AMMO			10		// (a box of them has 4)
@@ -625,6 +634,7 @@ typedef enum {
 	EV_TREASURE,
 	EV_KRAKEN,				// generic1 = KRAKEN_*
 	EV_TENTACLE,			// generic1: 0 = comes up, 1 = hits the deck, 2 = grabs, 3 = is cut off
+	EV_GHOST,				// generic1: 0 = comes up, 1 = swings, 2 = goes back
 	EV_FLYING				// somebody was fired out of a cannon
 
 } entity_event_t;
@@ -882,6 +892,7 @@ typedef enum {
 	ET_TREASURE,			// the X (only whoever has the map gets it)
 	ET_TENTACLE,			// see g_kraken.c
 	ET_MOUTH,
+	ET_GHOST,
 
 	ET_EVENTS				// any of the EV_* events can be added freestanding
 							// by setting eType to ET_EVENTS + eventNum

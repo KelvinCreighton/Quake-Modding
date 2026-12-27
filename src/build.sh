@@ -93,7 +93,7 @@ build_mod slagworks "cg_gore cg_smoke cg_slagguns" "g_foundry g_slagguns g_live"
 build_mod zerohour "cg_gore cg_clock" "g_clock g_clockguns g_live" cg_gore.c
 build_mod zerog "cg_gore cg_zerog bg_gravity" "g_zerog g_gravguns g_gravbot g_live bg_gravity" cg_gore.c
 build_mod gravemoon "cg_gore cg_undead" "g_zombie g_witchguns g_live" cg_gore.c
-build_mod broadside "cg_gore cg_ships cg_deck cg_kraken bg_ships" "g_ships g_pirateguns g_deck g_kraken g_shipbot g_live bg_ships" cg_gore.c
+build_mod broadside "cg_gore cg_ships cg_deck cg_kraken cg_ghosts bg_ships" "g_ships g_pirateguns g_deck g_kraken g_ghosts g_shipbot g_live bg_ships" cg_gore.c
 
 # Maps: each src/maps/NAME.py writes NAME.map, which q3map2 compiles to
 # maps/NAME.bsp (+ NAME.aas so bots can play it). Only rebuilt when the

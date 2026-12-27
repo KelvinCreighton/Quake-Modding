@@ -224,6 +224,8 @@ class Server:
             settings = f.read()
         if "name" in config:
             settings += f'\nset sv_hostname "{config["name"]}"\n'
+        for name, value in config.get("set", {}).items():      # (only for this mod)
+            settings += f'set {name} "{value}"\n'
         with open(f"{HOME}/{MOD}/server.cfg", "w") as f:
             f.write(settings)
         self.game = Game(CURRENT, HOME, [

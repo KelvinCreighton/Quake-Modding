@@ -21,6 +21,9 @@ void		CG_DeckRegister( void );
 qboolean	CG_DeckEvent( centity_t *cent, int event, vec3_t position );
 void		CG_AddSkeletons( void );
 void		CG_DrawDeck( void );
+// cg_ghosts.c
+void		CG_GhostsRegister( void );
+qboolean	CG_GhostEvent( centity_t *cent, int event, vec3_t position );
 // cg_kraken.c
 void		CG_KrakenRegister( void );
 qboolean	CG_KrakenEvent( centity_t *cent, int event, vec3_t position );

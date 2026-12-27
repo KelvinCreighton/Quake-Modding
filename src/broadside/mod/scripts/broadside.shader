@@ -1173,3 +1173,175 @@ textures/broadside/i_reef
 		tcGen vector ( 0 0 0 ) ( 0 0 -0.0007 )
 	}
 }
+
+// The drowned dead: a dim body you see through, their skin on it, and a cold rim
+
+broadside/ghost_bones
+{
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .16 .34 .32 )
+		alphaGen entity
+		depthWrite
+	}
+	{
+		map models/players/bones/stiff.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		depthFunc equal
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		tcGen environment
+		depthFunc equal
+	}
+}
+
+broadside/ghost_biker
+{
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .16 .34 .32 )
+		alphaGen entity
+		depthWrite
+	}
+	{
+		map models/players/biker/cadaver.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		depthFunc equal
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		tcGen environment
+		depthFunc equal
+	}
+}
+
+broadside/ghost_biker_h
+{
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .16 .34 .32 )
+		alphaGen entity
+		depthWrite
+	}
+	{
+		map models/players/biker/cadaver_h.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		depthFunc equal
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		tcGen environment
+		depthFunc equal
+	}
+}
+
+broadside/ghost_ranger
+{
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .16 .34 .32 )
+		alphaGen entity
+		depthWrite
+	}
+	{
+		map models/players/ranger/wrack.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		depthFunc equal
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		tcGen environment
+		depthFunc equal
+	}
+}
+
+broadside/ghost_ranger_h
+{
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .16 .34 .32 )
+		alphaGen entity
+		depthWrite
+	}
+	{
+		map models/players/ranger/wrack_h.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		depthFunc equal
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		tcGen environment
+		depthFunc equal
+	}
+}
+
+broadside/ghosthat
+{
+	cull none
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .16 .34 .32 )
+		alphaGen entity
+		depthWrite
+	}
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		depthFunc equal
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		tcGen environment
+		depthFunc equal
+	}
+}
+
+broadside/ghoststeel
+{
+	cull none
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .16 .34 .32 )
+		alphaGen entity
+		depthWrite
+	}
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		depthFunc equal
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		tcGen environment
+		depthFunc equal
+	}
+}

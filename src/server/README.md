@@ -65,7 +65,8 @@ Other time: `"sleep_after": SECONDS` in `config.json` (0 = never sleep).
 
 `quake-server.service` runs `quake_server.py` as the user `quake`, which can only
 write in `/srv/quake/state`. Log: `journalctl -u quake-server`. First map:
-`/etc/quake-server/config.json`. Game settings: `server.cfg`. Old versions stay in
+`/etc/quake-server/config.json`. Game settings: `server.cfg` (for one mod only:
+`"set": {"fraglimit": 50}` in its config file). Old versions stay in
 `/srv/quake/versions/` and can be deleted, except the one that's being played.
 UDP is the game, TCP on the same port the downloads. There is no password:
 everybody the firewall lets in can play, so only open it for a network you trust.

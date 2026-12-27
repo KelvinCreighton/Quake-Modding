@@ -1158,3 +1158,54 @@ wav("cutoff", noise(t, 120, 1300) * np.exp(-t * 13) * 1.4 + late(noise(t, 250, 2
 t = T(3.6)
 g_ = np.sin(2 * np.pi * np.cumsum(70 + 60 * np.sin(t * 5.2) ** 2 - 12 * t) / RATE)
 wav("gulp", np.tanh((g_ * np.exp(-((t - 1.6) / 1.1) ** 2) * 1.5 + noise(t, 40, 700) * np.clip(t * 1.2, 0, 1) * np.exp(-np.clip(t - 1.8, 0, 9) * 2)) * 1.3), .95)
+
+
+# --------------------------------------------------------------------------------------------------
+# The drowned dead: ghosts with hats and cutlasses.
+n_ = clouds(128, 128, 26) * .6 + clouds(128, 128, 9) * .4
+tga("ghost", (n_ * .55 + .2)[..., None] * C(1, 1, 1), np.clip(n_ * .8 + .5, 0, 1))
+y, x = np.mgrid[0:128, 0:128] / 63.5 - 1
+r = np.hypot(x, y)
+tga("ghostrim", (np.clip((r - .45) / .5, 0, 1) ** 2 * .34 * np.clip((1.35 - r) * 3, 0, 1))[..., None] * C(.75, 1, .95))
+# a cocked hat: the brim turned up on three sides. 0 = middle of the head's top
+rows = []
+for k_ in np.linspace(0, 1, 6):
+    row = []
+    for a in np.linspace(0, 2 * np.pi, 37):
+        up_ = .5 + .5 * np.cos(3 * a + np.pi)                               # 0 at the three corners
+        rad = 4.6 + (5.6 - 3.0 * up_) * k_
+        row.append((rad * np.cos(a) * 1.08, rad * np.sin(a), -.2 + (.5 + 4.6 * up_) * k_ ** 1.3))
+    rows.append(row)
+crown = lathe([(4.75, -.6), (4.7, 1.4), (4.0, 3.6), (2.4, 4.6), (.01, 4.8)], 16)
+feather = sheet([[(-2 - 7 * t_ + w_ * .4, 4.2 + .8 * np.sin(t_ * 3), 3 + 6.5 * np.sin(t_ * 2.2) + w_ * (1.5 * np.sin(t_ * np.pi) + .2)) for w_ in (-1, 0, 1)] for t_ in np.linspace(0, 1, 8)])
+md3("ghosthat", [(S("ghosthat"), join(sheet(rows), crown, feather))])
+v_, nn, st_, tr_ = blob((0, 0, 0), (5.3, 4.5, 4.5), 16)
+keep = (v_[tr_][:, :, 2] > -.6).all(1)
+md3("ghostscarf", [(S("ghosthat"), join((v_, nn, st_, tr_[keep]), hoop(4.75, -.6, 1.3, .35, 16), path([(-4.8, 1, 0), (-7.4, 1.8, -1.6), (-9.4, 1.2, -5), (-10.4, 2, -8)], [1.0, .9, .7, .2], 6),
+                                        path([(-4.8, -.6, 0), (-7.0, -1.8, -2.4), (-8.0, -1.4, -6.2)], [.9, .8, .2], 6)))])
+# the cutlass points along x, curved up, the edge below
+back = [(3 + 27 * t_, 0, .7 + 4.6 * t_ ** 2) for t_ in np.linspace(0, 1, 10)]
+edge = [(3 + 27.6 * t_, 0, -1.3 - 1.0 * np.sin(t_ * np.pi) + 6.2 * t_ ** 2.6) for t_ in np.linspace(0, 1, 10)]
+mid = lambda s_: [((a[0] + b[0]) / 2, s_ * .34, a[2] * .65 + b[2] * .35) for a, b in zip(back, edge)]
+md3("ghostcutlass", [(S("ghoststeel"), join(sheet([back, mid(1), edge]), sheet([back, mid(-1), edge]), rod((-4.4, 0, -.3), (3, 0, -.2), .75, .8, 8), blob((-4.8, 0, -.3), (1.1, 1.1, 1.1), 8),
+                                          path([(3.2, 0, 1.4), (3.4, 0, -2.4), (1.0, 0, -4.2), (-2.6, 0, -3.6), (-4.8, 0, -.8)], [.8, 1.1, .9, .7, .5], 6)))])
+# voices from the bottom of the sea
+def voice(t, f0, vowels, breath=.25):
+    v_ = band(np.sign(np.sin(2 * np.pi * np.cumsum(f0 * (1 + .025 * np.sin(t * 27) + .05 * (clouds(1, len(t), 3000)[0] - .5))) / RATE)), 60, 5000)
+    v_ = v_ * .5 + noise(t, 200, 4000) * breath
+    return sum(band(v_, f_ * .82, f_ * 1.2) * a * (.55 + .45 * np.sin(t * w_ + i)) for i, (f_, a, w_) in enumerate(vowels))
+
+
+def hall(a, *echoes):
+    return a + sum(late(a, s_) * k_ for s_, k_ in echoes)
+
+
+t = T(2.6)
+e_ = np.sin(np.clip(t / 2.1, 0, 1) * np.pi) ** 1.2
+wav("ghostmoan1", hall(voice(t, 82 + 34 * np.sin(t * 1.5), ((420, 1, 2.1), (760, .8, 3.2), (2300, .25, 5))) * e_, (.13, .5), (.29, .35), (.47, .2)), .8)
+wav("ghostmoan2", hall(voice(t, 128 - 24 * t, ((330, 1, 1.7), (980, .6, 2.6), (2600, .3, 4)), .4) * e_, (.17, .5), (.36, .35), (.55, .2)), .8)
+t = T(4.5)                                                                  # (loop)
+n = voice(t, 235 + 38 * np.sin(2 * np.pi * t / 2.0), ((480, .8, 3.1), (900, .7, 1.6), (1500, .3, 2.2)), .5) + noise(t, 300, 900) * .12; k = 11025
+wav("ghostwail", np.concatenate([n[:k] * np.linspace(0, 1, k) ** .5 + n[-k:] * np.linspace(1, 0, k) ** .5, n[k:-k]]), .35, False)
+t = T(.8)
+wav("ghostslash", swish(t, .1, .05, 900, 6500) + late(tone(t, ((1720, .5), (2790, .35), (4450, .2)), 7), .12) * .35 + swish(t, .2, .1, 200, 900) * .4, .75)

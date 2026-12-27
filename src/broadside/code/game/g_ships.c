@@ -1485,6 +1485,7 @@ static void IsleState( int phase, int state ) {
 
 // (after the first moments, when its things have found their places)
 static void HideIsle( void ) {
+	G_GhostsGone();
 	IsleState( ISLE_NONE, SHIP_LOST );
 	HideThings( 2, qtrue );
 	SetHull( &ships[2], TR_STATIONARY, vec3_origin, vec3_origin, 0 );
@@ -1573,9 +1574,10 @@ static void RunIsle( void ) {
 		}
 		break;
 	case ISLE_LEFT:
-		if ( bg_ships[2].org[1] + ISLE_Y < -3300 ) {
+		// (the drowned dead come for whoever is still there, see below. That's nearly always enough)
+		if ( bg_ships[2].org[1] + ISLE_Y < -5700 ) {
 			for ( i = 0, ent = g_entities ; i < level.maxclients ; i++, ent++ ) {
-				if ( ent->inuse && ent->client && ent->health > 0 && ent->client->sess.sessionTeam != TEAM_SPECTATOR && BG_OnIsle( ent->client->ps.origin ) ) {
+				if ( G_Marooned( ent ) ) {
 					G_Damage( ent, NULL, NULL, NULL, NULL, 100000, DAMAGE_NO_PROTECTION, MOD_MAROONED );
 				}
 			}
@@ -1604,6 +1606,9 @@ static void RunIsle( void ) {
 		if ( ent->inuse && ent->ship == 3 && ent != s->hull ) {
 			Carry( ent, s );
 		}
+	}
+	if ( isle == ISLE_LEFT ) {
+		G_GhostsFrame( level.time - isleSince );
 	}
 }
 
@@ -1679,6 +1684,12 @@ qboolean G_ShipsCommand( const char *cmd ) {
 			cl->ps.pm_time = 1;
 			VectorSet( v, f[4], f[3], 0 );
 			SetClientViewAngle( &g_entities[cl - level.clients], v );
+		}
+		return qtrue;
+	}
+	if ( !Q_stricmp( cmd, "shipsail" ) ) {		// away from the island, now
+		if ( isle == ISLE_HERE ) {
+			ships[2].hull->s.time2 = level.time;
 		}
 		return qtrue;
 	}

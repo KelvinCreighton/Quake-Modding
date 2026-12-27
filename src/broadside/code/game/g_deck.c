@@ -14,6 +14,7 @@ this: cgame/cg_deck.c
 #define MAP_FIRST		60000
 #define MAP_AGAIN		90000		// after somebody used it
 #define MAP_LOST		20000		// it's gone some other way
+#define MAP_LIES		180000		// so long it stays where somebody died with it
 
 static gentity_t	*powder[MAX_POWDER];
 static gentity_t	*spots[32], *cross;
@@ -309,7 +310,7 @@ qboolean G_TreasureSpot( vec3_t out ) {
 // they die, and had it in their pocket
 void G_TreasureDrop( gentity_t *ent ) {
 	if ( ent->client->ps.stats[STAT_WEAPONS] & ( 1 << WP_MAP ) ) {
-		Drop_Item( ent, BG_FindItemForWeapon( WP_MAP ), 90 );
+		Drop_Item( ent, BG_FindItemForWeapon( WP_MAP ), 90 )->nextthink = level.time + MAP_LIES;
 	}
 }
 

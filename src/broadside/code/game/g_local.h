@@ -595,6 +595,11 @@ void G_DeckPrecache( void );
 void G_TreasureDrop( gentity_t *ent );
 qboolean G_TreasureSpot( vec3_t out );
 qboolean G_DeckCommand( const char *cmd );
+// g_ghosts.c
+void G_GhostsClear( void );
+void G_GhostsGone( void );
+void G_GhostsFrame( int age );
+qboolean G_Marooned( gentity_t *ent );
 // g_kraken.c
 void G_KrakenClear( void );
 void G_KrakenFrame( void );

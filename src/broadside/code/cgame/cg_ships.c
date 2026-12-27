@@ -72,6 +72,7 @@ void CG_ShipsRegister( void ) {
 	sh.steal = SOUND( "steal" );
 	CG_DeckRegister();
 	CG_KrakenRegister();
+	CG_GhostsRegister();
 	sh.bell = SOUND( "bell" );
 	sh.bite = SOUND( "bite" );
 	sh.cannonShot = SOUND( "cannon" );
@@ -208,10 +209,21 @@ void CG_ShipsNewFrame( void ) {
 		BG_EvaluateTrajectoryDelta( &cg_entities[seaNum].currentState.apos, cg.time, at );
 		bg_sailing = at[1] / SAIL_SPEED;
 	}
-	bg_ships[2].state = SHIP_LOST;
 	if ( isleNum && cg_entities[isleNum].currentValid && cg_entities[isleNum].currentState.weapon != ISLE_NONE ) {
+		BG_EvaluateTrajectory( &cg_entities[isleNum].currentState.pos, cg.time, at );
+		if ( bg_ships[2].state != SHIP_LOST ) {
+			VectorSubtract( at, bg_ships[2].org, move );
+			if ( VectorLengthSquared( move ) > 0 && VectorLengthSquared( move ) < 40000 ) {
+				CG_GoreCarry( 2, move, qfalse );
+			}
+		}
 		bg_ships[2].state = cg_entities[isleNum].currentState.weapon == ISLE_HERE ? SHIP_AFLOAT : SHIP_COMING;
-		BG_EvaluateTrajectory( &cg_entities[isleNum].currentState.pos, cg.time, bg_ships[2].org );
+		VectorCopy( at, bg_ships[2].org );
+	} else {
+		if ( bg_ships[2].state != SHIP_LOST ) {
+			CG_GoreCarry( 2, vec3_origin, qtrue );		// it's gone, and so is the blood on it
+		}
+		bg_ships[2].state = SHIP_LOST;
 	}
 	for ( i = 0 ; i < 2 ; i++ ) {
 		if ( !hullNum[i] || !floodNum[i] ) {
@@ -1100,7 +1112,7 @@ qboolean CG_ShipEvent( centity_t *cent, int event, vec3_t position ) {
 		trap_S_StartLocalSound( sh.horn, CHAN_LOCAL_SOUND );
 		return qtrue;
 	}
-	return CG_DeckEvent( cent, event, position ) || CG_KrakenEvent( cent, event, position );
+	return CG_DeckEvent( cent, event, position ) || CG_KrakenEvent( cent, event, position ) || CG_GhostEvent( cent, event, position );
 }
 
 // ------------------------------------------------------------ what sails past
@@ -1394,7 +1406,7 @@ static void DrawIsle( void ) {
 		text = va( left < 16 ? "ALL ABOARD! %i:%02i" : "At anchor %i:%02i", left / 60, left % 60 );
 		CG_DrawStringExt( 320 - CG_DrawStrlen( text ) * 5, 28, text, left < 16 ? red : gold, qtrue, qtrue, 10, 15, 0 );
 	} else if ( es->weapon == ISLE_LEFT && BG_OnIsle( cg.snap->ps.origin ) ) {
-		text = "JUMP! You're being left behind";
+		text = cg.time - es->pos.trTime < 3500 ? "JUMP! You're being left behind" : "The drowned dead have found you";
 		CG_DrawStringExt( 320 - CG_DrawStrlen( text ) * 5, 28, text, red, qtrue, qtrue, 10, 15, 0 );
 	}
 }

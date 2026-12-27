@@ -119,7 +119,7 @@ static cvarTable_t		gameCvarTable[] = {
 	{ &g_shipCrew, "g_shipCrew", "1", CVAR_ARCHIVE, 0, qfalse },	// broadside
 	{ &g_kraken, "g_kraken", "270", CVAR_ARCHIVE, 0, qfalse },
 	{ &g_ashore, "g_ashore", "75", CVAR_ARCHIVE, 0, qfalse },
-	{ &g_fraglimit, "fraglimit", "20", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
+	{ &g_fraglimit, "fraglimit", "50", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
 	{ &g_timelimit, "timelimit", "0", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
 	{ &g_capturelimit, "capturelimit", "8", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
 
@@ -490,6 +490,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	G_ShipsClear();		// broadside
 	G_DeckClear();
 	G_KrakenClear();
+	G_GhostsClear();
 
 	// parse the key/value pairs and spawn gentities
 	G_SpawnEntitiesFromString();

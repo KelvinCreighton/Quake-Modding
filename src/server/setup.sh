@@ -31,7 +31,7 @@ if [ ! -f /etc/quake-server/gravemoon.json ]; then
     printf '{"port": 27964, "map": "grave_moon", "name": "Grave Moon", "mod": "gravemoon", "state": "/srv/quake/state-gravemoon", "socket": "/run/quake-gravemoon/control.sock"}\n' > /etc/quake-server/gravemoon.json
 fi
 if [ ! -f /etc/quake-server/broadside.json ]; then
-    printf '{"port": 27965, "map": "broadside", "name": "Broadside", "mod": "broadside", "state": "/srv/quake/state-broadside", "socket": "/run/quake-broadside/control.sock"}\n' > /etc/quake-server/broadside.json
+    printf '{"port": 27965, "map": "broadside", "name": "Broadside", "mod": "broadside", "state": "/srv/quake/state-broadside", "socket": "/run/quake-broadside/control.sock", "set": {"fraglimit": 50}}\n' > /etc/quake-server/broadside.json
 fi
 chown -R root:quake /etc/quake-server; chmod 750 /etc/quake-server; chmod 640 /etc/quake-server/*.json
 REMOTE

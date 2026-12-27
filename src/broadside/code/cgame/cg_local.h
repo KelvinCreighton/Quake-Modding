@@ -1771,6 +1771,11 @@ void		CG_Breakable( centity_t *cent );
 void		CG_Powder( centity_t *cent );
 void		CG_Treasure( centity_t *cent );
 void		CG_MapLies( centity_t *cent );
+// cg_ghosts.c
+void		CG_Ghost( centity_t *cent );
+qboolean	CG_RegisterClientModelname( clientInfo_t *ci, const char *modelName, const char *skinName, const char *headModelName, const char *headSkinName, const char *teamName );
+void		CG_RunLerpFrame( clientInfo_t *ci, lerpFrame_t *lf, int newAnimation, float speedScale );
+void		CG_ClearLerpFrame( clientInfo_t *ci, lerpFrame_t *lf, int animationNumber );
 // cg_kraken.c
 void		CG_Tentacle( centity_t *cent );
 void		CG_KrakenMouth( centity_t *cent );

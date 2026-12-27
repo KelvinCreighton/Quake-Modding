@@ -3636,7 +3636,7 @@ static void CG_GoreFootprint( centity_t *cent ) {
 #ifdef GORE_SHIPS
 // (Broadside, see cg_local.h there) what it lies on moves: it goes along. gone = it's under water now
 static qboolean CG_GoreMove( vec3_t p, int ship, const vec3_t move ) {
-	if ( BG_ShipAt( p, 40 ) != ship ) {
+	if ( BG_ShipAt( p, 40 ) != ( ship < 2 ? ship : -1 ) || ( ship == 2 && !BG_OnIsle( p ) ) ) {		// (2 = the island)
 		return qfalse;
 	}
 	VectorAdd( p, move, p );
