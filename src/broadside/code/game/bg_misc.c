@@ -512,6 +512,74 @@ broadside
 /* sounds */ ""
 	},
 
+/*QUAKED weapon_conch (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"weapon_conch",
+		"sound/misc/w_pkup.wav",
+        { "models/broadside/conchgun.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_conch",
+/* pickup */	"Siren's Conch",
+		CONCH_AMMO,
+		IT_WEAPON,
+		WP_CONCH,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED weapon_geode (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"weapon_geode",
+		"sound/misc/w_pkup.wav",
+        { "models/broadside/geodegun.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_geode",
+/* pickup */	"Geode Gun",
+		GEODE_AMMO,
+		IT_WEAPON,
+		WP_GEODE,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED ammo_conch (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"ammo_conch",
+		"sound/misc/am_pkup.wav",
+        { "models/broadside/ammo_conch.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_conch",
+/* pickup */	"Sea Songs",
+		10,
+		IT_AMMO,
+		WP_CONCH,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED ammo_geode (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"ammo_geode",
+		"sound/misc/am_pkup.wav",
+        { "models/broadside/ammo_geode.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_geode",
+/* pickup */	"Geodes",
+		8,
+		IT_AMMO,
+		WP_GEODE,
+/* precache */ "",
+/* sounds */ ""
+	},
+
 	//
 	// HOLDABLE ITEMS
 	//
@@ -1470,7 +1538,9 @@ char *eventnames[] = {
 	"EV_BOARD",
 	"EV_BOLT",
 	"EV_CROW",
-	"EV_FLYING"
+	"EV_FLYING",
+	"EV_ECHO",
+	"EV_CRYSTAL"
 };
 
 /*

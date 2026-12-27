@@ -739,6 +739,8 @@ void CG_RegisterWeapon( int weaponNum ) {
 	case WP_BLUNDER:
 	case WP_BFG:
 	case WP_TRIDENT:
+	case WP_CONCH:
+	case WP_GEODE:
 	case WP_ROCKET_LAUNCHER:
 	case WP_RAILGUN:
 	case WP_MAP:
@@ -1575,6 +1577,16 @@ void CG_Weapon_f( void ) {
 
 	cg.weaponSelectTime = cg.time;
 
+	// broadside: 6 and 9 take whichever of the big guns you have (there's never more than one)
+	if ( ( num == WP_TRIDENT || num == WP_BFG ) && !( cg.snap->ps.stats[STAT_WEAPONS] & ( 1 << num ) ) ) {
+		int		i;
+
+		for ( i = WP_MACHINEGUN ; i < WP_NUM_WEAPONS ; i++ ) {
+			if ( cg.snap->ps.stats[STAT_WEAPONS] & BIG_GUNS & ( 1 << i ) ) {
+				num = i;
+			}
+		}
+	}
 	if ( ! ( cg.snap->ps.stats[STAT_WEAPONS] & ( 1 << num ) ) ) {
 		return;		// don't have the weapon
 	}

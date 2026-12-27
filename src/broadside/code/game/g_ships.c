@@ -22,6 +22,7 @@ Where they are and where it's wet: bg_ships.c. What you see and hear: cgame/cg_s
 #define SAIL_FROM		7000
 #define SAIL_TIME		19000
 #define ISLE_FROM		7200	// so far ahead you see the island first
+#define CAVE_FROM		9800	// (a mountain)
 #define ISLE_SPEED		420.0f	// under full sail
 #define ISLE_SLOWS		14000	// ms
 #define ISLE_WARNS		15000	// before the ship sails again
@@ -60,6 +61,8 @@ static gentity_t	*sea;
 static int			isle, isleSince;	// ISLE_NONE ...
 static gentity_t	*guns[MAX_SHIPGUNS], *ropes[MAX_SHIPROPES], *sharks[MAX_SHARKS];
 static int			numGuns, numRopes;
+static gentity_t	*lands[LANDS];		// ships[2].hull = the one whose turn it is
+static int			landContents[LANDS], nextLand;
 
 const char	*shipNames[] = { "Black Marlin", "Rusty Mermaid", "Widow's Grin", "Salty Kraken", "Gilded Rat", "Drowned Duke", "Crimson Gull", "Leaky Lady",
 	"Broken Compass", "Sea Goat", "Last Laugh", "Mad Oyster" };		// (cg_ships.c has the same list)
@@ -69,6 +72,7 @@ const char	*shipNames[] = { "Black Marlin", "Rusty Mermaid", "Widow's Grin", "Sa
 
 /*QUAKED func_ship (0 .5 .8) ?
 "ship"	0 or 1
+"land"	which one of the places where a ship puts in (part isle)
 "part"	hull, flood, panel, gate, lever or sail; sea or isle
 */
 void SP_func_ship( gentity_t *ent ) {
@@ -99,10 +103,19 @@ void SP_func_ship( gentity_t *ent ) {
 		ent->s.apos.trDelta[0] = ent->s.apos.trDelta[1] = SAIL_SPEED;
 		break;
 	case PART_ISLE:
-		ent->s.generic1 = i;
+		G_SpawnInt( "land", "0", &k );
+		k = k < 0 || k >= LANDS ? 0 : k;
+		ent->s.generic1 = i + 16 * k;
 		ent->ship = 3;
-		ships[2].hull = ent;
-		ships[2].contents = ent->r.contents;
+		ent->land = k;
+		lands[k] = ent;
+		landContents[k] = ent->r.contents;
+		if ( !k ) {
+			ships[2].hull = ent;
+			ships[2].contents = ent->r.contents;
+		}
+		// (at first where it was made: what lies on it falls to the ground there)
+		G_SetOrigin( ent, ent->s.origin );
 		break;
 	case PART_HULL:
 		s->hull = ent;
@@ -187,7 +200,10 @@ void G_ShipsClear( void ) {
 	memset( ships, 0, sizeof( ships ) );
 	memset( bg_ships, 0, sizeof( bg_ships ) );
 	memset( sharks, 0, sizeof( sharks ) );
+	memset( lands, 0, sizeof( lands ) );
 	numGuns = numRopes = 0;
+	nextLand = LAND_CAVE;
+	bg_land = 0;
 	sea = NULL;
 	isle = ISLE_NONE;
 	bg_sailing = 1;
@@ -266,14 +282,14 @@ static void HideThings( int ship, qboolean hide ) {
 	gentity_t	*ent;
 
 	for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
-		if ( !ent->inuse || ent->ship != ship + 1 ) {
+		if ( !ent->inuse || ent->ship != ship + 1 || ( ship == 2 && ent->land != bg_land && !hide ) ) {
 			continue;
 		}
 		if ( ent->s.eType == ET_BREAKABLE ) {
 			G_DeckHide( ent, hide );
 			continue;
 		}
-		if ( ent->s.eType == ET_POWDER || ( ent->s.eType == ET_MISSILE && hide ) ) {
+		if ( ent->s.eType == ET_POWDER || ent->s.eType == ET_CRYSTAL || ( ent->s.eType == ET_MISSILE && hide ) ) {
 			ent->think = G_FreeEntity;
 			ent->nextthink = level.time + 1;
 			continue;
@@ -1223,7 +1239,7 @@ static void MoveIsle( const vec3_t to ) {
 			continue;
 		}
 		on = ent->s.groundEntityNum == hull->s.number;
-		if ( !on && ( fabs( ent->r.currentOrigin[0] - to[0] ) > 1700 || fabs( ent->r.currentOrigin[1] - ISLE_Y - to[1] ) > 3000 || G_TestEntityPosition( ent ) != hull ) ) {
+		if ( !on && ( fabs( ent->r.currentOrigin[0] - to[0] ) > 2500 || fabs( ent->r.currentOrigin[1] - ISLE_Y - to[1] ) > 3000 || G_TestEntityPosition( ent ) != hull ) ) {
 			continue;
 		}
 		if ( !on && ent->client && ent->health > 0 && WashAshore( ent, ISLE_LIFTS ) ) {
@@ -1544,8 +1560,40 @@ static void HideIsle( void ) {
 	HideThings( 2, qtrue );
 	SetHull( &ships[2], TR_STATIONARY, vec3_origin, vec3_origin, 0 );
 	VectorClear( ships[2].hull->r.currentOrigin );
+	VectorClear( ships[2].hull->s.origin );
 	VectorClear( bg_ships[2].org );
 	trap_LinkEntity( ships[2].hull );
+}
+
+// from here on this one is what bg_ships[2] and ships[2] are about
+static void TakeLand( int land ) {
+	if ( land < 0 || land >= LANDS || !lands[land] ) {
+		land = 0;
+	}
+	bg_land = land;
+	ships[2].hull = lands[land];
+	ships[2].contents = landContents[land];
+}
+
+/*
+The first moments: find out what lies on each of them. In the numbers of all of them it's as if they were
+all made where the island is
+*/
+static void FindThings( void ) {
+	gentity_t	*ent;
+	int			i;
+
+	for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
+		if ( !ent->inuse ) {
+			continue;
+		}
+		if ( !ent->ship && ent->item && ent->s.eType == ET_ITEM && !( ent->flags & FL_DROPPED_ITEM ) && fabs( ent->r.currentOrigin[1] ) > -ISLE_Y - ISLE_LONG ) {
+			ent->ship = 3;
+			ent->land = ent->r.currentOrigin[1] > 0 ? 1 + (int)( ( ent->r.currentOrigin[1] - 3000 ) / LAND_APART ) : 0;
+			VectorCopy( ent->r.currentOrigin, ent->shipOffset );
+			ent->shipOffset[1] -= ent->land * LAND_APART;
+		}
+	}
 }
 
 static void RunIsle( void ) {
@@ -1566,26 +1614,29 @@ static void RunIsle( void ) {
 	switch ( isle ) {
 	case ISLE_NONE:
 		if ( !s->since ) {
-			// the map has just begun: find out what lies on it
+			// the map has just begun
 			if ( age < 1500 ) {
-				for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
-					if ( ent->inuse && !ent->ship && ent->item && ent->s.eType == ET_ITEM && !( ent->flags & FL_DROPPED_ITEM ) && ent->r.currentOrigin[1] < ISLE_Y + ISLE_LONG ) {
-						ent->ship = 3;
-						VectorCopy( ent->r.currentOrigin, ent->shipOffset );
-					}
-				}
+				FindThings();
 				return;
 			}
 			s->since = 1;
 			things = qfalse;
-			HideIsle();
+			for ( i = LANDS - 1 ; i >= 0 ; i-- ) {
+				if ( lands[i] ) {
+					TakeLand( i );
+					HideIsle();
+				}
+			}
 			return;
 		}
 		if ( alone < 0 || bg_ships[alone].state != SHIP_AFLOAT || level.time - ships[!alone].since < ISLE_WAITS ) {
 			return;
 		}
-		// under full sail, until it's time to slow down
-		VectorSet( at, alone ? -ISLE_X : ISLE_X, ISLE_FROM - ISLE_Y, 0 );
+		// under full sail, until it's time to slow down. The places take turns
+		TakeLand( g_land.integer >= 0 ? g_land.integer : nextLand );
+		s->since = 1;
+		nextLand = ( bg_land + 1 ) % LANDS;
+		VectorSet( at, alone ? -ISLE_X : ISLE_X, ( bg_land == LAND_CAVE ? CAVE_FROM : ISLE_FROM ) - ISLE_Y, 0 );
 		SetHull( s, TR_STATIONARY, at, vec3_origin, 0 );
 		VectorCopy( at, s->hull->r.currentOrigin );
 		VectorCopy( at, bg_ships[2].org );
@@ -1593,7 +1644,7 @@ static void RunIsle( void ) {
 		Course( SAIL_SPEED, ISLE_SPEED, 3000 );
 		s->warned = 0;
 		s->hull->s.time2 = 0;
-		G_LogPrintf( "Island: ahead of %i after %i\n", alone, level.time );
+		G_LogPrintf( "Island: %i ahead of %i after %i\n", bg_land, alone, level.time );
 		break;
 	case ISLE_NEAR:
 		BG_EvaluateTrajectory( &s->hull->s.pos, level.time, at );
@@ -1653,7 +1704,7 @@ static void RunIsle( void ) {
 		HideThings( 2, !things );
 	}
 	for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
-		if ( ent->inuse && ent->ship == 3 && ent != s->hull ) {
+		if ( ent->inuse && ent->ship == 3 && ent->land == bg_land && ent != s->hull ) {
 			Carry( ent, s );
 		}
 	}
@@ -1675,8 +1726,12 @@ void G_ShipsFrame( void ) {
 	}
 	while ( ( spot = G_Find( spot, FOFS( classname ), "info_player_deathmatch" ) ) != NULL ) {
 		if ( !spot->ship ) {
-			spot->ship = spot->s.origin[1] < ISLE_Y + ISLE_LONG ? 3 : 1 + ( spot->s.origin[0] > 0 );
+			spot->ship = fabs( spot->s.origin[1] ) > -ISLE_Y - ISLE_LONG ? 3 : 1 + ( spot->s.origin[0] > 0 );
 			VectorCopy( spot->s.origin, spot->shipOffset );
+			if ( spot->ship == 3 && spot->s.origin[1] > 0 ) {
+				spot->land = 1 + (int)( ( spot->s.origin[1] - 3000 ) / LAND_APART );
+				spot->shipOffset[1] -= spot->land * LAND_APART;
+			}
 		}
 		VectorAdd( spot->shipOffset, bg_ships[spot->ship - 1].org, v );
 		VectorCopy( v, spot->s.origin );
@@ -1702,7 +1757,7 @@ qboolean G_ShipsSpotOk( gentity_t *spot, int team ) {
 		return qtrue;
 	}
 	if ( ship == 2 ) {			// on the island, while there's time enough to do something there
-		return isle == ISLE_HERE && ships[2].hull->s.time2 - level.time > ISLE_LAST;
+		return isle == ISLE_HERE && spot->land == bg_land && ships[2].hull->s.time2 - level.time > ISLE_LAST;
 	}
 	if ( bg_ships[ship].state != SHIP_AFLOAT || spot->s.origin[2] - 24 < ( spot->shipOffset[2] < SHIP_MAIN ? bg_ships[ship].flood + 4 : 2 ) ) {
 		return qfalse;
@@ -1818,7 +1873,7 @@ qboolean G_ShipsCommand( const char *cmd ) {
 		return qtrue;
 	}
 	if ( !Q_stricmp( cmd, "ships" ) ) {
-		G_Printf( "ISLE phase %i since %i at %i %i\n", isle, level.time - isleSince, (int)bg_ships[2].org[0], (int)( bg_ships[2].org[1] + ISLE_Y ) );
+		G_Printf( "ISLE phase %i since %i at %i %i land %i\n", isle, level.time - isleSince, (int)bg_ships[2].org[0], (int)( bg_ships[2].org[1] + ISLE_Y ), bg_land );
 		for ( i = 0 ; i < 2 ; i++ ) {
 			G_Printf( "SHIP %i %s state %i broken %i%% at %i %i flood %i t %i\n", i, shipNames[ships[i].name], bg_ships[i].state, (int)( ships[i].broken * 100 ),
 				(int)bg_ships[i].org[1], (int)bg_ships[i].org[2], (int)ships[i].flood->r.currentOrigin[2], level.time );

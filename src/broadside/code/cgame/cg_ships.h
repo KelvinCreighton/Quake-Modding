@@ -34,6 +34,14 @@ qboolean	CG_CrowEvent( centity_t *cent, int event, vec3_t position );
 void		CG_TridentRegister( void );
 qboolean	CG_TridentEvent( centity_t *cent, int event, vec3_t position );
 void		CG_AddBolts( void );
+// cg_cave.c
+void		CG_CaveRegister( void );
+qboolean	CG_CaveEvent( centity_t *cent, int event, vec3_t position );
+qboolean	CG_CaveMissile( centity_t *cent );
+qboolean	CG_CaveSound( void );
+void		CG_SkullEyes( const vec3_t at, float size );
+void		CG_Dimmed( byte *rgba );
+void		CG_Icicle( centity_t *cent );
 // cg_kraken.c
 void		CG_KrakenRegister( void );
 qboolean	CG_KrakenEvent( centity_t *cent, int event, vec3_t position );

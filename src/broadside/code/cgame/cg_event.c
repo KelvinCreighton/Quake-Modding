@@ -152,6 +152,15 @@ static void CG_Obituary( entityState_t *ent ) {
 	case MOD_BOARDER:
 		message = "was cut down by the undead crew";
 		break;
+	case MOD_ICICLE:
+		message = "looked up too late";
+		break;
+	case MOD_GEODE:
+		message = "sat down on a crystal";
+		break;
+	case MOD_ECHO:
+		message = "heard the siren";
+		break;
 	case MOD_KRAKEN:
 		message = "was a snack for the kraken";
 		break;
@@ -213,6 +222,15 @@ static void CG_Obituary( entityState_t *ent ) {
 			break;
 		case MOD_KEG:	// broadside
 			message = "forgot about the fuse";
+			break;
+		case MOD_ECHO:
+			message = "forgot about the echo";
+			break;
+		case MOD_GEODE:
+			message = "stood too close to the crystals";
+			break;
+		case MOD_ICICLE:
+			message = "shot down the roof, and didn't move";
 			break;
 		case MOD_CANNON:
 			message = "stood too close to the cannonball";
@@ -295,6 +313,16 @@ static void CG_Obituary( entityState_t *ent ) {
 			break;
 		case MOD_HARPOON:
 			message = "was speared like a fish by";
+			break;
+		case MOD_ECHO:
+			message = "will never forget the song of";
+			break;
+		case MOD_GEODE:
+			message = "was run through by";
+			message2 = "'s crystals";
+			break;
+		case MOD_ICICLE:
+			message = "had the roof dropped on them by";
 			break;
 		case MOD_KEG:
 			message = "was blown sky high by";

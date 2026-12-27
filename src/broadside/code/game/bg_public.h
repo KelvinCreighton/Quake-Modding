@@ -220,6 +220,10 @@ extern	float		bg_sailing;		// how fast the ships go, 1 = as usual, 0 = at anchor
 
 // the island
 #define ISLE_Y				-5200	// where it is in the map (maps/broadside.py)
+#define LANDS				2		// kinds of places where a ship puts in: 0 = the island, 1 = Skull Grotto
+#define LAND_CAVE			1
+#define LAND_APART			10600	// so far in front of the one before each of them is made
+extern	int		bg_land;			// the one that is there now (or was last)
 #define ISLE_X				1042	// how far from x = 0 when it's there: its piers end at the rail of the ship
 #define ISLE_WIDE			1240
 #define ISLE_LONG			1960
@@ -283,6 +287,9 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define BREAK_BARREL		0
 #define BREAK_CRATE			1
 #define BREAK_RED			2		// powder
+#define SPIKE_HANGS			260		// ms from the shot until it falls
+#define SPIKE_GRAVITY		1700.0f
+#define BREAK_SPIKE			3		// a stone icicle in the cave. origin2[2] = so far it falls, time2 = since then
 
 // the kraken (g_kraken.c). ET_TENTACLE: origin = where it comes out of the sea, angles2[0] = its height over the
 // main deck, generic1 = ship + 2 * number, frame = TENT_*, time = since when, origin2 = what it reaches for, time2 = health %
@@ -349,6 +356,26 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define TRIDENT_RANGE		1700
 #define TRIDENT_JUMPS		3		// from one to the next
 #define TRIDENT_JUMP		420		// so far. In the water twice that
+#define CONCH_FIRE_TIME		650
+#define CONCH_AMMO			15
+#define CONCH_SPEED			1350
+#define CONCH_DAMAGE		60		// and with each echo it's stronger:
+#define CONCH_LOUDER		25
+#define CONCH_MOST			160
+#define CONCH_ECHOES		6
+#define CONCH_WIDE			44		// so far from its middle it gets you
+#define CONCH_LEANS			900		// so far away it finds you after a wall
+#define CONCH_LASTS			2600	// ms
+#define GEODE_FIRE_TIME		850
+#define GEODE_AMMO			12
+#define GEODE_SPEED			1250
+#define GEODE_GRAVITY		500
+#define GEODE_HIT			50		// the stone in your face
+#define GEODE_SPIKES		100		// what grows out of it
+#define GEODE_REACH			125
+#define GEODE_STAYS			7000	// ms, if nobody shoots it
+#define GEODE_BURST			95		// when it breaks
+#define GEODE_BURST_FAR		230
 #define HOOK_FIRE_TIME		500
 #define HOOK_REACH			104
 #define HOOK_WIDE			15		// so far next to somebody still gets them
@@ -378,6 +405,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define KEG_AMMO			10		// (a box of them has 4)
 #define KEG_MAX				10		// more nobody can carry
 #define KEG_HEAPS			15		// so many heaps of powder are in one (40 or more apart)
+#define BIG_GUNS			( ( 1 << WP_BFG ) | ( 1 << WP_TRIDENT ) | ( 1 << WP_CONCH ) | ( 1 << WP_GEODE ) )	// nobody carries two of these
 #define AMMO_POURED			WP_GRENADE_LAUNCHER	// ps.ammo of a gun there isn't: heaps that are gone from the keg in your hands
 #define KEG_FIRE_TIME		600
 #define BUTTON_POUR			BUTTON_AFFIRMATIVE	// with kegs in your hands: right mouse button (cg_deck.c)
@@ -524,8 +552,10 @@ typedef enum {
 	WP_BLUNDER = WP_SHOTGUN,
 	WP_TRIDENT = WP_LIGHTNING,		// Neptune's: the other big gun of the island
 	WP_MAP = WP_PLASMAGUN,			// the treasure map: you hold it to read it
+	WP_CONCH = 11,					// the siren's conch and the geode gun: the big guns of the cave
 	WP_HARPOON = 12,
 	WP_KEG,				// powder kegs
+	WP_GEODE,
 
 	WP_NUM_WEAPONS
 } weapon_t;
@@ -675,7 +705,9 @@ typedef enum {
 	EV_BOARD,				// generic1 = BOARD_COMES ...
 	EV_BOLT,				// lightning of the trident: from here to origin2. generic1: 0 = into something, 1 = into somebody, 2 = it jumped there
 	EV_CROW,				// generic1 = CROW_CAWS ...
-	EV_FLYING				// somebody was fired out of a cannon
+	EV_FLYING,				// somebody was fired out of a cannon
+	EV_ECHO,				// the sound of the conch comes back from a wall. generic1 = how often it has
+	EV_CRYSTAL,				// generic1: 0 = it grows, 1 = it breaks, 2 = a stone icicle comes loose
 
 } entity_event_t;
 
@@ -839,7 +871,10 @@ typedef enum {
 	MOD_POWDER,
 	MOD_MAROONED,
 	MOD_BOARDER,
-	MOD_CROWS
+	MOD_CROWS,
+	MOD_ECHO,
+	MOD_GEODE,
+	MOD_ICICLE
 } meansOfDeath_t;
 
 
@@ -937,6 +972,7 @@ typedef enum {
 	ET_GHOST,
 	ET_BOARDER,
 	ET_CROW,				// frame = 1: comes down at somebody
+	ET_CRYSTAL,				// of a geode. angles = where it grows to, time = since when
 
 	ET_EVENTS				// any of the EV_* events can be added freestanding
 							// by setting eType to ET_EVENTS + eventNum

@@ -311,8 +311,8 @@ static void CG_TouchItem( centity_t *cent ) {
 	}
 
 	// broadside: one big gun for the other. The server knows best
-	if ( item->giType == IT_WEAPON && ( item->giTag == WP_BFG || item->giTag == WP_TRIDENT )
-		&& ( cg.predictedPlayerState.stats[STAT_WEAPONS] & ( 1 << ( item->giTag == WP_BFG ? WP_TRIDENT : WP_BFG ) ) ) ) {
+	if ( item->giType == IT_WEAPON && ( BIG_GUNS & ( 1 << item->giTag ) )
+		&& ( cg.predictedPlayerState.stats[STAT_WEAPONS] & BIG_GUNS & ~( 1 << item->giTag ) ) ) {
 		return;
 	}
 

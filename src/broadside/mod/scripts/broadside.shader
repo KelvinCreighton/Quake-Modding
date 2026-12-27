@@ -70,6 +70,11 @@ textures/broadside/sea
 		rgbGen const ( .86 .60 .46 )
 		alphaGen portal 5200
 	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+	}
 }
 
 textures/broadside/seavol
@@ -138,6 +143,12 @@ textures/broadside/net
 		depthFunc equal
 		rgbGen identity
 	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
 }
 
 textures/broadside/grate
@@ -158,6 +169,12 @@ textures/broadside/grate
 		blendFunc GL_DST_COLOR GL_ZERO
 		depthFunc equal
 		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
 	}
 }
 
@@ -183,6 +200,12 @@ textures/broadside/sail_a
 		depthFunc equal
 		rgbGen identity
 	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
 }
 
 textures/broadside/sail_b
@@ -206,6 +229,12 @@ textures/broadside/sail_b
 		blendFunc GL_DST_COLOR GL_ZERO
 		depthFunc equal
 		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
 	}
 }
 
@@ -231,6 +260,12 @@ textures/broadside/sailskull_a
 		depthFunc equal
 		rgbGen identity
 	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
 }
 
 textures/broadside/sailskull_b
@@ -255,6 +290,12 @@ textures/broadside/sailskull_b
 		depthFunc equal
 		rgbGen identity
 	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
 }
 
 textures/broadside/flag_a
@@ -270,6 +311,12 @@ textures/broadside/flag_a
 		map textures/broadside/flag_a.tga
 		rgbGen const ( .85 .80 .78 )
 	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
 }
 
 textures/broadside/flag_b
@@ -284,6 +331,12 @@ textures/broadside/flag_b
 	{
 		map textures/broadside/flag_b.tga
 		rgbGen const ( .85 .80 .78 )
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
 	}
 }
 
@@ -314,6 +367,12 @@ textures/broadside/ropes
 		map $lightmap
 		blendFunc GL_DST_COLOR GL_ZERO
 		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
 	}
 }
 
@@ -533,6 +592,12 @@ broadside/map_iron
 		map textures/broadside/iron.tga
 		rgbGen exactVertex
 	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
 }
 
 broadside/map_rope
@@ -563,6 +628,12 @@ broadside/map_bone
 		map textures/broadside/bone.tga
 		rgbGen exactVertex
 	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
 }
 
 broadside/map_goldheap
@@ -578,6 +649,12 @@ broadside/map_goldheap
 		blendFunc GL_ONE GL_ONE
 		tcGen environment
 		rgbGen exactVertex
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
 	}
 }
 
@@ -595,6 +672,12 @@ broadside/map_gold
 		tcGen environment
 		rgbGen exactVertex
 	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
 }
 
 broadside/map_gunwood
@@ -604,6 +687,12 @@ broadside/map_gunwood
 	{
 		map textures/broadside/mast.tga
 		rgbGen exactVertex
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
 	}
 }
 
@@ -620,6 +709,12 @@ broadside/map_brassgun
 		blendFunc GL_ONE GL_ONE
 		tcGen environment
 		rgbGen exactVertex
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
 	}
 }
 
@@ -1577,5 +1672,531 @@ broadside/seafire
 		blendFunc GL_ONE GL_ONE
 		rgbGen const ( .3 .5 .6 )
 		tcGen environment
+	}
+}
+
+// ------------------------------------------------------------ Skull Grotto
+
+// What the ships are made of. The last layer is how dark it is where they are (Dimmed in cg_ships.c)
+textures/broadside/beam
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/beam.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/ceil
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/ceil.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/deck
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/deck.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/hull_a
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/hull_a.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/hull_b
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/hull_b.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/inside
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/inside.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/iron
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/iron.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/keel
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/keel.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/mast
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/mast.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/red
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/red.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/rust
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/rust.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/sack
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/sack.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/straw
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/straw.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/trim_a
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/trim_a.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/trim_b
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/trim_b.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/wall
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/wall.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen entity
+		depthFunc equal
+	}
+}
+
+textures/broadside/c_rock
+{
+	qer_editorimage textures/broadside/c_rock.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 80
+	q3map_lightmapSampleSize 32
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/c_rock.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+
+textures/broadside/c_floor
+{
+	qer_editorimage textures/broadside/c_floor.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 100
+	q3map_lightmapSampleSize 32
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/c_floor.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+
+textures/broadside/c_crystal1
+{
+	surfaceparm nolightmap
+	surfaceparm nomarks
+	{
+		map textures/broadside/c_crystal1.tga
+		rgbGen wave sin .82 .14 0.4 .22
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen const ( .5 .5 .55 )
+		tcGen environment
+	}
+}
+
+textures/broadside/c_crystal2
+{
+	surfaceparm nolightmap
+	surfaceparm nomarks
+	{
+		map textures/broadside/c_crystal2.tga
+		rgbGen wave sin .82 .14 0.8 .22
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen const ( .5 .5 .55 )
+		tcGen environment
+	}
+}
+
+broadside/stonev
+{
+	{
+		map textures/broadside/c_rock.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/map_stonev
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	{
+		map textures/broadside/c_rock.tga
+		rgbGen exactVertex
+	}
+}
+
+broadside/shellv
+{
+	{
+		map textures/broadside/shellv.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/map_shellv
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	{
+		map textures/broadside/shellv.tga
+		rgbGen exactVertex
+	}
+}
+
+broadside/shellin
+{
+	cull none
+	{
+		map textures/broadside/shellin.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/map_shellin
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	cull none
+	{
+		map textures/broadside/shellin.tga
+		rgbGen exactVertex
+	}
+}
+
+broadside/skullrock
+{
+	cull none
+	{
+		map textures/broadside/c_skull.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/map_skullrock
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	cull none
+	{
+		map textures/broadside/c_skull.tga
+		rgbGen exactVertex
+	}
+}
+
+broadside/cliffrock
+{
+	cull none
+	{
+		map textures/broadside/c_skull.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/map_cliffrock
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	cull none
+	{
+		map textures/broadside/c_skull.tga
+		rgbGen exactVertex
+	}
+}
+
+broadside/crystal
+{
+	{
+		map textures/broadside/c_crystal1.tga
+		rgbGen wave sin .85 .15 0 .5
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen const ( .6 .6 .6 )
+		tcGen environment
+	}
+}
+
+broadside/glowcap
+{
+	{
+		map textures/broadside/c_crystal1.tga
+		rgbGen wave sin .8 .2 .3 .17
+	}
+}
+
+broadside/ring
+{
+	cull none
+	{
+		clampmap textures/broadside/ring.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen vertex
+	}
+}
+
+broadside/cavemap
+{
+	nopicmip
+	{
+		map textures/broadside/cavemap.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+	}
+}
+
+// daylight that falls through the hole in the roof
+textures/broadside/c_ray
+{
+	surfaceparm nonsolid
+	surfaceparm trans
+	surfaceparm nomarks
+	surfaceparm nolightmap
+	cull none
+	{
+		clampmap textures/broadside/ray.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen wave sin .20 .035 0 .13
 	}
 }

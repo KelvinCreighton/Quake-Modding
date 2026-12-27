@@ -1792,6 +1792,12 @@ static void PM_Weapon( void ) {
 	case WP_TRIDENT:		// broadside
 		addTime = TRIDENT_FIRE_TIME;
 		break;
+	case WP_CONCH:
+		addTime = CONCH_FIRE_TIME;
+		break;
+	case WP_GEODE:
+		addTime = GEODE_FIRE_TIME;
+		break;
 	case WP_BLUNDER:
 		addTime = BLUNDER_FIRE_TIME;
 		break;

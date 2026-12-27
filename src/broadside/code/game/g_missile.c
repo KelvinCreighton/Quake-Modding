@@ -454,6 +454,10 @@ void G_RunMissile( gentity_t *ent ) {
 	trace_t		tr;
 	int			passent;
 
+	if ( ent->s.weapon == WP_CONCH ) {	// broadside
+		G_EchoFrame( ent );
+		return;
+	}
 	if ( ent->s.weapon == WP_KEG ) {	// broadside
 		G_KegFrame( ent );
 		if ( !ent->inuse || ent->s.eType != ET_MISSILE ) {

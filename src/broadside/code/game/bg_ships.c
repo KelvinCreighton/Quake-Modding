@@ -11,6 +11,7 @@ and a piece of sea that fits in goes up and down inside each of them: "flood" in
 
 bgShip_t	bg_ships[3];
 float		bg_sailing = 1;
+int			bg_land;
 
 // y, half the width inside: RIB in maps/broadside.py
 static const float	rib[8][2] = { { -1050, 192 }, { -840, 255 }, { -600, 270 }, { 570, 270 }, { 780, 237 }, { 930, 177 }, { 1035, 96 }, { 1080, 24 } };

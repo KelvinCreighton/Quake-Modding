@@ -1355,3 +1355,238 @@ for q in range(13):
     c, s = np.cos(w), np.sin(w)
     leaves.append(sheet([[(c * l * u_ - s * o * 13, s * l * u_ + c * o * 13, -4 + h * 2.1 * u_ - h * 1.35 * u_ * u_ - abs(o) * 4 * u_) for u_ in (0, .33, .66, 1)] for o in (-1, 0, 1)]))
 md3("bush", [(S("isle_palm"), join(*leaves))])
+# ------------------------------------------------------------ Skull Grotto (maps/lands/cave.py)
+rng = np.random.default_rng(77)
+base_ = norm_(many_((70, 1), (28, .8), (11, .5), (3, .35)))
+lay_ = norm_(clouds(256, 256, 40) * 1.4 + .5 * np.sin(np.mgrid[0:256, 0:256][0] / 256 * 2 * np.pi * 5 + 5 * clouds(256, 256, 60)))
+chip_ = norm_(np.roll(base_, (2, 1), (0, 1)) - base_)
+tga("c_rock", mix(mix(C(.20, .20, .27), C(.55, .52, .60), base_ * .7 + lay_ * .3), C(.20, .36, .38), np.clip(clouds(256, 256, 30) * 4 - 2.5, 0, 1) * .5) * (.5 + chip_)[..., None])
+peb_ = norm_(many_((30, .7), (7, 1), (3, .6)))
+tga("c_floor", mix(C(.24, .22, .25), C(.62, .56, .52), peb_) * (.7 + .5 * norm_(np.roll(peb_, 1, 0) - peb_))[..., None])
+y, x = np.mgrid[0:64, 0:64].astype(float)
+fac_ = norm_(.6 * clouds(64, 64, 20) + .4 * np.abs((x + y * .4) / 64 * 3 % 1 - .5) * 2)
+for n_, a_, b_ in (("c_crystal1", C(.02, .30, .42), C(.45, .98, 1)), ("c_crystal2", C(.26, .05, .45), C(.88, .55, 1))):
+    tga(n_, mix(a_, b_, fac_ ** 1.5))
+bone_ = norm_(many_((80, 1), (30, .8), (8, .5)))
+tga("c_skull", mix(mix(C(.30, .27, .25), C(.70, .65, .57), bone_), C(.28, .32, .20), np.clip(clouds(256, 256, 44) * 4 - 2.3, 0, 1) * .6) * (.6 + .7 * norm_(np.roll(bone_, 2, 0) - bone_))[..., None])
+
+# the mouth of the cave: the end of its shell (the same numbers in maps/lands/cave.py)
+CAVE = (2250, 1900, .6, 2400)                                               # half its width, height, how square, half its length
+
+
+def mouth_(k):                                                              # k = 0 - 1 from the right side of the water over the top to the left
+    if k < .04: return CAVE[0], -330 + 330 * k / .04
+    if k > .96: return -CAVE[0], -330 + 330 * (1 - k) / .04
+    a_ = (k - .04) / .92 * np.pi
+    return CAVE[0] * np.sign(np.cos(a_)) * abs(np.cos(a_)) ** CAVE[2], CAVE[1] * np.sin(a_) ** CAVE[2]
+
+
+def grid_(P, tile=520.):
+    """A net of points (rows x columns x 3) that you see from both sides of nothing: its front is where the rows turn right"""
+    P = np.asarray(P, float)
+    du, dv = np.gradient(P, axis=1), np.gradient(P, axis=0)
+    n = np.cross(dv, du); n /= np.linalg.norm(n, axis=2)[..., None] + 1e-9
+    h, w = P.shape[:2]
+    st = np.stack([np.cumsum(np.r_[[np.zeros(w)], np.linalg.norm(np.diff(P, axis=0), axis=2)], 0), np.cumsum(np.c_[np.zeros(h), np.linalg.norm(np.diff(P, axis=1), axis=2)], 1)], -1) / tile
+    tri = []
+    for i in range(h - 1):
+        for j in range(w - 1):
+            a_ = i * w + j
+            tri += [(a_, a_ + 1, a_ + w), (a_ + w, a_ + 1, a_ + w + 1)]
+    return P.reshape(-1, 3), n.reshape(-1, 3), st.reshape(-1, 2), np.array(tri)
+
+
+def flip_(m):
+    return m[0], -m[1], m[2], m[3][:, ::-1]
+
+
+bump_ = lambda x, z, cx, cz, rx, rz, h, s=2.: h * np.exp(-(((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2) ** (s / 2))
+
+
+def face_(x, z):
+    """How far the skull comes out towards you"""
+    o = 620 * np.sqrt(np.clip(1 - (x / 3000) ** 2 - ((z - 2300) / 2500) ** 2, 0, 1))
+    for s_ in (-1, 1):
+        o = o - bump_(x, z, s_ * 960, 2760, 560, 430, 950, 4) + bump_(x, z, s_ * 980, 3290, 720, 190, 260) + bump_(x, z, s_ * 1950, 2180, 480, 330, 330)
+        o = o - bump_(x, z, s_ * 2500, 1500, 420, 500, 260)
+        o = o - bump_(x, z, s_ * 130, 2230, 130, 230, 480, 3)
+    o = o - bump_(x, z, 0, 2380, 150, 170, 420, 3) + bump_(x, z, 0, 2700, 170, 330, 160)
+    return o + 60 * np.sin(x / 260 + 1) * np.sin(z / 310) + 30 * np.sin(x / 97) * np.cos(z / 121)
+
+
+cols_ = np.linspace(0, 1, 97)
+rim_ = np.array([mouth_(k_) for k_ in cols_])
+
+
+def hood_(k):                                                               # its outline from the front
+    if k < .04: return 2900, -330 + 330 * k / .04
+    if k > .96: return -2900, -330 + 330 * (1 - k) / .04
+    a_ = (k - .04) / .92 * np.pi
+    s_ = np.sin(a_) ** .8
+    return 2900 * np.sign(np.cos(a_)) * abs(np.cos(a_)) ** .8 * (1 + .06 * np.sin(np.pi * s_)), 4100 * s_
+
+
+hoods_ = np.array([hood_(k_) for k_ in cols_])
+fx_ = []
+for r_ in np.linspace(0, 1, 19):                                            # the face, from its lips outwards
+    p_ = rim_ * (1 - r_) + hoods_ * r_
+    o_ = face_(p_[:, 0], p_[:, 1]) * np.clip(r_ * 9, 0, 1) * np.clip((1 - r_) * 5, .0, 1) + 110 * np.clip(r_ * 14, 0, 1)
+    fx_.append(np.stack([p_[:, 0], -CAVE[3] - o_, p_[:, 1]], 1))
+side_ = [fx_[-1]]
+ang_ = cols_ * 9
+for q_ in np.linspace(0, 1, 13)[1:]:                                        # over the top to the other side
+    k_ = 1 - .30 * q_ ** 2 + .035 * np.sin(ang_ * 3 + q_ * 9) + .03 * np.sin(ang_ * 5.3 - q_ * 14)
+    edge_ = np.clip(np.minimum(cols_, 1 - cols_) * 14, 0, 1)
+    k_ = 1 + (k_ - 1) * edge_
+    side_.append(np.stack([hoods_[:, 0] * k_, np.full(97, -CAVE[3] - 110 + q_ * (2 * CAVE[3] + 220)), hoods_[:, 1] * np.maximum(k_, .62)], 1))
+for p_ in side_[1:]:                                                        # (nowhere inside the walls of the cave)
+    n_ = ((abs(p_[:, 0]) / (CAVE[0] * 1.19)) ** (2 / CAVE[2]) + (np.maximum(p_[:, 2], 0) / (CAVE[1] * 1.19)) ** (2 / CAVE[2])) ** (CAVE[2] / 2)
+    p_[:, 0] /= np.minimum(n_, 1); p_[:, 2] = np.where(p_[:, 2] > 0, p_[:, 2] / np.minimum(n_, 1), p_[:, 2])
+back_ = []
+for r_ in np.linspace(1, 0, 8):
+    p_ = rim_[:, 0:2] * (1 - r_) + side_[-1][:, [0, 2]] * r_
+    o_ = (90 * np.sin(p_[:, 0] / 230) * np.sin(p_[:, 1] / 190) + 200 * np.sin(np.pi * r_)) * np.clip(r_ * 5, 0, 1)
+    back_.append(np.stack([p_[:, 0], np.full(97, CAVE[3] + 110. * (r_ > .01)) + o_ * (r_ < .99), p_[:, 1]], 1))
+big_ = 1 / 10.
+front_ = grid_(fx_)
+rest_ = grid_(np.concatenate([side_, back_[1:]]))
+if front_[1][:, 1].mean() > 0: front_, rest_ = flip_(front_), flip_(rest_)
+scaled_ = lambda m_, k_=big_: (m_[0] * k_,) + m_[1:]
+teeth_ = []
+for i_, k_ in enumerate(np.linspace(.17, .83, 14)):                         # teeth, above the masts
+    x_, z_ = mouth_(k_)
+    w_, l_ = 150 - 40 * (i_ % 2), 250 + 70 * np.cos(i_ * 2.3)
+    teeth_.append(rod((x_, -CAVE[3] - 100, z_ + 150), (x_ * .985, -CAVE[3] - 170, z_ - l_ * .62), w_, w_ * .32, 7))
+md3("skullrock", [(S("skullrock"), scaled_(front_)), (S("cliffrock"), scaled_(rest_)), (S("bone"), scaled_(join(*teeth_)))])
+md3("skulleyes", [(S("ember"), scaled_(join(*[blob((s_ * 960, -CAVE[3] - 40, 2740), (85, 60, 78), 14) for s_ in (-1, 1)])))])
+
+# crystals: what the geode gun makes, and what grows in the cave
+def spike_(at, to, r, sides=6):
+    at, to = np.array(at, float), np.array(to, float)
+    m_ = at + (to - at) * .72
+    return join(rod(at, m_, r * .8, r, sides), rod(m_, to, r, .05, sides))
+
+
+md3("crystals", [(S("crystal"), join(*[spike_((3 * np.cos(q_ * 2.4) * (q_ > 0), 3 * np.sin(q_ * 2.4) * (q_ > 0), -4),
+    (l_ * np.sin(t_) * np.cos(q_ * 2.4), l_ * np.sin(t_) * np.sin(q_ * 2.4), l_ * np.cos(t_)), r_)
+    for q_, (l_, t_, r_) in enumerate([(62, 0, 8)] + [(34 + 20 * abs(np.sin(i_ * 2.1)), .35 + .85 * ((i_ * .618) % 1), 4 + 2 * abs(np.cos(i_ * 1.7))) for i_ in range(1, 15)])]))])
+md3("crystalshard", [(S("crystal"), spike_((-5, 0, 0), (7, .5, 0), 1.7, 5))])
+geode_ = blob((0, 0, 0), (6.4, 6, 6), 9)
+md3("geode", [(S("stonev"), geode_), (S("crystal"), join(*[spike_((3 * np.cos(q_), 3 * np.sin(q_), 2 * np.sin(q_ * 3)), (9.5 * np.cos(q_), 9.5 * np.sin(q_), 6 * np.sin(q_ * 3)), 1.7, 5) for q_ in np.linspace(0, 2 * np.pi, 8)[:7]]))])
+tite_ = [rod((0, 0, 12), (2, 1, -50), 31, 21, 8), rod((2, 1, -50), (-1, 2, -112), 21, 10, 8), rod((-1, 2, -112), (0, 0, -168), 10, .3, 8), rod((21, 9, 12), (24, 11, -66), 14, .5, 6), rod((-18, -13, 12), (-22, -14, -48), 13, .5, 6)]
+md3("stalactite", [(S("stonev"), join(*tite_))])
+caps_ = [(0, 0, 26, 13), (13, 7, 15, 8), (-11, 9, 18, 9), (4, -13, 11, 7)]
+md3("glowcap", [(S("bone"), join(*[rod((x_, y_, -3), (x_ * .9, y_ * .9, h_), 2.2, 1.6, 7) for x_, y_, h_, r_ in caps_])),
+                (S("glowcap"), join(*[move(lathe([(.01, r_ * .62), (r_ * .55, r_ * .48), (r_, 0), (r_ * .8, -1.2), (.01, 1)], 12), (x_ * .9, y_ * .9, h_)) for x_, y_, h_, r_ in caps_]))])
+
+
+def shell_(size, turns=3.1, open_=1.):
+    """A sea snail's house. Its opening looks along x"""
+    ps, rs = [], []
+    for u_ in np.linspace(0, 1, 44):
+        g_ = np.exp(-3.0 * (1 - u_))
+        w_ = u_ * turns * 2 * np.pi
+        ps.append((size * (-1.75 + 1.5 * u_ ** .8), size * .62 * g_ * np.cos(w_), size * .62 * g_ * np.sin(w_)))
+        rs.append(size * (.05 + .56 * g_))
+    a_ = path(ps, rs, 12)
+    e_, f_ = np.array(ps[-1]), rs[-1]
+    lip_ = tox(lathe([(f_ * .9, -f_ * .6), (f_ * 1.15, f_ * .5), (f_ * 1.62 * open_, f_ * 1.35), (f_ * 1.3 * open_, f_ * 1.25), (f_ * .6, 0), (.01, -f_ * .3)], 16))
+    return a_, move(lip_, e_ + (f_ * .3, 0, 0))
+
+
+sh_, lip_ = shell_(7.6)
+horn_ = [move(m_, (12, 0, 2.2)) for m_ in (sh_, lip_)]
+md3("conchgun", [(S("shellv"), horn_[0]), (S("shellin"), horn_[1]), (S("gunwood"), join(rod((-9, 0, -3), (3, 0, -2.2), 1.6, 1.4, 8), rod((-3, 0, -3), (-6, 0, -9), 1.4, 1.2, 8))),
+                 (S("gold"), join(*[move(tox(hoop(r_, 0, 1.0, .5, 12)), (x_, 0, -2.6)) for x_, r_ in ((-6, 1.7), (1, 1.7))])), (S("rope"), rod((-1, 0, -2.4), (5, 0, .4), .8, .8, 6))], [("tag_flash", (24, 0, 2))])
+sh_, lip_ = shell_(5.2)
+md3("ammo_conch", [(S("shellv"), move(sh_, (3, 0, -7))), (S("shellin"), move(lip_, (3, 0, -7))), (S("gold"), lathe([(.01, -14.6), (8, -14.6), (9.6, -12.4), (7, -12.8), (.01, -12.8)], 14))])
+sh_, lip_ = shell_(46, 3.1, 1.15)
+md3("bigshell", [(S("shellv"), sh_), (S("shellin"), lip_)])
+tube_ = tox(lathe([(.01, -5), (3.4, -5), (3.8, -3), (3.6, 8), (4.6, 12), (5.6, 13), (5.6, 15), (4.2, 15), (3.2, 8), (.01, 7)], 14))
+md3("geodegun", [(S("gunwood"), join(rod((-15, 0, -3.4), (-4, 0, -.4), 1.8, 2.2, 8), rod((-4, 0, -2.4), (9, 0, -2.6), 2.0, 1.6, 8), rod((-5, 0, -2), (-8, 0, -8), 1.4, 1.2, 8))),
+                 (S("cannon"), move(tube_, (3, 0, 1.4))), (S("brassgun"), join(*[move(tox(hoop(r_, 0, 1.1, .6, 14)), (x_, 0, 1.4)) for x_, r_ in ((-1, 3.8), (6, 3.7), (10.5, 3.9))])),
+                 (S("crystal"), join(*[spike_((x_, y_, 4), (x_ - 1.6, y_ * 2.1, 4 + h_), 1.0, 5) for x_, y_, h_ in ((0, 0, 6), (2, 1.2, 4), (2.4, -1.2, 4.6), (4.6, .3, 3.4), (-1.8, -1, 3.6))], move(blob((0, 0, 0), (3.2, 3.2, 3.2), 8), (14, 0, 1.4))))],
+    [("tag_flash", (19, 0, 1.4))])
+md3("ammo_geode", [(S("crate"), join(slab(-9, -8, -14.6, 9, 8, -13), slab(-9, -8, -13, -7.6, 8, -8), slab(7.6, -8, -13, 9, 8, -8), slab(-9, -8, -13, 9, -6.8, -8), slab(-9, 6.8, -13, 9, 8, -8))),
+                   (S("stonev"), join(*[blob(p_, (4, 3.8, 3.8), 9) for p_ in ((-3.6, -2.6, -9), (3.8, 2, -9), (0, 0, -3.6))])),
+                   (S("crystal"), join(*[spike_(p_, np.array(p_) + 6.2 * np.array((np.cos(q_), np.sin(q_), .7)), 1.2, 5) for p_ in ((-3.6, -2.6, -9), (3.8, 2, -9), (0, 0, -3.6)) for q_ in (0, 1.7, 3.3, 4.9)]))])
+
+
+def p_conch(d):
+    for k_ in np.linspace(0, 1, 60):
+        w_, r_ = k_ * 14, 8 + 62 * k_ ** 1.6
+        d.ellipse((50 + 92 * k_ + 20 * k_ * np.cos(w_) - r_, 206 - 88 * k_ + 20 * k_ * np.sin(w_) - r_, 50 + 92 * k_ + 20 * k_ * np.cos(w_) + r_, 206 - 88 * k_ + 20 * k_ * np.sin(w_) + r_), fill=255 if int(k_ * 14) % 2 else 150)
+    d.ellipse((126, 62, 206, 170), fill=40)
+    for r_ in (76, 104):
+        d.arc((166 - r_, 116 - r_, 166 + r_, 116 + r_), -62, 32, fill=255, width=12)
+
+
+def p_geode(d):
+    for a_, l_, w_ in ((0, 118, 25), (-.55, 100, 21), (.55, 100, 21), (-1.1, 80, 18), (1.1, 80, 18)):
+        e_, s_ = np.array((np.sin(a_), -np.cos(a_))), np.array((np.cos(a_), np.sin(a_)))
+        o_ = np.array((128, 186.))
+        d.polygon([tuple(p_) for p_ in (o_ - s_ * w_ * .6, o_ + e_ * l_ * .7 - s_ * w_, o_ + e_ * l_ * 1.3, o_ + e_ * l_ * .7 + s_ * w_, o_ + s_ * w_ * .6)], fill=255, outline=70)
+    d.pieslice((46, 130, 210, 250), 0, 180, fill=190)
+
+
+icon("conch", C(1, .72, .62), p_conch)
+icon("geode", C(.50, 1, 1), p_geode)
+y, x = np.mgrid[0:128, 0:128].astype(float)
+r_ = np.hypot(x - 63.5, y - 63.5) / 63.5
+tga("ring", mix(C(0, 0, 0), C(1, 1, 1), np.clip(np.exp(-((r_ - .82) / .055) ** 2) + .35 * np.exp(-((r_ - .66) / .05) ** 2) + .14 * np.clip(1 - r_ / .85, 0, 1), 0, 1) * (r_ < .99)))
+sv_ = clouds(128, 128, 14)
+band_ = .5 + .5 * np.sin(y / 128 * 2 * np.pi * 6 + 2.4 * sv_)
+tga("shellv", mix(mix(C(.60, .28, .20), C(.98, .86, .70), band_), C(.95, .60, .50), clouds(128, 128, 40)))
+tga("shellin", mix(C(.95, .42, .40), C(1, .84, .76), norm_(.7 * (y / 128) + .3 * sv_)))
+ring_ = lambda t, fs_, d_: sum(np.sin(2 * np.pi * f_ * t) * a_ for f_, a_ in fs_) * np.exp(-t * d_)
+t = T(1.3)
+blow_ = sum(np.tanh(1.8 * np.sin(2 * np.pi * np.cumsum(np.interp(t, (0, .12, 1.3), (f_ * .7, f_, f_ * .93))) / RATE)) * a_ for f_, a_ in ((233, 1), (466, .45), (699, .22))) * np.clip(t * 18, 0, 1) * np.exp(-np.clip(t - .28, 0, 9) * 6)
+wav("conch", hall(blow_ + noise(t, 300, 2500) * np.exp(-t * 11) * .7 + sweep(120, 45, .2, t) * np.exp(-t * 9), (.11, .45), (.24, .3), (.4, .18)), .92)
+t = T(.8)
+wav("echo", hall(ring_(t, ((466, 1), (699, .5), (932, .3)), 9) * np.clip(t * 60, 0, 1) + noise(t, 100, 700) * np.exp(-t * 26) * .8, (.09, .5), (.19, .3)), .7)
+t = T(.9)
+wav("geodefire", np.tanh((noise(t, 50, 420) * np.exp(-t * 11) * 1.5 + sweep(230, 60, .15, t) * np.exp(-t * 11) + ring_(t, ((2093, .16), (3136, .11)), 9)) * 1.6), .9)
+t = T(1.1)
+wav("crystalgrow", sum(late(ring_(t, ((f_, 1), (f_ * 2.41, .4), (f_ * 3.9, .2)), 13), s_) * a_ for s_, f_, a_ in ((0, 1250, .8), (.05, 1580, .7), (.1, 1980, .7), (.15, 2480, .6), (.2, 3100, .5))) + noise(t, 1500, 7000) * np.exp(-((t - .08) / .07) ** 2) * .5 + noise(t, 60, 400) * np.exp(-t * 15), .8)
+t = T(1.3)
+wav("crystalbreak", noise(t, 2200, 9500) * np.exp(-t * 11) + noise(t, 60, 500) * np.exp(-t * 14) * 1.1 + sum(late(ring_(t, ((f_, .5), (f_ * 1.63, .3)), 15), s_) for s_, f_ in ((.03, 3300), (.09, 2700), (.16, 4100), (.24, 3700), (.35, 3000), (.5, 4400))), .9)
+t = T(1.6)
+wav("stonefall", np.tanh((noise(t, 35, 300) * np.exp(-t * 5) * 1.6 + noise(t, 300, 3500) * np.exp(-t * 10) + late(noise(t, 200, 2200) * np.exp(-t * 7), .13) * .7 + late(noise(t, 500, 3000) * np.exp(-t * 16), .38) * .4) * 1.6), .95)
+t = T(.6)
+wav("stonecrack", noise(t, 700, 6000) * np.exp(-t * 40) + late(noise(t, 400, 3500) * np.exp(-t * 28), .07) * .8 + late(noise(t, 300, 2200) * np.exp(-t * 16), .16) * .6, .8)
+t = T(9)
+air_ = band(rng.normal(size=len(t)), 40, 260); air_ /= np.abs(air_).max()
+drip_ = np.zeros(len(t))
+for s_ in rng.uniform(.3, 8.2, 15):
+    f_ = rng.uniform(900, 2300)
+    drip_ += late(hall(np.sin(2 * np.pi * np.cumsum(f_ * (1 + .5 * np.clip(t / .05, 0, 1))) / RATE) * np.exp(-t * 34), (.13, .4), (.27, .25), (.43, .14)), s_) * rng.uniform(.3, 1)
+k = RATE
+n = air_ * .5 * (.6 + .4 * np.sin(t / 9 * 2 * np.pi)) + drip_ * .5
+wav("cave", np.concatenate([n[:k] * np.linspace(0, 1, k) ** .5 + n[-k:] * np.linspace(1, 0, k) ** .5, n[k:-k]]), .55, False)
+
+
+def d_cave(d, n):
+    lw = int(n * .008)
+    oval = lambda a_, b_, wob=0: [(IY(b_ * np.sin(w_) * (1 + wob * np.sin(w_ * 7))) * n, IX(a_ * np.cos(w_) * (1 + wob * np.sin(w_ * 9))) * n) for w_ in np.linspace(0, 2 * np.pi, 80)]
+    d.line(oval(900, 1640, .03), fill=255, width=lw, joint="curve")
+    d.line(oval(545, 1290, .02), fill=200, width=lw, joint="curve")
+    way = lambda *p_: d.line([(IY(b_) * n, IX(a_) * n) for a_, b_ in p_], fill=150, width=int(lw * 3.2), joint="curve")
+    way((0, -1250), (0, 1250)); way((-560, -105), (560, -105)); way((-560, 375), (560, 375))
+    way((-330, -105), (-330, -620), (330, -620), (330, -105)); way((-330, 375), (-330, 850), (330, 850), (330, 375))
+    d.ellipse((IY(-95) * n, IX(-230) * n, IY(365) * n, IX(230) * n), fill=255)
+    for s_ in (-1, 1):
+        for y_ in (-105, 375):
+            d.line((IY(y_) * n, IX(s_ * 760) * n, IY(y_) * n, IX(s_ * 1220) * n), fill=230, width=int(lw * 1.6))
+        d.line([(IY(b_) * n, IX(s_ * a_) * n) for a_, b_ in ((1290, -1900), (1200, -1100), (1310, -300), (1230, 500), (1300, 1200), (1210, 1900))], fill=120, width=lw)
+    cx_, cy_ = IY(-1840) * n, IX(0) * n                                      # a skull, where it opens
+    r_ = n * .035
+    d.ellipse((cx_ - r_, cy_ - r_ * 1.2, cx_ + r_, cy_ + r_), fill=255)
+    for s_ in (-1, 1):
+        d.ellipse((cx_ + s_ * r_ * .45 - r_ * .25, cy_ - r_ * .4, cx_ + s_ * r_ * .45 + r_ * .25, cy_ + r_ * .15), fill=0)
+
+
+tga("cavemap", mix(paper, C(.22, .11, .05), poly_mask(256, d_cave) * .82), poly_mask(256, d_paper))
+y, x = np.mgrid[0:64, 0:64].astype(float)
+tga("ray", mix(C(0, 0, 0), C(1, .84, .66), np.sin(np.pi * x / 63) ** 2 * np.clip(1 - y / 63, 0, 1) ** .8 * (.8 + .2 * np.sin(x * .9))))
+sb_ = blob((0, 0, 0), (4, 3.2, 2.8), 6)
+md3("stonebit", [(S("stonev"), (sb_[0] * (1 + .18 * np.sin(sb_[0][:, :1] * 3 + sb_[0][:, 1:2] * 2)),) + sb_[1:])])

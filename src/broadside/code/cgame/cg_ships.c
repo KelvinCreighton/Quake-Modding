@@ -77,6 +77,7 @@ void CG_ShipsRegister( void ) {
 	CG_GhostsRegister();
 	CG_BoardersRegister();
 	CG_TridentRegister();
+	CG_CaveRegister();
 	CG_CrowsRegister();
 	curseSkull = MODEL( "curseskull" );
 	sh.bell = SOUND( "bell" );
@@ -136,6 +137,14 @@ void CG_PirateGunRegister( weaponInfo_t *w, int weaponNum ) {
 		w->flashSound[0] = SOUND( "trident" );
 		VectorSet( w->flashDlightColor, 0.4f, 0.7f, 1 );
 		break;
+	case WP_CONCH:
+		w->flashSound[0] = SOUND( "conch" );
+		VectorSet( w->flashDlightColor, 1, 0.75f, 0.6f );
+		break;
+	case WP_GEODE:
+		w->flashSound[0] = SOUND( "geodefire" );
+		VectorSet( w->flashDlightColor, 0.3f, 0.9f, 1 );
+		break;
 	case WP_HARPOON:
 		w->flashSound[0] = SOUND( "harpoon" );
 		break;
@@ -168,7 +177,8 @@ void CG_CurseBlast( const vec3_t at, const vec3_t dir ) {
 // your own arms: a hook swings, a map you hold up
 void CG_PirateGunSwing( const playerState_t *ps, centity_t *cent, refEntity_t *hand ) {
 	// where it's in the picture: forward, left, up
-	static const float	place[WP_NUM_WEAPONS][3] = { { 0, 0, 0 }, { 9, -2, -5 }, { 0, 0, 0 }, { 0, 0, 0 }, { 20, -7, -13 }, { 5, -2, -1 }, { 13, -3, -5 }, { 5, 3, 3 }, { 13, 6, -3 }, { 12, -2, -5 } };
+	static const float	place[WP_NUM_WEAPONS][3] = { { 0, 0, 0 }, { 9, -2, -5 }, { 0, 0, 0 }, { 0, 0, 0 }, { 20, -7, -13 }, { 5, -2, -1 }, { 13, -3, -5 }, { 5, 3, 3 }, { 13, 6, -3 }, { 12, -2, -5 },
+		{ 0, 0, 0 }, { 8, -3, -5 }, { 0, 0, 0 }, { 0, 0, 0 }, { 14, -3, -5 } };
 	float	f = ( cg.time - cent->muzzleFlashTime ) / 380.0f;
 	int		i;
 
@@ -202,7 +212,10 @@ qboolean CG_ShipPartSolid( const entityState_t *es ) {
 		return qfalse;
 	}
 	if ( part == PART_ISLE ) {
-		isleNum = es->number;
+		if ( es->weapon != ISLE_NONE ) {
+			isleNum = es->number;		// (there are several. This is the one that comes)
+			bg_land = es->generic1 >> 4;
+		}
 		return es->weapon != ISLE_NONE;
 	}
 	if ( part == PART_HULL ) {
@@ -715,11 +728,14 @@ void CG_ShipPartDraw( const entityState_t *es, refEntity_t *re ) {
 	float	f;
 	vec3_t	mid;
 
+	re->shaderRGBA[3] = 255;
+	CG_Dimmed( re->shaderRGBA );
 	if ( part == PART_SEA || part == PART_FLOOD ) {
 		re->shaderTime = cg.time * 0.001f - sailed / SAIL_SPEED;
 		AxisClear( re->axis );		// (apos isn't an angle here)
 	} else if ( part == PART_ISLE && es->generic1 ) {
-		f = ( 7000 - fabs( re->origin[1] + ISLE_Y ) ) / 2400;
+		re->shaderRGBA[0] = re->shaderRGBA[1] = re->shaderRGBA[2] = 255;
+		f = ( ( es->generic1 >> 4 == LAND_CAVE ? 9700 : 7000 ) - fabs( re->origin[1] + ISLE_Y ) ) / 2400;
 		f = f < 0.02f ? 0.02f : f > 1 ? 1 : f;
 		f *= 2 - f;
 		if ( f < 1 ) {
@@ -729,6 +745,9 @@ void CG_ShipPartDraw( const entityState_t *es, refEntity_t *re ) {
 				VectorScale( re->axis[i], f, re->axis[i] );
 			}
 			re->nonNormalizedAxes = qtrue;
+		}
+		if ( es->generic1 >> 4 == LAND_CAVE ) {
+			CG_SkullEyes( re->origin, f );
 		}
 	}
 }
@@ -795,6 +814,9 @@ qboolean CG_ShipMissile( centity_t *cent ) {
 	vec3_t			v, angles, from, up;
 	float			speed;
 
+	if ( CG_CaveMissile( cent ) ) {
+		return qtrue;
+	}
 	if ( es->generic1 == MISSILE_BALL ) {
 		VectorSet( angles, 0, cg.time % 360, 0 );
 		Model( sh.ball, cent->lerpOrigin, angles, 1.25f );
@@ -1153,7 +1175,7 @@ qboolean CG_ShipEvent( centity_t *cent, int event, vec3_t position ) {
 		trap_S_StartLocalSound( sh.horn, CHAN_LOCAL_SOUND );
 		return qtrue;
 	}
-	return CG_DeckEvent( cent, event, position ) || CG_KrakenEvent( cent, event, position ) || CG_GhostEvent( cent, event, position ) || CG_BoardEvent( cent, event, position ) || CG_CrowEvent( cent, event, position ) || CG_TridentEvent( cent, event, position );
+	return CG_CaveEvent( cent, event, position ) || CG_DeckEvent( cent, event, position ) || CG_KrakenEvent( cent, event, position ) || CG_GhostEvent( cent, event, position ) || CG_BoardEvent( cent, event, position ) || CG_CrowEvent( cent, event, position ) || CG_TridentEvent( cent, event, position );
 }
 
 // ------------------------------------------------------------ what sails past
@@ -1390,7 +1412,9 @@ void CG_AddShips( void ) {
 	CG_AddKraken();
 	CG_AddBoarders();
 	CG_AddBolts();
-	trap_S_AddLoopingSound( ENTITYNUM_WORLD, cg.refdef.vieworg, vec3_origin, sh.sea );
+	if ( !CG_CaveSound() ) {
+		trap_S_AddLoopingSound( ENTITYNUM_WORLD, cg.refdef.vieworg, vec3_origin, sh.sea );
+	}
 	if ( cg.time > nextGull || cg.time < nextGull - 60000 ) {
 		if ( nextGull ) {
 			trap_S_StartLocalSound( sh.gullCry, CHAN_LOCAL_SOUND );

@@ -984,7 +984,7 @@ void CG_PutRefEntity( const refEntity_t *re ) {
 		return;
 	}
 	refEntities++;
-	trap_R_AddRefEntityToScene( re );
+	CG_AddLit( re );
 }
 
 void CG_RefEntityFrame( void ) {

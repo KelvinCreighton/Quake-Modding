@@ -21,7 +21,7 @@ fire the ship's guns, follow a treasure map, fight the kraken, and leave a ship 
 #include "chars.h"
 #include "inv.h"
 
-#define MAX_NODES		1500
+#define MAX_NODES		3000
 #define MAX_NODE_LINKS	10
 #define PATH_LENGTH		128
 #define NODE_REACH		170
@@ -38,8 +38,8 @@ fire the ship's guns, follow a treasure map, fight the kraken, and leave a ship 
 
 typedef struct {
 	vec3_t	p;				// when the ship is where it belongs
-	int		ship, kind;
-	qboolean	alone;		// no way leads there
+	int		ship, kind, place;	// place: which of LANDS (ship 2)
+	qboolean	alone, seen;	// no way leads there
 	vec3_t	land;
 	int		to;
 	int		num;
@@ -64,7 +64,9 @@ static node_t		nodes[MAX_NODES];
 static int			numNodes;
 static shipBot_t	bots[MAX_CLIENTS];
 static int			from[MAX_NODES], hops[MAX_NODES], queue[MAX_NODES];
-static int			pier[2][2][2];		// ship, number: the place on the ship, and the one on the island
+static float		nearDist[MAX_NODES];
+static qboolean		tried[MAX_NODES];
+static int			pier[LANDS][2][2][2];	// where, ship, number: the place on the ship, and the one on the island
 
 /*QUAKED info_nodes (.3 .3 1) (-8 -8 -8) (8 8 8)
 "nodes"	places for the bots: x y z ship kind, and for kind 1, 2, 3 and 6 also the x y z where it takes you
@@ -83,7 +85,9 @@ void SP_info_nodes( gentity_t *ent ) {
 		}
 		n->p[1] = atof( COM_Parse( &s ) );
 		n->p[2] = atof( COM_Parse( &s ) );
-		n->ship = atoi( COM_Parse( &s ) ) & 3;
+		i = atoi( COM_Parse( &s ) );	// (2, 3 ... = the places where a ship puts in)
+		n->ship = i < 0 ? 0 : i > 2 ? 2 : i;
+		n->place = i > 2 ? i - 2 : 0;
 		n->kind = atoi( COM_Parse( &s ) );
 		if ( n->kind && n->kind != NODE_GUN ) {
 			for ( i = 0 ; i < 3 ; i++ ) {
@@ -91,7 +95,7 @@ void SP_info_nodes( gentity_t *ent ) {
 			}
 		}
 		n->num = 0;
-		n->alone = qfalse;
+		n->alone = n->seen = qfalse;
 		n->to = -1;
 		numNodes++;
 	}
@@ -129,8 +133,8 @@ static qboolean Walkable( const node_t *a, const node_t *b, float wide ) {
 	if ( tr.fraction < 1 || tr.startsolid ) {
 		return qfalse;
 	}
-	for ( i = 1 ; i < 8 ; i++ ) {
-		VectorMA( a->p, i / 8.0f, d, p );
+	for ( i = 1 ; i < 5 ; i++ ) {
+		VectorMA( a->p, i / 5.0f, d, p );
 		VectorCopy( p, end );
 		end[2] -= 62;
 		trap_Trace( &tr, p, NULL, NULL, end, ENTITYNUM_NONE, MASK_PLAYERSOLID );
@@ -143,6 +147,9 @@ static qboolean Walkable( const node_t *a, const node_t *b, float wide ) {
 
 // is it any use now?
 static qboolean NodeOk( const node_t *n ) {
+	if ( n->ship == 2 && n->place != bg_land ) {
+		return qfalse;
+	}
 	return bg_ships[n->ship].state == SHIP_AFLOAT || bg_ships[n->ship].state == SHIP_GOING;
 }
 
@@ -192,14 +199,14 @@ static int Ashore( int node ) {
 	}
 	ship = bg_ships[2].org[0] < 0;
 	for ( i = 0 ; i < 2 ; i++ ) {
-		if ( pier[ship][i][0] < 0 || pier[ship][i][1] < 0 ) {
+		if ( pier[bg_land][ship][i][0] < 0 || pier[bg_land][ship][i][1] < 0 ) {
 			continue;
 		}
-		if ( pier[ship][i][0] == node ) {
-			return pier[ship][i][1];
+		if ( pier[bg_land][ship][i][0] == node ) {
+			return pier[bg_land][ship][i][1];
 		}
-		if ( pier[ship][i][1] == node ) {
-			return pier[ship][i][0];
+		if ( pier[bg_land][ship][i][1] == node ) {
+			return pier[bg_land][ship][i][0];
 		}
 	}
 	return -1;
@@ -237,6 +244,7 @@ void G_ShipBotInit( void ) {
 	vec3_t		mins, maxs;
 	trace_t		tr;
 
+	memset( tried, 0, sizeof( tried ) );
 	VectorSet( mins, -15, -15, -20 );
 	VectorSet( maxs, 15, 15, 32 );
 	for ( i = j = 0 ; i < numNodes ; i++ ) {
@@ -280,45 +288,64 @@ void G_ShipBotInit( void ) {
 			}
 			continue;		// no way back
 		}
-		// the nearest ones. (And the special ones always: they mustn't be left out)
-		for ( j = 0 ; j < numNodes ; j++ ) {
-			float	d, far;
-			int		worst;
+		// the nearest ones, and the special ones always: they mustn't be left out. (Nearest first: then the
+		// rest needn't be tried. That's what takes the time when a map begins)
+		for ( j = k = 0 ; j < numNodes ; j++ ) {
+			float	d;
+			int		m;
 
-			if ( j == i || ( !Walkable( a, &nodes[j], 20 ) && ( Distance( a->p, nodes[j].p ) > 90 || !Walkable( a, &nodes[j], 15 ) ) ) ) {
+			if ( j == i || fabs( nodes[j].p[0] - a->p[0] ) > NODE_REACH || fabs( nodes[j].p[1] - a->p[1] ) > NODE_REACH ) {
 				continue;
 			}
-			links++;
-			if ( a->num < MAX_NODE_LINKS ) {
-				a->link[a->num++] = j;
+			d = Special( &nodes[j] ) ? 0 : Distance( a->p, nodes[j].p );
+			if ( d > NODE_REACH ) {
 				continue;
 			}
-			far = Special( &nodes[j] ) ? 0 : Distance( a->p, nodes[j].p );
-			worst = -1;
-			for ( k = 0 ; k < a->num ; k++ ) {
-				d = Special( &nodes[a->link[k]] ) ? 0 : Distance( a->p, nodes[a->link[k]].p );
-				if ( d > far ) {
-					far = d;
-					worst = k;
+			for ( m = k++ ; m > 0 && nearDist[m - 1] > d ; m-- ) {
+				nearDist[m] = nearDist[m - 1];
+				queue[m] = queue[m - 1];
+			}
+			nearDist[m] = d;
+			queue[m] = j;
+		}
+		for ( j = 0 ; j < k && a->num < MAX_NODE_LINKS ; j++ ) {
+			node_t	*b = &nodes[queue[j]];
+			int		m;
+
+			if ( tried[queue[j]] && b->num < MAX_NODE_LINKS ) {
+				// from there it was tried already, and it's the same way
+				for ( m = 0 ; m < b->num && b->link[m] != i ; m++ ) {
 				}
+				if ( m < b->num ) {
+					links++;
+					a->link[a->num++] = queue[j];
+				}
+				continue;
 			}
-			if ( worst >= 0 ) {
-				a->link[worst] = j;
+			if ( Walkable( a, b, 20 ) || ( Distance( a->p, b->p ) <= 90 && Walkable( a, b, 15 ) ) ) {
+				links++;
+				a->link[a->num++] = queue[j];
 			}
 		}
+		tried[i] = qtrue;
 		if ( !a->num ) {
 			lonely++;
 		}
 	}
-	for ( i = 0 ; i < 4 ; i++ ) {
-		vec3_t	at;
+	// (all of them count now, and each where it was made)
+	for ( k = 0 ; k < LANDS ; k++ ) {
+		bg_land = k;
+		for ( i = 0 ; i < 4 ; i++ ) {
+			vec3_t	at;
+			int		*p = pier[k][i & 1][i >> 1];
 
-		VectorSet( at, i & 1 ? 251 : -251, i & 2 ? 375 : -105, SHIP_MAIN + 24 );
-		pier[i & 1][i >> 1][0] = NearNode( at, 60, qfalse, 0 );
-		VectorSet( at, i & 1 ? 1195 : -1195, ISLE_Y + ( i & 2 ? 375 : -105 ), 272 );
-		pier[i & 1][i >> 1][1] = NearNode( at, 60, qfalse, 0 );
-		if ( pier[i & 1][i >> 1][0] < 0 || pier[i & 1][i >> 1][1] < 0 ) {
-			G_Printf( "bots: no pier %i: %i %i\n", i, pier[i & 1][i >> 1][0], pier[i & 1][i >> 1][1] );
+			VectorSet( at, i & 1 ? 251 : -251, i & 2 ? 375 : -105, SHIP_MAIN + 24 );
+			p[0] = NearNode( at, 60, qfalse, 0 );
+			VectorSet( at, i & 1 ? 1195 : -1195, ISLE_Y + k * LAND_APART + ( i & 2 ? 375 : -105 ), 272 );
+			p[1] = NearNode( at, 60, qfalse, 0 );
+			if ( p[0] < 0 || p[1] < 0 ) {
+				G_Printf( "bots: no pier %i at %i: %i %i\n", i, k, p[0], p[1] );
+			}
 		}
 	}
 	// can you get everywhere, from the main deck?
@@ -329,15 +356,27 @@ void G_ShipBotInit( void ) {
 		i = NearNode( mid, 200, qfalse, 0 );
 	}
 	if ( i >= 0 ) {
-		Flood( i, 0 );
-		for ( i = k = 0 ; i < numNodes ; i++ ) {
-			if ( hops[i] >= 0 ) {
+		for ( k = 0 ; k < LANDS ; k++ ) {
+			bg_land = k;
+			Flood( i, 0 );
+			for ( j = 0 ; j < numNodes ; j++ ) {
+				if ( hops[j] >= 0 ) {
+					nodes[j].seen = qtrue;
+				}
+			}
+		}
+		for ( j = k = 0 ; j < numNodes ; j++ ) {
+			if ( nodes[j].seen ) {
 				k++;
-			} else if ( nodes[i].kind != NODE_WATER && ( nodes[i].alone = qtrue ) != qfalse && ( lost++ < 12 || trap_Cvar_VariableIntegerValue( "bot_nodes" ) ) ) {
-				G_Printf( "bots: no way to %i %i %i (kind %i)\n", (int)nodes[i].p[0], (int)nodes[i].p[1], (int)nodes[i].p[2], nodes[i].kind );
+			} else if ( nodes[j].kind != NODE_WATER && ( nodes[j].alone = qtrue ) != qfalse && ( lost++ < 12 || trap_Cvar_VariableIntegerValue( "bot_nodes" ) ) ) {
+				G_Printf( "bots: no way to %i %i %i (kind %i)\n", (int)nodes[j].p[0], (int)nodes[j].p[1], (int)nodes[j].p[2], nodes[j].kind );
 			}
 		}
 		G_Printf( "bots: %i places, %i ways, %i in walls, %i alone, %i within reach, %i not\n", numNodes, links, dropped, lonely, k, lost );
+	}
+	bg_land = 0;
+	for ( j = 0 ; j < numNodes ; j++ ) {
+		nodes[j].p[1] -= nodes[j].place * LAND_APART;		// (as if they were all made where the island is)
 	}
 }
 
@@ -360,11 +399,11 @@ static float Worth( gentity_t *self, gentity_t *it ) {
 		if ( cl->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) {
 			return cl->ps.ammo[w] >= 0 && cl->ps.ammo[w] < 5 ? 35 : 4;
 		}
-		i = G_OtherBigGun( w );
-		if ( i && ( cl->ps.stats[STAT_WEAPONS] & ( 1 << i ) ) && cl->ps.ammo[i] > 2 ) {
-			return 0;		// (only one of the two)
+		i = G_OtherBigGun( self, w );
+		if ( i && cl->ps.ammo[i] > 2 ) {
+			return 0;		// (only one of them)
 		}
-		return ( w == WP_MAP ? 150 : w == WP_BFG || w == WP_TRIDENT ? 140 : w == WP_ROCKET_LAUNCHER || w == WP_RAILGUN ? 95 : 80 )
+		return ( w == WP_MAP ? 150 : G_BigGun( w ) ? 140 : w == WP_ROCKET_LAUNCHER || w == WP_RAILGUN ? 95 : 80 )
 			* ( cl->ps.stats[STAT_WEAPONS] >> WP_SHOTGUN ? 1 : 2.5f );
 	case IT_AMMO:
 		return ( cl->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) && cl->ps.ammo[w] < 12 ? 32 : 2;
@@ -668,6 +707,8 @@ static float ShotSpeed( int weapon ) {
 	case WP_BFG:				return 2000;
 	case WP_HARPOON:			return HARPOON_SPEED;
 	case WP_KEG:				return KEG_SPEED;
+	case WP_CONCH:				return CONCH_SPEED;
+	case WP_GEODE:				return GEODE_SPEED;
 	default:					return 0;
 	}
 }
@@ -696,7 +737,9 @@ static int BestGun( bot_state_t *bs, float dist ) {
 		{ WP_HARPOON, 180, 950, 66 },
 		{ WP_KEG, 220, 560, 62 },
 		{ WP_BFG, 190, 4000, 100 },
-		{ WP_TRIDENT, 0, TRIDENT_RANGE - 100, 100 } };
+		{ WP_TRIDENT, 0, TRIDENT_RANGE - 100, 100 },
+		{ WP_CONCH, 0, 1300, 100 },
+		{ WP_GEODE, 190, 1100, 100 } };
 	int		i, w, worth, best = WP_MACHINEGUN, bestWorth = 0;
 
 	for ( i = 0 ; i < ARRAY_LEN( guns ) ; i++ ) {
@@ -746,6 +789,9 @@ static void Fight( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t *en
 		if ( weapon == WP_ROCKET_LAUNCHER ) {
 			at[2] += 0.5f * CANNON_GRAVITY * ( dist / speed ) * ( dist / speed );
 		}
+		if ( weapon == WP_GEODE ) {
+			at[2] += 0.5f * GEODE_GRAVITY * ( dist / speed ) * ( dist / speed ) - 50 * dist / speed;
+		}
 		if ( weapon == WP_KEG ) {
 			at[2] += 0.5f * 280 * ( dist / speed ) * ( dist / speed );
 		}
@@ -766,7 +812,7 @@ static void Fight( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t *en
 	if ( level.time - b->enemySeen < 150 + 650 * ( 1 - skill ) || self->client->ps.weaponstate == WEAPON_RAISING || self->client->ps.stats[STAT_LINE] ) {
 		return;
 	}
-	if ( ( weapon == WP_ROCKET_LAUNCHER && dist < 210 ) || ( weapon == WP_KEG && dist < 130 ) ) {
+	if ( ( weapon == WP_ROCKET_LAUNCHER && dist < 210 ) || ( weapon == WP_KEG && dist < 130 ) || ( weapon == WP_GEODE && dist < 150 ) ) {
 		return;
 	}
 	if ( ( weapon == WP_GAUNTLET && dist > 110 ) || weapon == WP_MAP ) {

@@ -38,6 +38,7 @@ BRIG = (-700, -572)
 STAIRS = ((-170, -110), (56, 116))                              # x, up to the high decks
 LADDERS = {1: ((-230, -170), (-46, 10), (290, 328)), -1: ((-230, -170), (90, 150), (216, 276))}      # up from the sea: y (not under the lids of the guns)
 FAR, TOP, BOTTOM = 9216, 4600, -2300
+NORTH = 10800                                                   # (the cave in maps/lands is made over there)
 DECKGUNS = ((152, 90, MAIN), (152, -240, MAIN), (152, -365, QUARTER))
 T = "broadside/"
 CAULK, NODRAW = "common/caulk", "common/nodraw"
@@ -786,7 +787,7 @@ def sea(pts, top):
 
 
 SEA1 = (SEA, 1.0)
-for y1, y2 in ((-FAR, ys[0]), (ys[-1], FAR)):
+for y1, y2 in ((-FAR, ys[0]), (ys[-1], NORTH)):
     sea([(-FAR, y1), (FAR, y1), (FAR, y2), (-FAR, y2)], SEA1)
 for y1, y2 in zip(ys, ys[1:]):
     a, b = hole(y1), hole(y2)
@@ -796,11 +797,11 @@ for y1, y2 in zip(ys, ys[1:]):
     for c in (-GAP, GAP):
         sea([(c - a, y1), (c + a, y1), (c + b, y2), (c - b, y2)], SEAVOL)
 ent("func_ship", surface, ship=2, part="sea")
-for x1, y1, x2, y2 in ((-FAR - 16, -FAR - 16, -FAR, FAR + 16), (FAR, -FAR - 16, FAR + 16, FAR + 16), (-FAR, -FAR - 16, FAR, -FAR), (-FAR, FAR, FAR, FAR + 16)):
+for x1, y1, x2, y2 in ((-FAR - 16, -FAR - 16, -FAR, NORTH + 16), (FAR, -FAR - 16, FAR + 16, NORTH + 16), (-FAR, -FAR - 16, FAR, -FAR), (-FAR, NORTH, FAR, NORTH + 16)):
     box(x1, y1, -4, x2, y2, TOP, SKY, detail=False)
     box(x1, y1, BOTTOM, x2, y2, -4, DEEP, detail=False)
-box(-FAR - 16, -FAR - 16, TOP, FAR + 16, FAR + 16, TOP + 16, SKY, detail=False)
-box(-FAR - 16, -FAR - 16, BOTTOM - 16, FAR + 16, FAR + 16, BOTTOM, DEEP, detail=False)
+box(-FAR - 16, -FAR - 16, TOP, FAR + 16, NORTH + 16, TOP + 16, SKY, detail=False)
+box(-FAR - 16, -FAR - 16, BOTTOM - 16, FAR + 16, NORTH + 16, BOTTOM, DEEP, detail=False)
 # --------------------------------------------------------------------------
 # The island, where the last ship puts in (g_ships.c). It's made here, far behind the ships, and
 # comes along when it's needed. The same on both sides, because it can lie left or right
@@ -1177,6 +1178,10 @@ for s in (-1, 1):
         for x, z in [(EDGE - 25, 246), (EDGE - 100, 246), (EDGE - 170, 246), (EDGE - 230, 246)] + [(EDGE - 240 - 14 * k, 246 - 8 * k) for k in range(4, 27, 4)]:
             if z > up(s * x, y):
                 NODES.append("%d %d %d 2 0" % (ix + s * x, iy + y, z + 26))
+
+for land in ("cave",):                                          # other places where a ship can put in
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lands", land + ".py")) as f:
+        exec(compile(f.read(), land, "exec"))
 
 for i in range(0, len(NODES), 14):                              # (a key can't be longer than 1023 letters)
     ent("info_nodes", nodes=" ".join(NODES[i:i + 14]), origin="0 0 200")

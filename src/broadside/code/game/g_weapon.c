@@ -872,6 +872,12 @@ void FireWeapon( gentity_t *ent ) {
 	case WP_TRIDENT:		// broadside
 		Weapon_Trident_Fire( ent, muzzle, forward, s_quadFactor );
 		break;
+	case WP_CONCH:
+		Weapon_Conch_Fire( ent, muzzle, forward, s_quadFactor );
+		break;
+	case WP_GEODE:
+		Weapon_Geode_Fire( ent, muzzle, forward, s_quadFactor );
+		break;
 	case WP_BLUNDER:
 		Weapon_Blunder_Fire( ent, muzzle, forward, s_quadFactor );
 		break;

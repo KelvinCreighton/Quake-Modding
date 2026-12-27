@@ -17,17 +17,26 @@ To play: `./play.sh broadside +map broadside`
 
 ## Land ho!
 
-- The ship that's left looks for land. About 45 seconds later it **ties up at an island** and stays for
+- The ship that's left looks for land. About 45 seconds later it **ties up somewhere** and stays for
   90 seconds, with its damage: it is **not** repaired. A clock at the top counts down.
-- Two piers lead from the rail to the beach. The best things lie on land: mega health on the big hill, body armor in
-  the hut, nearly every gun, the quad damage (see the treasure map), and **the two strongest guns, one at each end**:
-  Davy Jones' Cannon by the idol and Neptune's Trident at the standing stones, with ammo for both all over the place.
-- While the ship lies there you can also start on the island after you die, until 10 seconds before it sails.
+- There are two places, and they take turns: **Skull Grotto** and **the island**. Each has **two very strong guns of its own**
+  that you find nowhere else, with ammo for both all over the place, and the quad damage (see the treasure map).
+- Two piers lead from the rail to the land.
+- While the ship lies there you can also start on land after you die, until 10 seconds before it sails.
 - The clock turns red 15 seconds before it sails. Nothing else tells you. If you're still ashore then, run or jump: whoever
-  stays on the island is left behind, and ghosts come for them. They're faster than you, nothing hurts them, and
+  stays there is left behind, and ghosts come for them. They're faster than you, nothing hurts them, and
   two blows kill. (Nobody is crushed any more when they board while the ship moves.)
 - Out at sea a **new ship** with another name turns up ahead, and the fight goes on, until one
   sinks again.
+
+**The island**: mega health on the big hill, body armor in the hut, nearly every gun, Davy Jones' Cannon by the idol and
+Neptune's Trident at the standing stones at the other end.
+
+**Skull Grotto**: a mountain like a skull, and the ship sails in through its mouth. In the middle of the cave is a big rock
+with two levels: tunnels through it, that all meet in a hall, and the top, which you walk up to from either end (or jump down from,
+through the hole above the hall). The Geode Gun lies in the hall, the Siren's Conch on top by the giant shell, the mega health
+on top at the other end, body armor in the tunnels. **Look up**: some of the stone icicles on the roof are loose. Shoot one, and it
+comes down on whoever stands below. New ones are there after about 40 seconds.
 
 ## Getting around
 
@@ -54,18 +63,20 @@ To play: `./play.sh broadside +map broadside`
 | **Treasure Map** | 8 | See below | |
 | **Davy Jones' Cannon** | 9 | Shoots burning skulls, five a second, that blow up in green fire. 15 shots | on the island only, by the idol; back 30 seconds after somebody takes it |
 | **Neptune's Trident** | 6 | Three bolts of lightning at once, two shots a second. They jump from whoever they hit to up to three others close by, twice as far if both stand in water. 15 shots | on the island only, at the standing stones at the other end; back 30 seconds after somebody takes it |
+| **Siren's Conch** | 6 or 9 | A ring of sound that goes through everybody. It comes back from every wall, up to 6 times, and **hits harder each time**. Off a wall it leans to whoever it can reach, so you can sing round corners. Best in the tunnels. After the first wall it hurts you too, a little. 15 breaths | in Skull Grotto only, on top by the giant shell; back after 30 seconds |
+| **Geode Gun** | 6 or 9 | Its stone bursts into a bush of crystals where it hits: on the ground, on walls, on roofs. They run through whoever is close, and cut whoever touches them. **Shoot them and they burst**, and set off the ones next to them. By themselves they do that after 7 seconds. 12 shots | in Skull Grotto only, in the hall; back after 30 seconds |
 | **Harpoon** | H | On a line. Hits a player: hold attack to reel them in. Hits wood: it pulls you there | front deck |
 | **Powder Kegs** | J | Blows up on whatever it hits. Look down or crouch to put it there as a trap: it stays until it's shot. One keg sets off the next. **Hold the right mouse button and walk to pour a trail of powder**: a full keg is enough for about 2 seconds of running, and the bar above your ammo shows what is left in it. You can carry 10. For the powder: only a keg that blows up lights it. It lies there for 5 minutes. It burns for 4 seconds, and it sets off the kegs that stand in it | gun deck, at the front |
 
-You can carry only one of the two big guns, the trident or Davy Jones' Cannon: pick up the other one, and the one you had
-falls behind you, with what's left in it.
+You can carry only one of the four big guns (trident, Davy Jones' Cannon, conch, geode gun): pick up another one, and the one you had
+falls behind you, with what's left in it. Keys 6 and 9 both take the one you have.
 
 The keys are in **Setup → Controls → Shoot**, if you want others.
 
 ## The treasure map
 
 It's the only way to get the **quad damage**. When land is in sight, **two maps** turn up on the ship that goes
-there, in the middle of the open decks, each under a golden beam. Nothing tells you: look for them. Each shows its own red X on a drawing of the island, so there are **two treasures**. Hold the map near its X and the
+there, in the middle of the open decks, each under a golden beam. Nothing tells you: look for them. Each shows its own red X on a drawing of the island or the cave, so there are **two treasures**. Hold the map near its X and the
 quad damage (45 seconds) and a mega health come up out of the ground. You can
 switch to another gun and fight whenever you like. If you die, you drop it, and nobody can carry both. When the ship
 sails, the treasure stays behind and the maps are gone.
@@ -87,8 +98,9 @@ board with cutlasses, below deck too. **They can be killed** with any gun, also 
 is on board: leave them alone and it goes down. Every third one you kill is a point, and whoever killed most
 gets 2 more. After 80 seconds the sea takes the rest back.
 
-(The ghosts on the island are others: nothing hurts those.)
+(The ghosts on land are others: nothing hurts those.)
 
 For trying things out, in the console (key `~`): `g_shipCrew 0` = the crew doesn't shoot,
 `g_krakenWait 0` = no kraken and no undead (or the seconds of fighting before it comes, about: 75),
-`g_islandTime 90` = how many seconds a ship stays at the island (20 or more).
+`g_islandTime 90` = how many seconds a ship stays on land (20 or more),
+`g_land 0` = always the island, `1` = always Skull Grotto, `-1` = by turns.

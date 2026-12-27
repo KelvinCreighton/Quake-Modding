@@ -179,6 +179,8 @@ struct gentity_s {
 	int			ship;				// broadside: it belongs to a ship (number + 1)...
 	vec3_t		shipOffset;			// ...and is here when the ship is where it belongs
 	qboolean	shipHidden;			// the ship is under water
+	int			land;				// ship = 3: which one of the places where a ship puts in (LANDS)
+	int			heard[2];			// a sound of the conch: who it went through since the last wall
 	int			numSpotGuns;		// broadside: always 0 (g_live.c looks at these)
 	gitem_t		*spotGuns[2];
 };
@@ -627,13 +629,18 @@ qboolean G_KrakenCommand( const char *cmd );
 void G_ShipsThrown( gentity_t *targ, gentity_t *attacker );
 // g_pirateguns.c
 void Weapon_Blunder_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
+void Weapon_Conch_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
+void Weapon_Geode_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
+void G_EchoFrame( gentity_t *echo );
+void G_GeodeHit( gentity_t *shot, trace_t *tr );
+qboolean G_BigGun( int weapon );
 void Weapon_Trident_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
 void Weapon_Harpoon_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
 void Weapon_Keg_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
 qboolean G_PirateImpact( gentity_t *shot, trace_t *tr );
 void G_HarpoonFrame( gentity_t *ent );
 void G_HarpoonFree( gentity_t *ent );
-int G_OtherBigGun( int weapon );
+int G_OtherBigGun( gentity_t *ent, int weapon );
 void G_OneBigGun( gentity_t *ent, int got );
 qboolean G_HookSteal( gentity_t *ent, gentity_t *from );
 void G_KegLight( gentity_t *keg, gentity_t *by, int msec );
@@ -838,6 +845,7 @@ extern	gentity_t		g_entities[MAX_GENTITIES];
 
 extern	vmCvar_t	g_kraken;
 extern	vmCvar_t	g_ashore;
+extern	vmCvar_t	g_land;
 extern	vmCvar_t	g_gametype;
 extern	vmCvar_t	g_shipCrew;
 extern	vmCvar_t	g_dedicated;

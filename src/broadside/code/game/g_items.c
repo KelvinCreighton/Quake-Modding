@@ -441,8 +441,7 @@ void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace) {
 		return;
 	}
 	// broadside: they just threw that one away
-	if ( ent->item->giType == IT_WEAPON && G_OtherBigGun( ent->item->giTag ) && level.time < other->client->bigSwap
-		&& ( other->client->ps.stats[STAT_WEAPONS] & ( 1 << G_OtherBigGun( ent->item->giTag ) ) ) ) {
+	if ( ent->item->giType == IT_WEAPON && level.time < other->client->bigSwap && G_OtherBigGun( other, ent->item->giTag ) ) {
 		return;
 	}
 

@@ -187,7 +187,7 @@ static void GhostRuns( ghost_t *g, float dt ) {
 		if ( goal < -12 ) {
 			goal = -12;			// up to the hips in the sea
 		}
-		if ( wide < 170 && to[2] > goal ) {
+		if ( wide < 170 && ( to[2] > goal || to[2] < goal - 60 ) ) {		// (or down to somebody in a tunnel)
 			goal = to[2];
 		}
 		turn = goal - g->at[2];

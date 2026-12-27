@@ -40,6 +40,7 @@ gclient_t		g_clients[MAX_CLIENTS];
 
 vmCvar_t	g_shipCrew;			// broadside: the guns nobody mans fire now and then
 vmCvar_t	g_ashore;				// broadside: seconds at an island
+vmCvar_t	g_land;					// broadside: which place comes next. -1 = they take turns
 vmCvar_t	g_kraken;				// broadside: seconds between two visits, 0 = never
 vmCvar_t	g_gametype;
 vmCvar_t	g_dmflags;
@@ -119,6 +120,7 @@ static cvarTable_t		gameCvarTable[] = {
 	{ &g_shipCrew, "g_shipCrew", "1", CVAR_ARCHIVE, 0, qfalse },	// broadside
 	{ &g_kraken, "g_krakenWait", "75", 0, 0, qfalse },	// (60-90. Not the old name: 270 is in people's config files)
 	{ &g_ashore, "g_islandTime", "90", 0, 0, qfalse },
+	{ &g_land, "g_land", "-1", 0, 0, qfalse },
 	{ &g_fraglimit, "fraglimit", "50", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
 	{ &g_timelimit, "timelimit", "0", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
 	{ &g_capturelimit, "capturelimit", "8", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },

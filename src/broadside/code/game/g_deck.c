@@ -19,7 +19,7 @@ this: cgame/cg_deck.c
 #define MAP_LIES		180000		// so long it stays where somebody died with it
 
 static gentity_t	*powder[MAX_POWDER];
-static gentity_t	*spots[32], *cross[MAPS];
+static gentity_t	*spots[96], *cross[MAPS];
 static int			numSpots, target[MAPS] = { -1, -1 }, nextMap[MAPS];	// target = the spot of its X, -1 = there's no such map now
 static int			mapOf[MAX_CLIENTS];		// which one they have
 static qboolean		mapUsed[MAPS], barrelBlast;	// used: there's one for each island
@@ -40,6 +40,7 @@ static void Break_Back( gentity_t *ent ) {
 		}
 	}
 	ent->s.frame = 0;
+	ent->s.time2 = 0;
 	ent->r.svFlags &= ~SVF_NOCLIENT;
 	ent->r.contents = CONTENTS_SOLID;
 	ent->takedamage = qtrue;
@@ -71,12 +72,39 @@ static void Loot( gentity_t *ent ) {
 	LaunchItem( item, at, v );
 }
 
+// a stone icicle has come down
+static void Spike_Lands( gentity_t *ent ) {
+	gentity_t	*te;
+	vec3_t		at;
+
+	VectorCopy( ent->r.currentOrigin, at );
+	at[2] -= ent->s.origin2[2] - 30;
+	te = G_TempEntity( at, EV_BREAK );
+	te->s.generic1 = BREAK_SPIKE;
+	G_RadiusDamage( at, ent->parent && ent->parent->client ? ent->parent : ent, 220, 170, ent, MOD_ICICLE );
+	ent->s.frame = 1;
+	ent->r.svFlags |= SVF_NOCLIENT;
+	ent->think = Break_Back;
+	ent->nextthink = level.time + BREAK_BACK + rand() % 8000;
+	trap_LinkEntity( ent );
+}
+
 static void Break_Die( gentity_t *ent, gentity_t *inflictor, gentity_t *attacker, int damage, int mod ) {
 	gentity_t	*te;
 	vec3_t		at;
 
 	ent->takedamage = qfalse;
 	ent->r.contents = 0;
+	if ( ent->s.generic1 == BREAK_SPIKE ) {
+		ent->parent = attacker;
+		ent->s.time2 = level.time;
+		ent->think = Spike_Lands;
+		ent->nextthink = level.time + SPIKE_HANGS + (int)( 1000 * sqrt( 2 * ent->s.origin2[2] / SPIKE_GRAVITY ) );
+		te = G_TempEntity( ent->r.currentOrigin, EV_CRYSTAL );
+		te->s.generic1 = 2;
+		trap_LinkEntity( ent );
+		return;
+	}
 	ent->s.frame = 1;
 	ent->r.svFlags |= SVF_NOCLIENT;
 	ent->think = Break_Back;
@@ -96,7 +124,7 @@ static void Break_Die( gentity_t *ent, gentity_t *inflictor, gentity_t *attacker
 }
 
 /*QUAKED misc_breakable (0 .5 .8) (-16 -16 0) (16 16 40)
-"kind"	barrel, crate, or red (powder in it)
+"kind"	barrel, crate, red (powder in it), or spike (hangs from the roof of the cave, "drop" units over the ground)
 */
 void SP_misc_breakable( gentity_t *ent ) {
 	char	*kind;
@@ -105,11 +133,17 @@ void SP_misc_breakable( gentity_t *ent ) {
 	G_SpawnString( "kind", "barrel", &kind );
 	G_SpawnInt( "ship", "0", &ship );
 	ent->s.eType = ET_BREAKABLE;
-	ent->s.generic1 = !Q_stricmp( kind, "crate" ) ? BREAK_CRATE : !Q_stricmp( kind, "red" ) ? BREAK_RED : BREAK_BARREL;
+	ent->s.generic1 = !Q_stricmp( kind, "crate" ) ? BREAK_CRATE : !Q_stricmp( kind, "red" ) ? BREAK_RED : !Q_stricmp( kind, "spike" ) ? BREAK_SPIKE : BREAK_BARREL;
 	ent->ship = ship + 1;
 	VectorCopy( ent->s.origin, ent->shipOffset );
+	G_SpawnInt( "land", "0", &ent->land );
+	ent->shipOffset[1] -= ent->land * LAND_APART;
 	ent->r.svFlags = SVF_USE_CURRENT_ORIGIN;
-	if ( ent->s.generic1 == BREAK_CRATE ) {
+	if ( ent->s.generic1 == BREAK_SPIKE ) {
+		VectorSet( ent->r.mins, -28, -28, -150 );
+		VectorSet( ent->r.maxs, 28, 28, 0 );
+		G_SpawnFloat( "drop", "800", &ent->s.origin2[2] );
+	} else if ( ent->s.generic1 == BREAK_CRATE ) {
 		VectorSet( ent->r.mins, -20, -20, 0 );
 		VectorSet( ent->r.maxs, 20, 20, 40 );
 	} else {
@@ -263,6 +297,8 @@ void SP_info_treasure( gentity_t *ent ) {
 	}
 	ent->ship = ship + 1;
 	VectorCopy( ent->s.origin, ent->shipOffset );
+	G_SpawnInt( "land", "0", &ent->land );
+	ent->shipOffset[1] -= ent->land * LAND_APART;
 	spots[numSpots++] = ent;
 }
 
@@ -270,7 +306,7 @@ static qboolean SpotGood( int i ) {
 	int		ship = spots[i]->ship - 1;
 
 	if ( ship == 2 ) {
-		return bg_ships[2].state != SHIP_LOST;
+		return bg_ships[2].state != SHIP_LOST && spots[i]->land == bg_land;
 	}
 	return bg_ships[ship].state == SHIP_AFLOAT && spots[i]->shipOffset[2] + bg_ships[ship].org[2] > bg_ships[ship].flood + 4;
 }
@@ -520,7 +556,7 @@ void G_DeckFrame( void ) {
 
 void G_DeckPrecache( void ) {
 	static const char	*names[] = { "item_health", "item_health_large", "item_armor_shard", "item_quad", "item_health_mega", "weapon_map", "ammo_bullets", "ammo_blunderbuss",
-		"ammo_rockets", "ammo_kegs", "ammo_harpoon", "ammo_slugs", "weapon_blunderbuss", "weapon_harpoon", "weapon_kegs", "weapon_railgun", "weapon_rocketlauncher" };
+		"ammo_rockets", "ammo_kegs", "ammo_harpoon", "ammo_slugs", "weapon_blunderbuss", "weapon_harpoon", "weapon_kegs", "weapon_railgun", "weapon_rocketlauncher", "weapon_bfg", "weapon_trident", "weapon_conch", "weapon_geode" };
 	int			i;
 	gitem_t		*item;
 

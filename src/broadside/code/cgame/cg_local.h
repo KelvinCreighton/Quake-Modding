@@ -1603,6 +1603,7 @@ void		trap_R_ClearScene( void );
 void		trap_R_AddRefEntityToScene( const refEntity_t *re );
 void		CG_PutRefEntity( const refEntity_t *re );	// broadside: counts them, see cg_localents.c
 #define trap_R_AddRefEntityToScene	CG_PutRefEntity
+void		CG_AddLit( const refEntity_t *re );			// ... and gives them the light of the cave (cg_cave.c)
 void		CG_RefEntityFrame( void );
 void		CG_RefEntityRoom( qboolean effects );
 qboolean	CG_OutOfView( const vec3_t p, float radius );
@@ -1769,6 +1770,7 @@ void		CG_MusketTrail( const vec3_t start, const vec3_t end );
 // cg_deck.c
 void		CG_Breakable( centity_t *cent );
 void		CG_Powder( centity_t *cent );
+void CG_Crystal( centity_t *cent );
 void		CG_Treasure( centity_t *cent );
 void		CG_MapLies( centity_t *cent );
 // cg_ghosts.c

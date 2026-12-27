@@ -4,6 +4,8 @@ broadside: the guns that only these ships have.
 Hook hand (everybody has it): takes the gun out of the hands of whoever it hits.
 Blunderbuss: a fistful of scrap and coins, that bounces off things once. It kicks you back.
 Neptune's trident: three bolts of lightning side by side, that jump from whoever they hit to the next one.
+Siren's conch: a ring of sound that comes back from walls, louder each time.
+Geode gun: where its stone hits, crystals grow. They break after a while, or when somebody shoots them.
 Harpoon: in somebody = they come to you. In wood = you go there, as long as you hold fire.
 Boarding axe: hits everybody in front of you, and cuts ropes, masts and tentacles.
 Signal flare: where it lands the guns of the other ship fire, two seconds later.
@@ -130,6 +132,315 @@ void Weapon_Trident_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad )
 		k++;
 		G_Damage( next, ent, ent, d, to, TRIDENT_JUMP_DAMAGE * quad, 0, MOD_LIGHTNING );
 	}
+}
+
+// ------------------------------------------------------------ the siren's conch
+
+/*
+A ring of sound. It goes through everybody, and comes back from every wall, louder each time. After the first
+wall it's nobody's friend: half of it for whoever blew
+*/
+void Weapon_Conch_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad ) {
+	gentity_t	*e = G_Spawn();
+
+	e->classname = "echo";
+	e->s.eType = ET_MISSILE;
+	e->s.weapon = WP_CONCH;
+	e->r.svFlags = SVF_USE_CURRENT_ORIGIN;
+	e->r.ownerNum = ent->s.number;
+	e->parent = ent;
+	e->damage = CONCH_DAMAGE * quad;
+	e->splashDamage = CONCH_LOUDER * quad;
+	e->count = CONCH_MOST * quad;
+	e->methodOfDeath = MOD_ECHO;
+	e->nextthink = level.time + CONCH_LASTS;
+	e->think = G_FreeEntity;
+	e->target_ent = NULL;
+	e->s.pos.trType = TR_LINEAR;
+	e->s.pos.trTime = level.time;
+	VectorCopy( start, e->s.pos.trBase );
+	VectorScale( dir, CONCH_SPEED, e->s.pos.trDelta );
+	SnapVector( e->s.pos.trDelta );
+	VectorCopy( start, e->r.currentOrigin );
+	trap_LinkEntity( e );
+}
+
+// how far is p from the way from a to b?
+static float FromWay( const vec3_t p, const vec3_t a, const vec3_t b ) {
+	vec3_t	d, v;
+	float	k, l;
+
+	VectorSubtract( b, a, d );
+	VectorSubtract( p, a, v );
+	l = DotProduct( d, d );
+	k = l > 0 ? DotProduct( v, d ) / l : 0;
+	k = k < 0 ? 0 : k > 1 ? 1 : k;
+	VectorMA( v, -k, d, v );
+	return VectorLength( v );
+}
+
+static void EchoHurts( gentity_t *echo, const vec3_t from, const vec3_t to ) {
+	int			i, n, list[64], hurt;
+	gentity_t	*e, *by = echo->parent;
+	vec3_t		mins, maxs, mid, dir;
+
+	for ( i = 0 ; i < 3 ; i++ ) {
+		mins[i] = ( from[i] < to[i] ? from[i] : to[i] ) - CONCH_WIDE - 20;
+		maxs[i] = ( from[i] > to[i] ? from[i] : to[i] ) + CONCH_WIDE + 20;
+	}
+	VectorCopy( echo->s.pos.trDelta, dir );
+	VectorNormalize( dir );
+	n = trap_EntitiesInBox( mins, maxs, list, 64 );
+	for ( i = 0 ; i < n ; i++ ) {
+		e = &g_entities[list[i]];
+		if ( !e->inuse || !e->takedamage || e == echo || e->s.eType == ET_MOVER ) {
+			continue;
+		}
+		VectorAdd( e->r.absmin, e->r.absmax, mid );
+		VectorScale( mid, 0.5f, mid );
+		if ( FromWay( mid, from, to ) > CONCH_WIDE + ( e->client ? 10 : 18 ) ) {
+			continue;
+		}
+		hurt = echo->damage;
+		if ( e->client ) {
+			if ( ( e == by && !echo->s.generic1 ) || ( echo->heard[list[i] >> 5 & 1] & ( 1 << ( list[i] & 31 ) ) ) ) {
+				continue;
+			}
+			echo->heard[list[i] >> 5 & 1] |= 1 << ( list[i] & 31 );
+			if ( e == by ) {
+				hurt /= 2;
+			} else if ( by && by->client && LogAccuracyHit( e, by ) && !echo->s.generic1 ) {
+				by->client->accuracy_hits++;
+			}
+			if ( e->health > 0 ) {
+				// off your feet
+				e->client->ps.velocity[2] += 130;
+				e->client->ps.groundEntityNum = ENTITYNUM_NONE;
+			}
+		} else {
+			if ( level.time - e->pain_debounce_time < 250 ) {
+				continue;
+			}
+			e->pain_debounce_time = level.time;
+		}
+		G_Damage( e, echo, by, dir, mid, hurt, 0, MOD_ECHO );
+	}
+}
+
+// the rock is rough: a song that only came back like a ball would hardly ever find anybody. It leans to those it can reach
+static void EchoLeans( gentity_t *echo, const vec3_t from, vec3_t dir ) {
+	int			i;
+	gentity_t	*e;
+	vec3_t		d, best;
+	trace_t		tr;
+	float		dist, how, most = 0;
+
+	for ( i = 0, e = g_entities ; i < level.maxclients ; i++, e++ ) {
+		if ( !e->inuse || !e->client || !e->takedamage || e->health <= 0 || e == echo->parent || !e->r.linked
+			|| ( echo->parent && OnSameTeam( e, echo->parent ) ) ) {
+			continue;
+		}
+		VectorSubtract( e->r.currentOrigin, from, d );
+		dist = VectorNormalize( d );
+		how = DotProduct( d, dir );
+		if ( dist > CONCH_LEANS || how < 0.35f || ( how -= dist / 2500 ) <= most ) {
+			continue;
+		}
+		trap_Trace( &tr, from, NULL, NULL, e->r.currentOrigin, ENTITYNUM_NONE, CONTENTS_SOLID );
+		if ( tr.fraction < 1 ) {
+			continue;
+		}
+		most = how;
+		VectorCopy( d, best );
+	}
+	if ( most > 0 ) {
+		VectorCopy( best, dir );
+	}
+}
+
+// (from G_RunMissile)
+void G_EchoFrame( gentity_t *echo ) {
+	vec3_t		to, was, d;
+	trace_t		tr;
+	gentity_t	*te;
+	float		k;
+
+	BG_EvaluateTrajectory( &echo->s.pos, level.time, to );
+	VectorCopy( echo->r.currentOrigin, was );
+	trap_Trace( &tr, was, NULL, NULL, to, ENTITYNUM_NONE, CONTENTS_SOLID );
+	if ( tr.startsolid ) {
+		G_FreeEntity( echo );
+		return;
+	}
+	EchoHurts( echo, was, tr.endpos );
+	if ( !echo->inuse ) {
+		return;
+	}
+	VectorCopy( tr.endpos, echo->r.currentOrigin );
+	if ( tr.fraction < 1 ) {
+		if ( ( tr.surfaceFlags & SURF_NOIMPACT ) || echo->s.generic1 >= CONCH_ECHOES ) {
+			G_FreeEntity( echo );
+			return;
+		}
+		// back from the wall
+		echo->s.generic1++;
+		echo->damage += echo->splashDamage;
+		if ( echo->damage > echo->count ) {
+			echo->damage = echo->count;
+		}
+		echo->heard[0] = echo->heard[1] = 0;
+		VectorCopy( echo->s.pos.trDelta, d );
+		k = -2 * DotProduct( d, tr.plane.normal );
+		VectorMA( d, k, tr.plane.normal, d );
+		VectorNormalize( d );
+		VectorMA( tr.endpos, 2, tr.plane.normal, echo->r.currentOrigin );
+		EchoLeans( echo, echo->r.currentOrigin, d );
+		VectorScale( d, CONCH_SPEED, echo->s.pos.trDelta );
+		SnapVector( echo->s.pos.trDelta );
+		VectorCopy( echo->r.currentOrigin, echo->s.pos.trBase );
+		echo->s.pos.trTime = level.time;
+		te = G_TempEntity( echo->r.currentOrigin, EV_ECHO );
+		te->s.generic1 = echo->s.generic1;
+		te->s.eventParm = DirToByte( tr.plane.normal );
+	}
+	trap_LinkEntity( echo );
+	G_RunThink( echo );
+}
+
+// ------------------------------------------------------------ the geode gun
+
+#define MAX_CRYSTALS	28
+
+static void Crystal_Burst( gentity_t *ent ) {
+	gentity_t	*te;
+	vec3_t		at;
+
+	ent->takedamage = qfalse;
+	VectorMA( ent->r.currentOrigin, 24, ent->movedir, at );
+	te = G_TempEntity( at, EV_CRYSTAL );
+	te->s.generic1 = 1;
+	G_RadiusDamage( at, ent->parent, ent->splashDamage, GEODE_BURST_FAR, ent, MOD_GEODE );
+	ent->think = G_FreeEntity;
+	ent->nextthink = level.time + 1;
+	ent->s.eType = ET_INVISIBLE;
+	trap_UnlinkEntity( ent );
+}
+
+// somebody shot it, or the one next to it broke: a moment later it breaks too (not at once: they would all wait for each other)
+static void Crystal_Break( gentity_t *ent, gentity_t *inflictor, gentity_t *attacker, int damage, int mod ) {
+	ent->takedamage = qfalse;
+	if ( attacker && attacker->client ) {
+		ent->parent = attacker;			// (whoever shoots it gets the points)
+	}
+	ent->think = Crystal_Burst;
+	ent->nextthink = level.time + ( mod == MOD_GEODE ? 110 : 1 );
+}
+
+static void Crystal_Think( gentity_t *ent ) {
+	int			i, age = level.time - ent->s.time;
+	gentity_t	*e;
+	vec3_t		at;
+
+	if ( age >= GEODE_STAYS ) {
+		Crystal_Burst( ent );
+		return;
+	}
+	VectorMA( ent->r.currentOrigin, 26, ent->movedir, at );
+	if ( !ent->count ) {
+		// up through whoever stands there
+		ent->count = 1;
+		ent->takedamage = qfalse;
+		G_RadiusDamage( at, ent->parent, ent->damage, GEODE_REACH, ent, MOD_GEODE );
+		ent->takedamage = qtrue;
+	}
+	for ( i = 0, e = g_entities ; i < level.maxclients ; i++, e++ ) {
+		if ( e->inuse && e->client && e->r.linked && e->health > 0 && e->client->ps.pm_type == PM_NORMAL && Distance( e->r.currentOrigin, at ) < 58
+			&& level.time - e->client->powderTime > 400 ) {
+			e->client->powderTime = level.time;
+			G_Damage( e, ent, ent->parent, NULL, NULL, 18, 0, MOD_GEODE );		// it's all points and edges
+		}
+	}
+	ent->nextthink = level.time + 100;
+}
+
+// it hits something: there it grows
+void G_GeodeHit( gentity_t *shot, trace_t *tr ) {
+	gentity_t	*c, *e, *hit = &g_entities[tr->entityNum], *old = NULL;
+	vec3_t		at, up, end;
+	trace_t		down;
+	int			i, n;
+
+	VectorCopy( tr->plane.normal, up );
+	VectorCopy( tr->endpos, at );
+	if ( hit->takedamage && ( hit->client || hit->s.eType == ET_BOARDER || hit->s.eType == ET_BREAKABLE || hit->s.eType == ET_TENTACLE ) ) {
+		VectorCopy( shot->s.pos.trDelta, end );
+		VectorNormalize( end );
+		G_Damage( hit, shot, shot->parent, end, at, shot->damage, 0, MOD_GEODE );
+		// at their feet
+		VectorCopy( at, end );
+		end[2] -= 110;
+		trap_Trace( &down, at, NULL, NULL, end, tr->entityNum, CONTENTS_SOLID );
+		VectorSet( up, 0, 0, 1 );
+		if ( down.fraction < 1 && !down.startsolid ) {
+			VectorCopy( down.endpos, at );
+			VectorCopy( down.plane.normal, up );
+		}
+	}
+	for ( i = MAX_CLIENTS, n = 0, e = g_entities + i ; i < level.num_entities ; i++, e++ ) {
+		if ( e->inuse && e->s.eType == ET_CRYSTAL ) {
+			n++;
+			if ( !old || e->s.time < old->s.time ) {
+				old = e;
+			}
+		}
+	}
+	if ( n >= MAX_CRYSTALS ) {
+		G_FreeEntity( old );
+	}
+	c = G_ShipSpawnOn( at, -1, "crystal", ET_CRYSTAL );
+	c->parent = shot->parent;
+	c->damage = shot->splashDamage;
+	c->splashDamage = shot->splashDamage * GEODE_BURST / GEODE_SPIKES;
+	VectorCopy( up, c->movedir );
+	vectoangles( up, c->s.angles );
+	VectorCopy( c->s.angles, c->s.apos.trBase );
+	c->s.time = level.time;
+	VectorSet( c->r.mins, -20, -20, up[2] < -0.5f ? -46 : -8 );
+	VectorSet( c->r.maxs, 20, 20, up[2] < -0.5f ? 8 : 46 );
+	c->r.contents = CONTENTS_CORPSE;		// (you can shoot it, and walk through it. That hurts)
+	c->takedamage = qtrue;
+	c->health = 1;
+	c->die = Crystal_Break;
+	c->think = Crystal_Think;
+	c->nextthink = level.time + 100;
+	trap_LinkEntity( c );
+	G_TempEntity( at, EV_CRYSTAL );
+}
+
+void Weapon_Geode_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad ) {
+	gentity_t	*g = G_Spawn();
+
+	g->classname = "geode";
+	g->s.eType = ET_MISSILE;
+	g->s.weapon = WP_GEODE;
+	g->r.svFlags = SVF_USE_CURRENT_ORIGIN;
+	g->r.ownerNum = ent->s.number;
+	g->parent = ent;
+	g->damage = GEODE_HIT * quad;
+	g->splashDamage = GEODE_SPIKES * quad;
+	g->methodOfDeath = MOD_GEODE;
+	g->clipmask = MASK_SHOT;
+	g->nextthink = level.time + 8000;
+	g->think = G_FreeEntity;
+	g->target_ent = NULL;
+	g->s.pos.trType = TR_GRAVITY;
+	g->s.pos.trDuration = GEODE_GRAVITY;
+	g->s.pos.trTime = level.time - 40;
+	VectorCopy( start, g->s.pos.trBase );
+	VectorScale( dir, GEODE_SPEED, g->s.pos.trDelta );
+	g->s.pos.trDelta[2] += 60;
+	SnapVector( g->s.pos.trDelta );
+	VectorCopy( start, g->r.currentOrigin );
 }
 
 // ------------------------------------------------------------ blunderbuss
@@ -347,19 +658,34 @@ void G_HarpoonFrame( gentity_t *ent ) {
 	}
 }
 
-// ------------------------------------------------------------ the two big guns of the island
+// ------------------------------------------------------------ the big guns of the places where a ship puts in
 
-int G_OtherBigGun( int weapon ) {
-	return weapon == WP_BFG ? WP_TRIDENT : weapon == WP_TRIDENT ? WP_BFG : WP_NONE;
+qboolean G_BigGun( int weapon ) {
+	return ( BIG_GUNS & ( 1 << weapon ) ) != 0;
 }
 
-// nobody carries both. You have got one of them: the other one falls out of your hands, with what's left in it
+// somebody who takes this one: which other one do they have? (0 = none)
+int G_OtherBigGun( gentity_t *ent, int weapon ) {
+	int		i;
+
+	if ( !G_BigGun( weapon ) ) {
+		return WP_NONE;
+	}
+	for ( i = WP_MACHINEGUN ; i < WP_NUM_WEAPONS ; i++ ) {
+		if ( i != weapon && ( ent->client->ps.stats[STAT_WEAPONS] & BIG_GUNS & ( 1 << i ) ) ) {
+			return i;
+		}
+	}
+	return WP_NONE;
+}
+
+// nobody carries two of them. You have got one: the other one falls out of your hands, with what's left in it
 void G_OneBigGun( gentity_t *ent, int got ) {
 	gclient_t	*cl = ent->client;
 	gentity_t	*drop;
-	int			other = G_OtherBigGun( got );
+	int			other = G_OtherBigGun( ent, got );
 
-	if ( !other || !( cl->ps.stats[STAT_WEAPONS] & ( 1 << other ) ) ) {
+	if ( !other ) {
 		return;
 	}
 	drop = Drop_Item( ent, BG_FindItemForWeapon( other ), 180 );		// (behind you, not where you're going)
@@ -594,6 +920,11 @@ qboolean G_PirateImpact( gentity_t *shot, trace_t *tr ) {
 	}
 	if ( shot->s.weapon == WP_HARPOON ) {
 		HarpoonHit( shot, tr );
+		return qtrue;
+	}
+	if ( shot->s.weapon == WP_GEODE ) {
+		G_GeodeHit( shot, tr );
+		G_FreeEntity( shot );
 		return qtrue;
 	}
 	if ( shot->s.weapon == WP_KEG ) {

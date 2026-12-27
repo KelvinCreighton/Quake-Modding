@@ -93,7 +93,7 @@ build_mod slagworks "cg_gore cg_smoke cg_slagguns" "g_foundry g_slagguns g_live"
 build_mod zerohour "cg_gore cg_clock" "g_clock g_clockguns g_live" cg_gore.c
 build_mod zerog "cg_gore cg_zerog bg_gravity" "g_zerog g_gravguns g_gravbot g_live bg_gravity" cg_gore.c
 build_mod gravemoon "cg_gore cg_undead" "g_zombie g_witchguns g_live" cg_gore.c
-build_mod broadside "cg_gore cg_ships cg_deck cg_kraken cg_ghosts cg_crows cg_trident bg_ships" "g_ships g_pirateguns g_deck g_kraken g_ghosts g_boarders g_crows g_shipbot g_live bg_ships" cg_gore.c
+build_mod broadside "cg_gore cg_ships cg_deck cg_kraken cg_ghosts cg_crows cg_trident cg_cave bg_ships" "g_ships g_pirateguns g_deck g_kraken g_ghosts g_boarders g_crows g_shipbot g_live bg_ships" cg_gore.c
 
 # Maps: each src/maps/NAME.py writes NAME.map, which q3map2 compiles to
 # maps/NAME.bsp (+ NAME.aas so bots can play it). Only rebuilt when the
@@ -124,6 +124,7 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py 
     # (Local maps don't use our shaders. Leave them alone when only those change:
     # a rebuilt map is never exactly the same file, and then everybody needs it again.)
     if [ ! -f "$MAPS/$name.aas" ] || [ "$py" -nt "$MAPS/$name.aas" ] \
+            || { [ $mod = broadside ] && [ -n "$(find "$PWD/broadside/maps/lands" -name '*.py' -newer "$MAPS/$name.aas")" ]; } \
             || { [ "$dest" = "$LOCAL_STAGE" ] && { [ "$PWD/maps/breakable.py" -nt "$MAPS/$name.aas" ] ||
                  [ "$PWD/tools/shatter.cpp" -nt "$MAPS/$name.aas" ]; }; } \
             || { [ "$dest" != "$LOCAL_STAGE" ] && [ "$assets/scripts/$mod.shader" -nt "$MAPS/$name.aas" ]; }; then
