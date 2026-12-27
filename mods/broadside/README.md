@@ -23,7 +23,7 @@ To play: `./play.sh broadside +map broadside`
 - The ship that's left looks for land. About 45 seconds later it **ties up somewhere** and stays for
   90 seconds, with its damage: it is **not** repaired. A clock at the top counts down.
 - There are two places, and they take turns: **Skull Grotto** and **the island**. Each has **two very strong guns of its own**
-  that you find nowhere else, with ammo for both all over the place, and the quad damage (see the treasure map).
+  that you find nowhere else, with a little ammo for both, spread over the place, and the quad damage (see the treasure map).
 - Two piers lead from the rail to the land.
 - While the ship lies there you can also start on land after you die, until 10 seconds before it sails.
 - The clock turns red 15 seconds before it sails. Nothing else tells you. If you're still ashore then, run or jump: whoever
@@ -60,7 +60,7 @@ comes down on whoever stands below. New ones are there after about 40 seconds.
 |---|---|---|---|
 | **Hook Hand** | 1 | You always have it. It reaches about two steps, and also gets somebody you just miss. A hit steals the gun the other one holds (not the machinegun) | |
 | **Machinegun** | 2 | As ever | |
-| **Blunderbuss** | 3 | A bucket of scrap: deadly close by. The pellets bounce off wood once. It kicks you back | main deck, galley |
+| **Blunderbuss** | 3 | A bucket of scrap: strong close by. The pellets bounce off wood once. It kicks you back | main deck, galley |
 | **Hand Cannon** | 5 | Fast, heavy cannonballs that blow up. They fall: aim a bit higher at the other ship | captain's cabin |
 | **Brass Musket** | 7 | One very strong shot, straight, that leaves a streak of smoke | crow's nest |
 | **Treasure Map** | 8 | See below | |
@@ -80,7 +80,7 @@ The keys are in **Setup → Controls → Shoot**, if you want others.
 
 It's the only way to get the **quad damage**. When land is in sight, **two maps** turn up on the ship that goes
 there, anywhere on the open decks, each under a golden beam. Nothing tells you: look for them. Each shows its own red X on a drawing of the island or the cave, so there are **two treasures**. Hold the map near its X and the
-quad damage (45 seconds) and a mega health come up out of the ground. You can
+quad damage (25 seconds) and a mega health come up out of the ground. You can
 switch to another gun and fight whenever you like. If you die, you drop it, and nobody can carry both. When the ship
 sails, the treasure stays behind and the maps are gone.
 

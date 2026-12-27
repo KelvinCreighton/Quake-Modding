@@ -389,7 +389,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define BLUNDER_AMMO		8
 #define BLUNDER_FIRE_TIME	1100
 #define BLUNDER_PELLETS		14
-#define BLUNDER_DAMAGE		12
+#define BLUNDER_DAMAGE		6		// every other pellet one less: 5 and 4 for a player, 63 if all of them hit
 #define BLUNDER_SPREAD		1100
 #define BLUNDER_RANGE		1400
 #define BLUNDER_KICK		330		// it throws you back

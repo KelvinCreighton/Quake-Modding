@@ -1192,9 +1192,9 @@ def stuff(name, x, y, h=0):
 
 
 ent("weapon_bfg", origin="%d %d %d" % (ix, iy - 864, up(0, -864) + 24), wait=30)      # Davy Jones' cannon, in front of the idol
-# what the two big guns shoot, all over the island
-for name, spots in (("ammo_bfg", ((54, -837), (-60, -960), (150, -1230), (-300, -950), (440, -790), (-560, -350), (250, -480), (-150, 300), (470, 190), (-330, 1100))),
-                    ("ammo_trident", ((-50, 1330), (85, 1375), (-210, 1240), (400, 1220), (-620, 720), (480, 860), (-130, 760), (190, 340), (-600, 180), (330, -620)))):
+# what the two big guns shoot: a little, far apart
+for name, spots in (("ammo_bfg", ((-60, -960), (440, -790), (-560, -350), (-150, 300))),
+                    ("ammo_trident", ((-210, 1240), (480, 860), (190, 340), (-600, 180)))):
     for x, y in spots:
         stuff(name, x, y, 36)        # (they fall to the ground: some of it is steep)
 # Neptune's trident, between the standing stones

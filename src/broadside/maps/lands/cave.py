@@ -352,8 +352,8 @@ def put(name, x, y, where, h=0, **keys):
 
 put("weapon_conch", 0, -770, high, wait=30)
 put("weapon_geode", 0, 135, low, 16, wait=30)
-for name, spots in (("ammo_conch", ((-60, -700, high), (75, -690, high), (-250, 380, high), (260, 420, high), (0, 1130, low), (-620, -760, low), (620, 700, low), (330, -240, low), (-330, 520, low), (0, -1400, low))),
-                    ("ammo_geode", ((-70, 90, low), (75, 185, low), (300, -200, high), (-300, -130, high), (0, 480, high), (330, 480, low), (-330, -230, low), (-620, 900, low), (640, -780, low), (0, 1400, low)))):
+for name, spots in (("ammo_conch", ((75, -690, high), (260, 420, high), (-620, -760, low), (330, -240, low))),
+                    ("ammo_geode", ((75, 185, low), (-300, -130, high), (330, 480, low), (640, -780, low)))):
     for x, y, where in spots:
         put(name, x + (bend(y) if x == 0 and where is low else 0), y, where)
 for name, x, y, where in (("item_health_mega", 0, 720, high), ("item_armor_body", -330, -620, low), ("weapon_railgun", 0, 300, high), ("ammo_slugs", 90, 640, high), ("weapon_blunderbuss", -330, 780, low), ("ammo_blunderbuss", -230, -640, low),

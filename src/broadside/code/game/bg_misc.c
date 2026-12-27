@@ -629,7 +629,7 @@ broadside
 		NULL, NULL },
 /* icon */		"icons/quad",
 /* pickup */	"Quad Damage",
-		45,
+		25,		// seconds
 		IT_POWERUP,
 		PW_QUAD,
 /* precache */ "",

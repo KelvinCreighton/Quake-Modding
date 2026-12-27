@@ -485,7 +485,7 @@ void Weapon_Blunder_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad )
 					counted = qtrue;
 					ent->client->accuracy_hits++;
 				}
-				G_Damage( hit, ent, ent, d, tr.endpos, BLUNDER_DAMAGE * quad, 0, MOD_BLUNDER );
+				G_Damage( hit, ent, ent, d, tr.endpos, ( BLUNDER_DAMAGE - ( i & 1 ) ) * quad, 0, MOD_BLUNDER );
 				break;
 			}
 			// off the wall, once. (And now you can hit yourself)
