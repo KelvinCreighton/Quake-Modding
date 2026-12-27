@@ -319,7 +319,11 @@ static void HideThings( int ship, qboolean hide ) {
 			G_DeckHide( ent, hide );
 			continue;
 		}
-		if ( ent->s.eType == ET_POWDER || ent->s.eType == ET_CRYSTAL || ( ent->s.eType == ET_MISSILE && hide ) ) {
+		if ( ent->s.eType == ET_MOVER && ( ent->s.generic1 & 15 ) == PART_WRECK ) {
+			G_WreckHide( ent, hide );
+			continue;
+		}
+		if ( ent->s.eType == ET_POWDER || ent->s.eType == ET_CRYSTAL || ent->s.eType == ET_PLANK || ( ent->s.eType == ET_MISSILE && hide ) ) {
 			ent->think = G_FreeEntity;
 			ent->nextthink = level.time + 1;
 			continue;
@@ -527,7 +531,9 @@ void G_ShipsInit( void ) {
 			trap_UnlinkEntity( ships[i].gate );		// (it stands open in a moment)
 		}
 	}
+	G_ShoreForBots( qtrue );
 	G_ShipBotInit();
+	G_ShoreForBots( qfalse );
 	for ( i = 0 ; i < 2 ; i++ ) {
 		if ( ships[i].gate ) {
 			trap_LinkEntity( ships[i].gate );
@@ -1939,6 +1945,7 @@ void G_StateSave( livePut_t put ) {
 	G_KrakenSave( put );
 	G_BoardersSave( put );
 	G_DeckSave( put );
+	G_ShoreSave( put );
 }
 
 // an item in the numbers of the map
@@ -1948,6 +1955,7 @@ void G_StateHome( const gentity_t *ent, vec3_t out ) {
 		return;
 	}
 	VectorCopy( ent->shipOffset, out );
+	G_ShoreHome( ent, out );
 	if ( ent->ship == 3 ) {
 		out[1] += ent->land * LAND_APART;
 	}
@@ -2093,7 +2101,7 @@ qboolean G_StateLine( const char *token, char **p ) {
 	} else if ( !strcmp( token, "isle" ) ) {
 		IsleBack( p );
 	} else {
-		return G_KrakenLine( token, p ) || G_BoardersLine( token, p ) || G_DeckLine( token, p );
+		return G_KrakenLine( token, p ) || G_BoardersLine( token, p ) || G_DeckLine( token, p ) || G_ShoreLine( token, p );
 	}
 	return qtrue;
 }

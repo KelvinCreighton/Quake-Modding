@@ -1614,3 +1614,166 @@ t = T(1.9)                                                                  # a 
 creak_ = np.sign(np.sin(2 * np.pi * np.cumsum(38 + 60 * np.clip(t / .5, 0, 1) ** 2) / RATE)) * np.exp(-((t - .3) / .22) ** 2)
 wav("mastsnap", np.tanh((band(creak_, 200, 2600) * .8 + late(noise(t, 200, 5200) * np.exp(-t * 30), .42) * 1.7 + late(noise(t, 120, 2800) * np.exp(-t * 13), .55) * 1.2
                          + late(noise(t, 400, 6000) * np.exp(-t * 40), .74) * .7) * 1.6), .85)
+
+# ------------------------------------------------------------ Wreckers' Shore (maps/lands/shore.py), the plank gun and the whip
+rng = np.random.default_rng(1720)
+base_ = norm_(many_((80, 1), (30, .9), (12, .5), (4, .35)))
+lay_ = norm_(np.sin((np.mgrid[0:256, 0:256][0] + 26 * clouds(256, 256, 50)) / 256 * 2 * np.pi * 7) + 1.6 * clouds(256, 256, 24))
+chip_ = norm_(np.roll(base_ + .5 * lay_, (2, 1), (0, 1)) - base_ - .5 * lay_)
+tga("s_rock", mix(mix(C(.15, .17, .20), C(.46, .49, .52), base_ * .6 + lay_ * .4), C(.20, .29, .22), np.clip(clouds(256, 256, 26) * 4 - 2.6, 0, 1) * .5) * (.45 + 1.1 * chip_)[..., None])
+peb_ = norm_(many_((40, .5), (9, 1), (3.5, .8)))
+weed_ = np.clip(clouds(256, 256, 20) * 5 - 3.4, 0, 1)
+tga("s_sand", mix(mix(C(.26, .27, .29), C(.60, .58, .54), peb_), C(.16, .22, .15), weed_ * .7) * (.65 + .6 * norm_(np.roll(peb_, 1, 0) - peb_))[..., None])
+y, x = np.mgrid[0:256, 0:256].astype(float)
+brick_ = np.minimum(1, np.minimum(np.abs((y % 32) - 16) * -1 + 16, np.abs(((x + 32 * ((y // 32) % 2)) % 64) - 32) * -1 + 32) / 2.2)
+stain_ = np.clip(clouds(256, 256, 34) * 1.5 - .3, 0, 1) * (.4 + .6 * clouds(256, 256, 7))
+flake_ = np.clip(clouds(256, 256, 11) * 9 - 5.6, 0, 1)
+for name_, c_ in (("s_white", C(.86, .85, .80)), ("s_red", C(.62, .13, .10))):
+    tga(name_, mix(mix(c_[None, None] * (.86 + .14 * clouds(256, 256, 5))[..., None], C(.34, .31, .27), stain_ * .55), C(.45, .42, .39), flake_) * (.62 + .38 * brick_)[..., None])
+puffs_ = norm_(many_((90, 1), (40, .8), (16, .4), (7, .2)))
+tga("stormcloud", mix(C(.20, .23, .28), C(.60, .64, .70), puffs_ ** 1.4))
+y, x = np.mgrid[0:128, 0:16].astype(float)
+tga("stormfog", np.ones((128, 16, 3)) * C(.62, .67, .74), np.clip((y / 127 - .12) / .5, 0, 1) ** 1.5)
+y, x = np.mgrid[0:64, 0:8].astype(float)
+tga("rain", (np.sin(np.pi * (x + .5) / 8) ** 2 * np.sin(np.pi * y / 63) ** 1.2)[..., None] * C(.8, .9, 1))
+y, x = np.mgrid[0:64, 0:64].astype(float)
+tga("beamlight", (np.sin(np.pi * x / 63) ** 2 * np.clip(np.minimum(y, 63 - y) / 3, 0, 1))[..., None] * C(1, 1, 1))
+y, x = np.mgrid[0:128, 0:256].astype(float)
+fo_ = norm_(clouds(128, 256, 14) * .7 + clouds(128, 256, 4) * .5)
+tga("wavefoam", np.ones((128, 256, 3)) * (.8 + .2 * fo_)[..., None], np.clip((fo_ - .32 - .42 * np.abs(y / 127 * 2 - 1) ** 1.6) * 5, 0, 1))
+
+
+def dome_(r, lo, hi, rows, tile, flat=False):
+    """A sky around your head"""
+    P = [[(r * np.cos(e_) * np.cos(w_), r * np.cos(e_) * np.sin(w_), r * np.sin(e_)) for w_ in np.linspace(0, 2 * np.pi, 33)] for e_ in np.radians(np.linspace(lo, hi, rows))]
+    m_ = grid_(P)
+    v_ = m_[0]
+    if flat:                                                                # (the picture fits its height once)
+        st_ = np.stack([np.zeros(len(v_)), 1 - np.repeat(np.linspace(0, 1, rows), 33)], 1)
+        st_[:, 1] = 1 - st_[:, 1]; st_[:, 1] = 1 - st_[:, 1]
+    else:                                                                   # clouds: seen from below, flat overhead
+        k_ = tile / (v_[:, 2:] / r + .22)
+        st_ = v_[:, :2] / r * k_
+    return v_, m_[1], st_, m_[3]
+
+
+rows_ = [grid_([[(r_ * np.cos(w_), r_ * np.sin(w_), .6) for w_ in np.linspace(0, 2 * np.pi, 33)] for r_ in (70, 150, 250, 380, 496)])]
+haze_ = (rows_[0][0], rows_[0][1], np.stack([np.zeros(165), np.repeat((.12, .35, .50, .59, .62), 33)], 1), rows_[0][3])      # over the sea
+md3("storm", [(S("stormdome"), dome_(500, -5, 90, 14, .9)), (S("stormfog"), dome_(488, -5, 24, 6, 1, True)), (S("stormfog"), haze_)])
+
+
+def wave_(dy):
+    """How high it is there (as BG_Wave in bg_ships.c)"""
+    return np.where(dy < -60, 0, np.where(dy < 0, (dy + 60) / 60, np.clip(1 - dy / 420, 0, 1) ** 2))
+
+
+xs_, dys_ = np.linspace(-1150, 1150, 35), np.array([-62, -52, -40, -26, -12, 0, 18, 45, 85, 140, 210, 300, 420.])
+side_ = lambda x_: np.clip((1150 - abs(x_)) / 160, 0, 1) ** .5
+wob_ = lambda x_: 22 * np.sin(x_ / 210) + 13 * np.sin(x_ / 83 + 1)
+top_ = lambda x_, d_: -4 + 116 * wave_(np.asarray(d_, float)) * side_(x_) * (1 + .07 * np.sin(x_ / 130 + 2))
+P_ = [[(x_, d_ + wob_(x_) - (12 * (d_ > -30) * (d_ < 10)), top_(x_, d_)) for x_ in xs_] for d_ in dys_]
+foam_ = [[(x_, d_ + wob_(x_) - (12 * (d_ > -30) * (d_ < 10)) - (2 if d_ < 0 else 0), top_(x_, d_) + 2.5) for x_ in xs_] for d_ in (-56, -40, -26, -12, 0, 18, 45, 85)]
+fg_ = grid_(foam_)
+fg_ = (fg_[0], fg_[1], np.stack([fg_[0][:, 0] / 330, np.repeat(np.linspace(0, 1, 8), 35)], 1), fg_[3])
+md3("wave", [(S("wave"), scaled_(grid_(P_, 260.))), (S("wavefoam"), scaled_(fg_))])
+
+md3("bigplank", [(S("beam"), join(slab(-46, -15, -3, 46, -5.4, 3), slab(-46, -4.9, -3, 44, 4.8, 2.7), slab(-45, 5.3, -3, 46, 15, 3))), (S("iron"), join(*[blob((x_, y_, 3), (1.3, 1.3, .9), 6) for x_ in (-40, 39) for y_ in (-10, 0, 10)]))])
+# the plank gun: a trough with a spring of rope, a board in it and two more on top
+md3("plankgun", [(S("gunwood"), join(rod((-16, 0, -4), (-5, 0, -1), 1.8, 2.1, 8), rod((-6, 0, -2.5), (-9, 0, -9), 1.4, 1.2, 8), slab(-6, -4.4, -2.4, 15, 4.4, -1), slab(-6, -4.6, -2.4, 15, -3.7, 2.4), slab(-6, 3.7, -2.4, 15, 4.6, 2.4))),
+                 (S("beam"), join(slab(-5, -3.4, -.8, 23, 3.4, .3), slab(-7, -3.3, 3.2, 9, 3.3, 4.2), slab(-6.4, -3.2, 4.4, 9.5, 3.2, 5.4))), (S("iron"), join(slab(2, -5, -2.8, 3.4, 5, 2.8), slab(11.4, -5, -2.8, 12.8, 5, 2.8), rod((-3, -4.9, 0), (-3, 4.9, 0), .8, .8, 8), slab(-4, -3.9, 2.2, -2.8, 3.9, 6), slab(5, -3.9, 2.2, 6.2, 3.9, 6))),
+                 (S("rope"), join(rod((12, -5.4, 0), (-3, -5, .4), .6, .6, 6), rod((12, 5.4, 0), (-3, 5, .4), .6, .6, 6), rod((-5, -3, .2), (-5, 3, .2), .7, .7, 6)))], [("tag_flash", (24, 0, 0))])
+md3("ammo_plank", [(S("beam"), join(*[slab(-13 + i_, -7 + (i_ % 2) * .8, -14.6 + i_ * 2.6, 13 - (i_ % 3), 6 + (i_ % 2) * .7, -12.5 + i_ * 2.6) for i_ in range(5)])), (S("rope"), join(*[slab(x_ - .9, -7.6, -14.9, x_ + .9, 7.6, -1.2) for x_ in (-7, 7)]))])
+curl_ = [(7 * np.exp(-.10 * w_) * np.cos(w_) + 8 + .7 * w_, 1.6 * np.sin(w_ * .5), 7 * np.exp(-.10 * w_) * np.sin(w_) + 3) for w_ in np.linspace(-1.7, 9.5, 34)]
+suck_ = [blob(np.array(p_) + (0, 1.5 - .035 * i_, 0), (.75, .5, .75), 6) for i_, p_ in enumerate(curl_[2:26:2])]
+md3("whipgun", [(S("gunwood"), join(rod((-14, 0, -4), (4, 0, -3.4), 1.5, 1.9, 10), blob((-15, 0, -4), (2.2, 2.2, 2.2), 8))), (S("rope"), join(*[move(tox(hoop(1.7, 0, 1.2, .35, 10)), (x_, 0, -3.9 + (x_ + 12) * .035)) for x_ in (-11, -9.4, -7.8, -6.2, -4.6)])),
+                (S("gold"), move(tox(lathe([(1.9, -1.5), (2.9, -1), (3.0, 1), (2.2, 2.4), (.01, 2.4)], 12)), (3, 0, -3.4))), (S("tentacle"), path([(4, 0, -3.4)] + curl_, [2.3] + list(np.linspace(2.3, .25, 34)), 9)), (S("sucker"), join(*suck_))], [("tag_flash", (26, 0, 2))])
+md3("ammo_whip", [(S("crate"), lathe([(.01, -14.6), (6.6, -14.6), (8, -9), (7.6, -3), (5, -.6), (5.4, .6), (4.6, .6), (4.2, -1), (.01, -1.6)], 14)), (S("rope"), join(hoop(7.9, -8, 1.3, .5, 14), hoop(5, -.8, 1.2, .5, 12))),
+                  (S("tentacle"), path([(0, 0, -2), (1, 0, 3), (4, .6, 6.4), (8, 1.4, 5.4), (8.6, 1.8, 2), (6.6, 2, 1)], [2.4, 2.1, 1.7, 1.2, .8, .25], 9))])
+
+
+def p_plank(d):
+    for i_, (y_, a_) in enumerate(((150, .0), (112, -.10), (76, .07))):
+        c_, s_ = np.cos(a_), np.sin(a_)
+        q_ = [(-88, -15), (70, -15), (88, -6), (80, 2), (90, 15), (-88, 15)]
+        d.polygon([(128 + p_ * c_ - r_ * s_, y_ + p_ * s_ + r_ * c_) for p_, r_ in q_], fill=255 - 38 * i_, outline=40)
+        for p_ in (-72, 58):
+            x_, z_ = 128 + p_ * c_, y_ + p_ * s_
+            d.ellipse((x_ - 5, z_ - 5, x_ + 5, z_ + 5), fill=30)
+    d.polygon([(84, 170), (172, 170), (150, 214), (106, 214)], fill=215)
+
+
+def p_whip(d):
+    pts_ = [(74 + 13 * w_ + 62 * np.exp(-.13 * w_) * np.cos(w_), 122 - 62 * np.exp(-.13 * w_) * np.sin(w_)) for w_ in np.linspace(-1.9, 9.2, 90)]
+    for i_, (x_, y_) in enumerate(pts_):
+        r_ = 17 * (1 - i_ / 96)
+        d.ellipse((x_ - r_, y_ - r_, x_ + r_, y_ + r_), fill=255)
+    for i_ in range(4, 80, 8):
+        x_, y_ = pts_[i_]; r_ = 5.5 * (1 - i_ / 110)
+        d.ellipse((x_ - r_, y_ - r_, x_ + r_, y_ + r_), fill=60)
+    d.line((22, 232, 66, 178), fill=230, width=24)
+
+
+icon("plank", C(1, .74, .42), p_plank)
+icon("whip", C(.80, .48, 1), p_whip)
+
+
+def d_shore(d, n):
+    lw = int(n * .008)
+    P2 = lambda a_, b_: (IY(b_) * n, IX(a_) * n)
+    edge_ = []
+    for w_ in np.linspace(0, 2 * np.pi, 90):
+        a_, b_ = np.cos(w_), np.sin(w_)
+        r_ = 1 / (abs(a_ / 850) ** 3.2 + abs(b_ / 1720) ** 3.2) ** (1 / 3.2) * (1 + .02 * np.sin(w_ * 13))
+        edge_.append(P2(a_ * r_, b_ * r_))
+    d.line(edge_, fill=255, width=lw, joint="curve")
+    for y_ in (1330, -1290):                                                # the cliffs, with strokes down their sides, and the tunnels
+        for w_ in np.linspace(0, 2 * np.pi, 34):
+            d.line((*P2(470 * np.cos(w_), y_ + 330 * np.sin(w_)), *P2(395 * np.cos(w_), y_ + 270 * np.sin(w_))), fill=210, width=int(lw * .8))
+        for x_ in range(-560, 560, 110):
+            d.line((*P2(x_, y_), *P2(x_ + 60, y_)), fill=140, width=int(lw * 1.5))
+    for y1_, y2_, o_ in ((-600, -18, -14), (236, 721, 16)):                 # the wreck
+        d.line([P2(o_ + a_, b_) for a_, b_ in ((-165, y1_), (-165, y2_), (130, y2_), (130, y1_), (-165, y1_))], fill=255, width=lw)
+        for y_ in np.arange(y1_, y2_, 97):
+            d.line((*P2(o_ - 165, y_), *P2(o_ + 130, y_)), fill=170, width=int(lw * .7))
+    for a_, b_ in ((721, 1062), (-600, -1020), (-18, 236)):                 # the bridges
+        for y_ in np.linspace(a_, b_, 9):
+            d.line((*P2(-40, y_), *P2(50, y_)), fill=230, width=int(lw * .8))
+    cx_, cy_ = P2(0, 1450)                                                  # the lighthouse, and its light
+    for w_ in np.linspace(0, 2 * np.pi, 13)[:-1]:
+        d.line((cx_ + np.cos(w_) * n * .038, cy_ + np.sin(w_) * n * .038, cx_ + np.cos(w_) * n * .062, cy_ + np.sin(w_) * n * .062), fill=255, width=int(lw * .8))
+    d.ellipse((cx_ - n * .028, cy_ - n * .028, cx_ + n * .028, cy_ + n * .028), fill=255)
+    d.polygon([P2(130, -1270), P2(-130, -1270), P2(-105, -1420), P2(0, -1520), P2(105, -1420)], fill=255)
+    for s_ in (-1, 1):
+        for y_ in (-105, 375):
+            d.line((*P2(s_ * 700, y_), *P2(s_ * 1220, y_)), fill=230, width=int(lw * 1.6))
+    for i_ in range(6):
+        for x_ in (-1200, 1090):
+            d.arc((IY(-1900 + i_ * 700) * n, IX(x_) * n, IY(-1740 + i_ * 700) * n, IX(x_ + 110) * n), 200, 340, fill=150, width=lw // 2)
+
+
+tga("shoremap", mix(paper, C(.22, .11, .05), poly_mask(256, d_shore) * .82), poly_mask(256, d_paper))
+t = T(.6)
+wav("plankgun", np.tanh((tone(t, ((92, 1), (171, .6), (260, .3)), 14) + noise(t, 200, 2600) * np.exp(-t * 34) * 1.2 + late(tone(t, ((410, .4), (655, .3)), 30), .03) + swish(t, .10, .05, 400, 2600) * .6) * 1.6), .85)
+t = T(.7)
+wav("nailed", np.tanh((tone(t, ((130, 1), (212, .7), (388, .5), (640, .25)), 19) + noise(t, 300, 5200) * np.exp(-t * 60) * 1.5 + late(tone(t, ((145, .5), (236, .4)), 16), .06) * (1 + .7 * np.sin(2 * np.pi * 31 * t))) * 1.7), .85)
+t = T(.55)
+wav("whip", swish(t, .10, .06, 120, 1500) * .9 + late(noise(t, 700, 8000) * np.exp(-t * 55), .16) * 1.5 + late(noise(t, 80, 600) * np.exp(-t * 24), .15) * .8, .85)
+t = T(.6)
+wav("whipgrab", np.tanh((noise(t, 150, 1400) * np.exp(-((t - .08) / .05) ** 2) + late(noise(t, 60, 500) * np.exp(-t * 18), .1) * 1.3 + late(sum(np.sin(2 * np.pi * np.cumsum(f_ + 240 * t) / RATE) for f_ in (310, 470)) * np.exp(-t * 20) * .3, .12)) * 1.5), .8)
+t = T(4.2)
+wav("thunder", np.tanh((noise(t, 900, 7000) * np.exp(-t * 16) * 1.3 + noise(t, 60, 900) * np.exp(-t * 4.5) * 1.5 + noise(t, 22, 130) * np.exp(-t * 1.1) * 1.8 * (.55 + .45 * np.sin(2 * np.pi * (1.3 * t + .3 * np.sin(5 * t))))) * 1.8), .95)
+t = T(2.6)
+zz_ = np.zeros(len(t))
+for s_ in np.sort(rng.uniform(0, 1, 46) ** .62) * 2.4:                      # it gets denser
+    zz_ += late(noise(t, 1500, 9000) * np.exp(-t * rng.uniform(80, 260)), s_) * rng.uniform(.2, 1)
+wav("crackle", zz_ + sum(np.sin(2 * np.pi * f_ * t) for f_ in (100, 200, 300)) * .10 * (t / 2.6) ** 2, .8)
+t = T(6.5)
+sw_ = np.clip(t / 1.9, 0, 1) ** 2 * np.exp(-np.clip(t - 2.3, 0, 9) * .75)
+wav("bigwave", np.tanh((noise(t, 40, 320) * 1.2 + noise(t, 300, 3400) * .8 * (.75 + .25 * np.sin(t * 21 + 3 * np.sin(t * 5)))) * sw_ * 1.6), .95)
+t = T(8)                                                                    # rain and wind (loop)
+rain_ = band(rng.normal(size=len(t)), 1400, 9000); rain_ /= np.abs(rain_).max()
+wind_ = band(rng.normal(size=len(t)), 90, 520); wind_ /= np.abs(wind_).max()
+surf_ = band(rng.normal(size=len(t)), 40, 900); surf_ /= np.abs(surf_).max()
+k = RATE
+n = rain_ * .55 + wind_ * (.55 + .4 * np.sin(2 * np.pi * t / 4 + 1)) + surf_ * .6 * (.5 + .5 * np.sin(2 * np.pi * t / 7.0)) ** 2
+wav("storm", np.concatenate([n[:k] * np.linspace(0, 1, k) ** .5 + n[-k:] * np.linspace(1, 0, k) ** .5, n[k:-k]]), .5, False)

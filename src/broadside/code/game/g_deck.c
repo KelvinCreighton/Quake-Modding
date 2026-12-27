@@ -160,6 +160,17 @@ void SP_misc_breakable( gentity_t *ent ) {
 	trap_LinkEntity( ent );
 }
 
+// the kraken whip took it
+void G_DeckTake( gentity_t *ent ) {
+	ent->takedamage = qfalse;
+	ent->r.contents = 0;
+	ent->s.frame = 1;
+	ent->r.svFlags |= SVF_NOCLIENT;
+	ent->think = Break_Back;
+	ent->nextthink = level.time + BREAK_BACK + rand() % 8000;
+	trap_LinkEntity( ent );
+}
+
 // its ship is gone, or there again
 void G_DeckHide( gentity_t *ent, qboolean hide ) {
 	if ( hide ) {
@@ -431,7 +442,7 @@ static void MapGone( gclient_t *cl ) {
 }
 
 // what lies under the X of map k: each has one of the two big guns of this place
-static const int	buried[2][MAPS] = { { WP_BFG, WP_TRIDENT }, { WP_CONCH, WP_GEODE } };
+static const int	buried[LANDS][MAPS] = { { WP_BFG, WP_TRIDENT }, { WP_CONCH, WP_GEODE }, { WP_PLANK, WP_WHIP } };
 
 /*
 There's only one of each. While the ship is there they lie where they are until somebody takes them, and one that
@@ -467,7 +478,7 @@ static void DigUp( gentity_t *who ) {
 	te->r.svFlags |= SVF_BROADCAST;
 	at[2] += 20;
 	VectorSet( v, 60, 0, 330 );
-	LaunchItem( BG_FindItemForWeapon( buried[bg_land == 1][k] ), at, v );
+	LaunchItem( BG_FindItemForWeapon( buried[bg_land][k] ), at, v );
 	// ... and a mega health, that jumps out on the other side
 	v[0] = -60;
 	LaunchItem( BG_FindItem( "Mega Health" ), at, v );
@@ -666,7 +677,7 @@ void G_DeckFrame( void ) {
 
 void G_DeckPrecache( void ) {
 	static const char	*names[] = { "item_health", "item_health_large", "item_armor_shard", "item_quad", "item_health_mega", "weapon_map", "ammo_bullets", "ammo_blunderbuss",
-		"ammo_rockets", "ammo_kegs", "ammo_harpoon", "ammo_slugs", "weapon_blunderbuss", "weapon_harpoon", "weapon_kegs", "weapon_railgun", "weapon_rocketlauncher", "weapon_bfg", "weapon_trident", "weapon_conch", "weapon_geode" };
+		"ammo_rockets", "ammo_kegs", "ammo_harpoon", "ammo_slugs", "weapon_blunderbuss", "weapon_harpoon", "weapon_kegs", "weapon_railgun", "weapon_rocketlauncher", "weapon_bfg", "weapon_trident", "weapon_conch", "weapon_geode", "weapon_plank", "weapon_whip" };
 	int			i;
 	gitem_t		*item;
 

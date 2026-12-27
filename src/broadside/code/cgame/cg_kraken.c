@@ -105,6 +105,15 @@ static void ArmPiece( qhandle_t model, const vec3_t from, const vec3_t to, float
 	trap_R_AddRefEntityToScene( &re );
 }
 
+// (for the whip) at[0] = the hand
+void CG_KrakenArm( vec3_t *at, int num, float thick, const vec3_t light ) {
+	int		i;
+
+	for ( i = 1 ; i < num ; i++ ) {
+		ArmPiece( i == num - 1 ? kk.tip : kk.piece, at[i - 1], at[i], 1, thick * ( 1 - 0.8f * i / num ), light );
+	}
+}
+
 #define ROOTS			7
 
 void CG_Tentacle( centity_t *cent ) {

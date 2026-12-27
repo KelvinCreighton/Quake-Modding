@@ -866,8 +866,11 @@ void FireWeapon( gentity_t *ent ) {
 	case WP_BFG:
 		BFG_Fire( ent );
 		break;
-	case WP_GRAPPLING_HOOK:
-		Weapon_GrapplingHook_Fire( ent );
+	case WP_PLANK:			// broadside
+		Weapon_Plank_Fire( ent, muzzle, forward, s_quadFactor );
+		break;
+	case WP_WHIP:
+		Weapon_Whip_Fire( ent, muzzle, forward, s_quadFactor );
 		break;
 	case WP_TRIDENT:		// broadside
 		Weapon_Trident_Fire( ent, muzzle, forward, s_quadFactor );

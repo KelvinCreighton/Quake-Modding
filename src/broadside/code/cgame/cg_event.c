@@ -155,6 +155,9 @@ static void CG_Obituary( entityState_t *ent ) {
 	case MOD_ICICLE:
 		message = "looked up too late";
 		break;
+	case MOD_STORM:
+		message = "was struck by lightning";
+		break;
 	case MOD_GEODE:
 		message = "sat down on a crystal";
 		break;
@@ -231,6 +234,9 @@ static void CG_Obituary( entityState_t *ent ) {
 			break;
 		case MOD_ICICLE:
 			message = "shot down the roof, and didn't move";
+			break;
+		case MOD_FLUNG:
+			message = "threw it at their own feet";
 			break;
 		case MOD_CANNON:
 			message = "stood too close to the cannonball";
@@ -323,6 +329,16 @@ static void CG_Obituary( entityState_t *ent ) {
 			break;
 		case MOD_ICICLE:
 			message = "had the roof dropped on them by";
+			break;
+		case MOD_PLANK:
+			message = "was nailed up by";
+			break;
+		case MOD_WHIP:
+			message = "got a hiding from";
+			break;
+		case MOD_FLUNG:
+			message = "didn't duck when";
+			message2 = " threw the furniture";
 			break;
 		case MOD_KEG:
 			message = "was blown sky high by";

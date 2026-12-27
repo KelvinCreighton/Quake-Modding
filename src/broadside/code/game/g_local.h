@@ -602,6 +602,19 @@ void G_DeckPowder( gentity_t *by, const vec3_t a, const vec3_t b );
 int G_IslePhase( void );
 void G_PourPowder( gentity_t *ent );
 void G_DeckPrecache( void );
+void G_DeckTake( gentity_t *ent );
+// g_shore.c
+void G_ShoreClear( void );
+void G_ShoreFrame( void );
+void G_ShoreForBots( qboolean there );
+void G_WreckHide( gentity_t *ent, qboolean hide );
+qboolean G_Nailed( gentity_t *ent );
+qboolean G_ShoreImpact( gentity_t *shot, trace_t *tr );
+void Weapon_Plank_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
+void Weapon_Whip_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
+void G_ShoreBack( gentity_t *ent );
+void G_ShoreHome( const gentity_t *ent, vec3_t out );
+qboolean G_ShoreCommand( const char *cmd );
 void G_TreasureDrop( gentity_t *ent );
 qboolean G_TreasureSpot( gentity_t *ent, vec3_t out );
 void G_MapTaken( gentity_t *ent, gentity_t *item );
@@ -699,6 +712,8 @@ void G_BoardersSave( livePut_t put );
 qboolean G_BoardersLine( const char *token, char **p );
 void G_DeckSave( livePut_t put );
 qboolean G_DeckLine( const char *token, char **p );
+void G_ShoreSave( livePut_t put );
+qboolean G_ShoreLine( const char *token, char **p );
 qboolean G_LiveWaits( void );		// just switched: the players are on their way back
 // ("broken" lines: what versions before 2026-12-27 wrote)
 void G_ShipsLoad( int ship, int broken, const char *name );

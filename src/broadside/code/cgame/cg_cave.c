@@ -36,6 +36,11 @@ static qboolean InCave( const vec3_t p ) {
 		&& fabs( p[0] - bg_ships[2].org[0] ) < 2300 && p[2] < 1950;
 }
 
+static qboolean InShore( const vec3_t p ) {
+	return bg_land == LAND_SHORE && bg_ships[2].state != SHIP_LOST && fabs( p[1] - ISLE_Y - bg_ships[2].org[1] ) < 2300
+		&& fabs( p[0] - bg_ships[2].org[0] ) < ISLE_WIDE && p[2] < 1000 && p[2] > -100;
+}
+
 /*
 Everything that isn't part of the map gets its light from a net of points in the world. In the cave that must be the
 light of the place where it was made (cg_localents.c sends all models through here)
@@ -43,14 +48,14 @@ light of the place where it was made (cg_localents.c sends all models through he
 void CG_AddLit( const refEntity_t *re ) {
 	refEntity_t	r;
 
-	if ( re->reType == RT_MODEL && InCave( re->origin ) ) {
+	if ( re->reType == RT_MODEL && ( InCave( re->origin ) || InShore( re->origin ) ) ) {
 		r = *re;
 		if ( !( r.renderfx & RF_LIGHTING_ORIGIN ) ) {
 			VectorCopy( r.origin, r.lightingOrigin );
 			r.renderfx |= RF_LIGHTING_ORIGIN;
 		}
 		VectorSubtract( r.lightingOrigin, bg_ships[2].org, r.lightingOrigin );
-		r.lightingOrigin[1] += LAND_APART;
+		r.lightingOrigin[1] += bg_land * LAND_APART;
 		trap_R_AddRefEntityToScene( &r );
 		return;
 	}
@@ -64,6 +69,11 @@ void CG_Dimmed( byte *rgba ) {
 	if ( bg_land == LAND_CAVE && bg_ships[2].state != SHIP_LOST ) {
 		f = ( 3000 - fabs( bg_ships[2].org[1] + ISLE_Y ) ) / 1700;
 		f = f < 0 ? 0 : f > 1 ? 1 : f;
+	}
+	if ( CG_Storm() > 0 ) {
+		f = CG_Storm();
+		Colour( rgba, 1 - 0.50f * f, 1 - 0.38f * f, 1 - 0.20f * f, 1 );
+		return;
 	}
 	Colour( rgba, 1 - 0.56f * f, 1 - 0.50f * f, 1 - 0.36f * f, 1 );
 }

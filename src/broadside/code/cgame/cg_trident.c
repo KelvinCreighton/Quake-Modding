@@ -135,3 +135,8 @@ void CG_AddBolts( void ) {
 		}
 	}
 }
+
+// (for the storm, cg_shore.c)
+void CG_BigBolt( const vec3_t from, const vec3_t to, float wide, float f, int seed ) {
+	Crooked( from, to, wide, f, &seed, 1 );
+}

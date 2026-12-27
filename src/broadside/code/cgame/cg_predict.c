@@ -123,6 +123,10 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 			bmaxs[0] = bmaxs[1] = x;
 			bmins[2] = -zd;
 			bmaxs[2] = zu;
+			if ( ent->eType == ET_PLANK ) {		// broadside: that one isn't square
+				VectorCopy( ent->origin2, bmaxs );
+				VectorNegate( ent->origin2, bmins );
+			}
 			if ( !( mask & CONTENTS_BODY ) || lo[0] > cent->lerpOrigin[0] + x || hi[0] < cent->lerpOrigin[0] - x
 				|| lo[1] > cent->lerpOrigin[1] + x || hi[1] < cent->lerpOrigin[1] - x
 				|| lo[2] > cent->lerpOrigin[2] + zu || hi[2] < cent->lerpOrigin[2] - zd ) {
@@ -139,7 +143,7 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 			mins, maxs, cmodel,  mask, origin, angles);
 
 		if (trace.allsolid || trace.fraction < tr->fraction) {
-			trace.entityNum = ent->number;
+			trace.entityNum = CG_ShipPartOf( ent );	// broadside
 			*tr = trace;
 		} else if (trace.startsolid) {
 			tr->startsolid = qtrue;

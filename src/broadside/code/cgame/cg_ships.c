@@ -62,6 +62,7 @@ typedef struct {
 	vec3_t		mid, from, vel, axis;
 	float		spin, pull, size;
 	qboolean	wet;
+	qboolean	onLand;
 } flying_t;
 
 static flying_t		flying[MAX_FLYING];
@@ -110,6 +111,7 @@ void CG_ShipsRegister( void ) {
 	CG_BoardersRegister();
 	CG_TridentRegister();
 	CG_CaveRegister();
+	CG_ShoreRegister();
 	CG_CrowsRegister();
 	curseSkull = MODEL( "curseskull" );
 	sh.bell = SOUND( "bell" );
@@ -146,6 +148,7 @@ void CG_PirateGunRegister( weaponInfo_t *w, int weaponNum ) {
 	cgs.media.rocketExplosionShader = trap_R_RegisterShader( "rocketExplosion" );
 	cgs.media.grenadeExplosionShader = trap_R_RegisterShader( "grenadeExplosion" );
 	cgs.media.bulletExplosionShader = trap_R_RegisterShader( "bulletExplosion" );
+	CG_ShoreGunRegister( w, weaponNum );
 	switch ( weaponNum ) {
 	case WP_GAUNTLET:
 		w->flashSound[0] = SOUND( "hook" );
@@ -214,7 +217,7 @@ void CG_CurseBlast( const vec3_t at, const vec3_t dir ) {
 void CG_PirateGunSwing( const playerState_t *ps, centity_t *cent, refEntity_t *hand ) {
 	// where it's in the picture: forward, left, up
 	static const float	place[WP_NUM_WEAPONS][3] = { { 0, 0, 0 }, { 9, -2, -5 }, { 0, 0, 0 }, { 0, 0, 0 }, { 20, -7, -13 }, { 5, -2, -1 }, { 13, -3, -5 }, { 5, 3, 3 }, { 13, 6, -3 }, { 12, -2, -5 },
-		{ 0, 0, 0 }, { 8, -3, -5 }, { 0, 0, 0 }, { 0, 0, 0 }, { 14, -3, -5 } };
+		{ 12, -3, -6 }, { 8, -3, -5 }, { 0, 0, 0 }, { 0, 0, 0 }, { 14, -3, -5 }, { 7, -5, -9 } };
 	float	f = ( cg.time - cent->muzzleFlashTime ) / 380.0f;
 	int		i;
 
@@ -260,7 +263,18 @@ qboolean CG_ShipPartSolid( const entityState_t *es ) {
 		floodNum[ship] = es->number;
 		return qfalse;
 	}
+	if ( part == PART_WRECK ) {
+		return qtrue;
+	}
 	return !hullNum[ship] || cg_entities[hullNum[ship]].currentState.weapon != SHIP_LOST;
+}
+
+// whoever stands on a piece of the wreck, or on a plank, stands on what that belongs to (as in G_ShipTrace)
+int CG_ShipPartOf( const entityState_t *es ) {
+	if ( es->eType == ET_PLANK ) {
+		return es->otherEntityNum2;
+	}
+	return es->eType == ET_MOVER && ( es->generic1 & 15 ) == PART_WRECK && isleNum ? isleNum : es->number;
 }
 
 // before the prediction: that needs to know where it's wet
@@ -269,6 +283,9 @@ void CG_ShipsNewFrame( void ) {
 	centity_t	*cent;
 	float		f;
 	vec3_t		at, move;
+
+	cent = &cg_entities[isleNum];
+	bg_stormEnd = isleNum && bg_land == LAND_SHORE && cent->currentState.weapon == ISLE_HERE ? cent->currentState.time2 : 0;
 
 	// a hook took it (or the treasure is found): you hold what the server says
 	if ( cg.weaponSelect > WP_NONE && !( cg.snap->ps.stats[STAT_WEAPONS] & ( 1 << cg.weaponSelect ) ) && cg.snap->ps.stats[STAT_HEALTH] > 0
@@ -854,6 +871,46 @@ static void BitFlies( int ship, int num ) {
 	}
 }
 
+// a piece of the wreck on the shore (EV_WRECK)
+void CG_PieceFlies( qhandle_t model, const vec3_t org ) {
+	flying_t	*p = &flying[nextFlying];
+	vec3_t		mins, maxs, size, at, dir;
+	int			i;
+	float		out;
+
+	nextFlying = ( nextFlying + 1 ) % MAX_FLYING;
+	memset( p, 0, sizeof( *p ) );
+	trap_R_ModelBounds( model, mins, maxs );
+	p->model = model;
+	p->start = cg.time;
+	VectorSubtract( maxs, mins, size );
+	VectorAdd( maxs, mins, p->mid );
+	VectorScale( p->mid, 0.5f, p->mid );
+	VectorAdd( p->mid, org, p->from );
+	p->size = VectorLength( size );
+	p->onLand = qtrue;
+	out = p->from[0] - bg_ships[2].org[0] < 0 ? -1 : 1;
+	VectorSet( dir, out, crandom() * 0.4f, 0 );
+	VectorSet( p->vel, out * ( 110 + rand() % 130 ), crandom() * 120, 130 + rand() % 150 );
+	p->pull = 760;
+	p->spin = 80 + rand() % 170;
+	VectorSet( p->axis, crandom(), crandom() + 0.2f, crandom() * 0.5f );
+	if ( VectorNormalize( p->axis ) < 0.1f ) {
+		VectorSet( p->axis, 0, 1, 0 );
+	}
+	for ( i = 0 ; i < 9 ; i++ ) {
+		at[0] = p->from[0] + crandom() * size[0] * 0.4f;
+		at[1] = p->from[1] + crandom() * size[1] * 0.4f;
+		at[2] = p->from[2] + crandom() * size[2] * 0.4f;
+		Junk( i % 3 ? sh.splinter : sh.plank, at, dir, 220, 1, 2600 );
+		if ( i % 3 == 0 ) {
+			VectorSet( mins, dir[0] * 40, dir[1] * 40, 20 );
+			Puff( sh.puff, at, mins, 20 + rand() % 14, 0.55f, 0.50f, 0.44f, 0.5f, 900 );
+		}
+	}
+	trap_S_StartSound( p->from, ENTITYNUM_WORLD, CHAN_AUTO, sh.crash );
+}
+
 // what has come off since the last time, and what's in the air
 static void Bits( void ) {
 	int					ship, i, gone[3];
@@ -895,6 +952,17 @@ static void Bits( void ) {
 		at[2] -= 0.5f * p->pull * t * t;
 		if ( t < 0 || t > 9 || at[2] < -p->size * 0.5f - 40 ) {
 			p->model = 0;
+			continue;
+		}
+		if ( p->onLand && ( at[2] < 62 || t > 2.5f ) ) {
+			// it hits the ground, and that's the end of it
+			p->model = 0;
+			for ( ship = 0 ; ship < 7 ; ship++ ) {
+				VectorSet( re.origin, crandom(), crandom(), 1 );
+				Junk( ship % 2 ? sh.splinter : sh.plank, at, re.origin, 170, 1, 3000 );
+			}
+			VectorSet( re.origin, 0, 0, 30 );
+			Puff( sh.puff, at, re.origin, 40, 0.5f, 0.48f, 0.45f, 0.5f, 900 );
 			continue;
 		}
 		if ( !p->wet && at[2] < 10 ) {
@@ -942,7 +1010,7 @@ void CG_ShipPartDraw( const entityState_t *es, refEntity_t *re ) {
 	if ( part == PART_SEA || part == PART_FLOOD ) {
 		re->shaderTime = cg.time * 0.001f - sailed / SAIL_SPEED;
 		AxisClear( re->axis );		// (apos isn't an angle here)
-	} else if ( part == PART_ISLE && es->generic1 ) {
+	} else if ( ( part == PART_ISLE || part == PART_WRECK ) && es->generic1 ) {
 		re->shaderRGBA[0] = re->shaderRGBA[1] = re->shaderRGBA[2] = 255;
 		f = ( ( es->generic1 >> 4 == LAND_CAVE ? 9700 : 7000 ) - fabs( re->origin[1] + ISLE_Y ) ) / 2400;
 		f = f < 0.02f ? 0.02f : f > 1 ? 1 : f;
@@ -995,6 +1063,10 @@ static void MuzzleOf( int clientNum, vec3_t out ) {
 	}
 }
 
+void CG_ShipHand( int clientNum, vec3_t out ) {
+	MuzzleOf( clientNum, out );
+}
+
 // the harpoon when it's stuck, in wood or in somebody
 void CG_HarpoonStuck( centity_t *cent ) {
 	entityState_t	*es = &cent->currentState;
@@ -1023,7 +1095,7 @@ qboolean CG_ShipMissile( centity_t *cent ) {
 	vec3_t			v, angles, from, up;
 	float			speed;
 
-	if ( CG_CaveMissile( cent ) ) {
+	if ( CG_CaveMissile( cent ) || CG_ShoreMissile( cent ) ) {
 		return qtrue;
 	}
 	if ( es->generic1 == MISSILE_BALL ) {
@@ -1379,7 +1451,7 @@ qboolean CG_ShipEvent( centity_t *cent, int event, vec3_t position ) {
 		trap_S_StartLocalSound( sh.horn, CHAN_LOCAL_SOUND );
 		return qtrue;
 	}
-	return CG_CaveEvent( cent, event, position ) || CG_DeckEvent( cent, event, position ) || CG_KrakenEvent( cent, event, position ) || CG_GhostEvent( cent, event, position ) || CG_BoardEvent( cent, event, position ) || CG_CrowEvent( cent, event, position ) || CG_TridentEvent( cent, event, position );
+	return CG_ShoreEvent( cent, event, position ) || CG_CaveEvent( cent, event, position ) || CG_DeckEvent( cent, event, position ) || CG_KrakenEvent( cent, event, position ) || CG_GhostEvent( cent, event, position ) || CG_BoardEvent( cent, event, position ) || CG_CrowEvent( cent, event, position ) || CG_TridentEvent( cent, event, position );
 }
 
 // ------------------------------------------------------------ what sails past
@@ -1412,7 +1484,7 @@ static void Islands( void ) {
 			f = 1;
 		}
 		// far away it's small: they come up over the horizon
-		size = isles[i].size * f * ( 2 - f );
+		size = isles[i].size * f * ( 2 - f ) * ( 1.001f - CG_Storm() );	// (you don't see far in a storm)
 		VectorSet( angles, 0, isles[i].turn, 0 );
 		at[2] = -10 * f;
 		Model( sh.isle[isles[i].model], at, angles, size );
@@ -1803,7 +1875,9 @@ void CG_AddShips( void ) {
 	CG_AddKraken();
 	CG_AddBoarders();
 	CG_AddBolts();
-	if ( !CG_CaveSound() ) {
+	CG_AddShore();
+	CG_AddWhips();
+	if ( !CG_CaveSound() && !CG_StormSound() ) {
 		trap_S_AddLoopingSound( ENTITYNUM_WORLD, cg.refdef.vieworg, vec3_origin, sh.sea );
 	}
 	if ( cg.time > nextGull || cg.time < nextGull - 60000 ) {

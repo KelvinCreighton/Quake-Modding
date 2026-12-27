@@ -181,6 +181,8 @@ void SP_team_neutralobelisk( gentity_t *ent );
 #endif
 void SP_item_botroam( gentity_t *ent ) { }
 
+void SP_func_wreck( gentity_t *ent );
+
 spawn_t	spawns[] = {
 	// info entities don't do anything at all, but provide positional
 	// information for things controlled by other processes
@@ -198,6 +200,7 @@ spawn_t	spawns[] = {
 	{"func_rotating", SP_func_rotating},
 	{"func_bobbing", SP_func_bobbing},
 	{"func_ship", SP_func_ship},	// broadside
+	{"func_wreck", SP_func_wreck},
 	{"misc_shiprope", SP_misc_shiprope},
 	{"misc_shipgun", SP_misc_shipgun},
 	{"info_nodes", SP_info_nodes},

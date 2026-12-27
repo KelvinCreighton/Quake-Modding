@@ -1206,7 +1206,6 @@ void ClientSpawn(gentity_t *ent) {
 
 	client->ps.stats[STAT_WEAPONS] |= ( 1 << WP_GAUNTLET );
 	client->ps.ammo[WP_GAUNTLET] = -1;
-	client->ps.ammo[WP_GRAPPLING_HOOK] = -1;
 
 	// health will count down towards max_health
 	ent->health = client->ps.stats[STAT_HEALTH] = client->ps.stats[STAT_MAX_HEALTH] + 25;
@@ -1233,6 +1232,7 @@ void ClientSpawn(gentity_t *ent) {
 
 	if ( live ) {	// broadside
 		G_LiveInventory( ent );
+		G_ShoreBack( ent );		// broadside
 		DropOldGuns( &client->ps );
 		VectorCopy( client->ps.origin, ent->r.currentOrigin );
 		trap_LinkEntity( ent );

@@ -676,16 +676,7 @@ void CG_RegisterWeapon( int weaponNum ) {
 	}
 
 	switch ( weaponNum ) {
-	case WP_GRAPPLING_HOOK:
-		MAKERGB( weaponInfo->flashDlightColor, 0.6f, 0.6f, 1.0f );
-		weaponInfo->missileModel = trap_R_RegisterModel( "models/ammo/rocket/rocket.md3" );
-		weaponInfo->missileTrailFunc = CG_GrappleTrail;
-		weaponInfo->missileDlight = 200;
-		MAKERGB( weaponInfo->missileDlightColor, 1, 0.75f, 0 );
-		weaponInfo->readySound = trap_S_RegisterSound( "sound/weapons/melee/fsthum.wav", qfalse );
-		weaponInfo->firingSound = trap_S_RegisterSound( "sound/weapons/melee/fstrun.wav", qfalse );
-		cgs.media.lightningShader = trap_R_RegisterShader( "lightningBoltNew");
-		break;
+;
 
 #ifdef MISSIONPACK
 	case WP_CHAINGUN:
@@ -741,6 +732,8 @@ void CG_RegisterWeapon( int weaponNum ) {
 	case WP_TRIDENT:
 	case WP_CONCH:
 	case WP_GEODE:
+	case WP_PLANK:
+	case WP_WHIP:
 	case WP_ROCKET_LAUNCHER:
 	case WP_RAILGUN:
 	case WP_MAP:
@@ -1235,7 +1228,7 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 	}
 
 	// add the flash
-	if ( ( weaponNum == WP_GRAPPLING_HOOK )
+	if ( weaponNum == WP_NONE
 		&& ( nonPredictedCent->currentState.eFlags & EF_FIRING ) ) 
 	{
 		// continuous flash

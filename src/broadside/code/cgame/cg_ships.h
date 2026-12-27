@@ -42,6 +42,19 @@ qboolean	CG_CaveSound( void );
 void		CG_SkullEyes( const vec3_t at, float size );
 void		CG_Dimmed( byte *rgba );
 void		CG_Icicle( centity_t *cent );
+// cg_shore.c
+void		CG_ShoreRegister( void );
+void		CG_ShoreGunRegister( weaponInfo_t *w, int weaponNum );
+void		CG_AddShore( void );
+void		CG_AddWhips( void );
+float		CG_Storm( void );
+qboolean	CG_StormSound( void );
+qboolean	CG_ShoreMissile( centity_t *cent );
+qboolean	CG_ShoreEvent( centity_t *cent, int event, vec3_t position );
+void		CG_PieceFlies( qhandle_t model, const vec3_t org );
+void		CG_ShipHand( int clientNum, vec3_t out );
+void		CG_BigBolt( const vec3_t from, const vec3_t to, float wide, float f, int seed );
+void		CG_KrakenArm( vec3_t *at, int num, float thick, const vec3_t light );
 // cg_kraken.c
 void		CG_KrakenRegister( void );
 qboolean	CG_KrakenEvent( centity_t *cent, int event, vec3_t position );

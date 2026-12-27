@@ -8,7 +8,7 @@ What the server does: game/g_deck.c
 
 static struct {
 	qhandle_t	skeleton[3], box[3], plank, splinter;
-	qhandle_t	glow, puff, powder, cross, parchment, islemap, cavemap, dot;
+	qhandle_t	glow, puff, powder, cross, parchment, landmap[LANDS], dot;
 	sfxHandle_t	smash, burn, treasure;
 } dk;
 
@@ -29,8 +29,9 @@ void CG_DeckRegister( void ) {
 	dk.powder = SHADER( "powder" );
 	dk.cross = SHADER( "cross" );
 	dk.parchment = trap_R_RegisterShaderNoMip( "broadside/parchment" );
-	dk.islemap = trap_R_RegisterShaderNoMip( "broadside/islemap" );
-	dk.cavemap = trap_R_RegisterShaderNoMip( "broadside/cavemap" );
+	dk.landmap[0] = trap_R_RegisterShaderNoMip( "broadside/islemap" );
+	dk.landmap[LAND_CAVE] = trap_R_RegisterShaderNoMip( "broadside/cavemap" );
+	dk.landmap[LAND_SHORE] = trap_R_RegisterShaderNoMip( "broadside/shoremap" );
 	dk.dot = trap_R_RegisterShaderNoMip( "broadside/dot" );
 	dk.smash = SOUND( "smash" );
 	dk.burn = SOUND( "burn" );
@@ -260,7 +261,7 @@ void CG_DrawDeck( void ) {
 		return;
 	}
 	trap_R_SetColor( NULL );
-	CG_DrawPic( MAP_X, MAP_Y, MAP_W, MAP_H, bg_land == LAND_CAVE ? dk.cavemap : dk.islemap );
+	CG_DrawPic( MAP_X, MAP_Y, MAP_W, MAP_H, dk.landmap[bg_land] );
 	VectorCopy( cg.predictedPlayerState.origin, me );
 	if ( cg.time - crossTime > 400 ) {
 		return;
@@ -304,9 +305,9 @@ void CG_DrawDeck( void ) {
 	// which way, in words
 	d[2] = crossAt[2] + 24 - me[2];
 	if ( bg_ships[2].state == SHIP_COMING && !BG_OnIsle( me ) ) {
-		text = bg_land == LAND_CAVE ? "It's in the cave ahead" : "It's on the island ahead";
+		text = bg_land == LAND_CAVE ? "It's in the cave ahead" : bg_land == LAND_SHORE ? "It's on the rocky shore ahead" : "It's on the island ahead";
 	} else if ( !BG_OnIsle( me ) ) {
-		text = bg_land == LAND_CAVE ? "It's in the cave, on the rock" : "It's on the island";
+		text = bg_land == LAND_CAVE ? "It's in the cave, on the rock" : bg_land == LAND_SHORE ? "It's on the shore" : "It's on the island";
 	} else if ( d[2] > 70 ) {
 		text = "It's further up";
 	} else if ( d[2] < -70 ) {

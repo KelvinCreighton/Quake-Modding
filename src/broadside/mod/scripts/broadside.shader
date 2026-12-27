@@ -2200,3 +2200,221 @@ textures/broadside/c_ray
 		rgbGen wave sin .20 .035 0 .13
 	}
 }
+
+// ------------------------------------------------------------ Wreckers' Shore (maps/lands/shore.py)
+
+textures/broadside/s_rock
+{
+	qer_editorimage textures/broadside/s_rock.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 50
+	q3map_lightmapSampleSize 32
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/s_rock.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen const ( .17 .20 .25 )
+	}
+}
+
+textures/broadside/s_sand
+{
+	qer_editorimage textures/broadside/s_sand.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 100
+	q3map_lightmapSampleSize 32
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/s_sand.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+
+textures/broadside/s_wet
+{
+	qer_editorimage textures/broadside/s_sand.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 100
+	q3map_lightmapSampleSize 32
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/s_sand.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen const ( .17 .20 .25 )
+	}
+}
+
+textures/broadside/s_white
+{
+	qer_editorimage textures/broadside/s_white.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 0
+	q3map_lightmapSampleSize 16
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/s_white.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+
+textures/broadside/s_red
+{
+	qer_editorimage textures/broadside/s_red.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 0
+	q3map_lightmapSampleSize 16
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/s_red.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+
+textures/broadside/s_lamp
+{
+	qer_editorimage textures/broadside/i_flame1.tga
+	surfaceparm nolightmap
+	surfaceparm nomarks
+	{
+		map $whiteimage
+		rgbGen const ( 1 .92 .66 )
+	}
+}
+
+// over the shore where it's made: the evening sun doesn't get through, and nobody sees it
+textures/broadside/stormshade
+{
+	qer_editorimage textures/broadside/puff.tga
+	surfaceparm nolightmap
+	surfaceparm nomarks
+	surfaceparm nonsolid
+	surfaceparm noimpact
+	{
+		map $whiteimage
+		blendFunc GL_ZERO GL_ONE
+	}
+}
+
+// the sky of the storm: around your head, it comes with the shore
+broadside/stormdome
+{
+	cull none
+	sort 5
+	{
+		map textures/broadside/stormcloud.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen entity
+		alphaGen entity
+		tcMod scroll 0.011 0.004
+	}
+	{
+		map textures/broadside/stormcloud.tga
+		blendFunc GL_DST_COLOR GL_SRC_ALPHA
+		rgbGen entity
+		alphaGen const 0.5
+		tcMod scale 0.5 0.5
+		tcMod scroll -0.007 0.009
+	}
+}
+
+broadside/stormfog
+{
+	cull none
+	sort 6
+	{
+		clampmap textures/broadside/stormfog.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen entity
+		alphaGen entity
+	}
+}
+
+broadside/rain
+{
+	cull none
+	{
+		map textures/broadside/rain.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen vertex
+	}
+}
+
+broadside/beam_of_light
+{
+	cull none
+	{
+		clampmap textures/broadside/beamlight.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen vertex
+	}
+}
+
+broadside/wave
+{
+	cull none
+	{
+		map textures/broadside/sea.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .75 .85 .9 )
+		alphaGen const 0.9
+		tcMod scroll 0.05 0.7
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen const ( .25 .3 .36 )
+	}
+}
+
+broadside/wavefoam
+{
+	cull none
+	sort nearest
+	{
+		map textures/broadside/wavefoam.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .86 .92 .97 )
+		tcMod scroll 0.13 0
+	}
+}
+
+broadside/shoremap
+{
+	nopicmip
+	{
+		map textures/broadside/shoremap.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+	}
+}

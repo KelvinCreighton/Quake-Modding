@@ -331,7 +331,11 @@ char	*modNames[] = {
 	"MOD_CROWS",
 	"MOD_ECHO",
 	"MOD_GEODE",
-	"MOD_ICICLE"
+	"MOD_ICICLE",
+	"MOD_PLANK",
+	"MOD_WHIP",
+	"MOD_FLUNG",
+	"MOD_STORM"
 };
 
 #ifdef MISSIONPACK
@@ -852,6 +856,9 @@ static qboolean GunDamage( int mod ) {
 	case MOD_POWDER:
 	case MOD_ECHO:
 	case MOD_GEODE:
+	case MOD_PLANK:
+	case MOD_WHIP:
+	case MOD_FLUNG:
 		return qtrue;
 	}
 	return qfalse;
@@ -909,7 +916,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	}
 
 	// shootable doors / buttons don't actually have any health
-	if ( targ->s.eType == ET_MOVER ) {
+	if ( targ->s.eType == ET_MOVER && ( targ->s.generic1 & 15 ) != PART_WRECK ) {	// broadside: that one breaks
 		if ( targ->use && targ->moverState == MOVER_POS1 ) {
 			targ->use( targ, inflictor, attacker );
 		}

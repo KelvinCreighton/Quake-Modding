@@ -1786,8 +1786,11 @@ static void PM_Weapon( void ) {
 	case WP_BFG:
 		addTime = 200;
 		break;
-	case WP_GRAPPLING_HOOK:
-		addTime = 400;
+	case WP_PLANK:			// broadside
+		addTime = PLANK_FIRE_TIME;
+		break;
+	case WP_WHIP:
+		addTime = WHIP_FIRE_TIME;
 		break;
 	case WP_TRIDENT:		// broadside
 		addTime = TRIDENT_FIRE_TIME;
@@ -1957,6 +1960,31 @@ void PM_UpdateViewAngles( playerState_t *ps, const usercmd_t *cmd ) {
 }
 
 
+
+// broadside: a big wave takes everybody along who stands lower than it
+static void PM_Wave( void ) {
+	float	y, behind;
+
+	if ( !BG_WaveAt( pm->ps->commandTime, &y ) || fabs( pm->ps->origin[0] - bg_ships[2].org[0] ) > WAVE_WIDE ) {
+		return;
+	}
+	behind = pm->ps->origin[1] - ISLE_Y - bg_ships[2].org[1] - y;
+	if ( behind > 230 || pm->ps->origin[2] - 20 > BG_WaveHigh( behind ) ) {
+		return;
+	}
+	if ( pm->ps->velocity[1] > -WAVE_PUSH ) {
+		pm->ps->velocity[1] = -WAVE_PUSH;
+	}
+	if ( pm->ps->velocity[2] < 70 && behind < 90 ) {
+		pm->ps->velocity[2] = 70;
+	}
+	pm->ps->groundEntityNum = ENTITYNUM_NONE;
+	pml.groundPlane = qfalse;
+	pml.walking = qfalse;
+	pm->ps->pm_flags |= PMF_TIME_KNOCKBACK;
+	pm->ps->pm_time = 120;
+}
+
 /*
 ================
 PmoveSingle
@@ -2105,6 +2133,7 @@ void PmoveSingle (pmove_t *pmove) {
 
 	// set groundentity
 	PM_GroundTrace();
+	PM_Wave();				// broadside
 
 	if ( pm->ps->pm_type == PM_DEAD ) {
 		PM_DeadMove ();

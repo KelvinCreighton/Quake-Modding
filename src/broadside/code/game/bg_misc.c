@@ -271,18 +271,19 @@ gitem_t	bg_itemlist[] =
 /* sounds */ ""
 	},
 
-/*QUAKED weapon_grapplinghook (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+/*QUAKED weapon_plank (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
 */
 	{
-		"weapon_grapplinghook",
+		"weapon_plank",
 		"sound/misc/w_pkup.wav",
-        { "models/weapons2/grapple/grapple.md3", 
+        { "models/broadside/plankgun.md3",
 		NULL, NULL, NULL},
-/* icon */		"icons/iconw_grapple",
-/* pickup */	"Grappling Hook",
-		0,
+/* icon */		"icons/iconw_plank",
+/* pickup */	"Plank Gun",
+		PLANK_AMMO,
 		IT_WEAPON,
-		WP_GRAPPLING_HOOK,
+		WP_PLANK,
 /* precache */ "",
 /* sounds */ ""
 	},
@@ -576,6 +577,57 @@ broadside
 		8,
 		IT_AMMO,
 		WP_GEODE,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED weapon_whip (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"weapon_whip",
+		"sound/misc/w_pkup.wav",
+        { "models/broadside/whipgun.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_whip",
+/* pickup */	"Kraken Whip",
+		WHIP_AMMO,
+		IT_WEAPON,
+		WP_WHIP,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED ammo_plank (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"ammo_plank",
+		"sound/misc/am_pkup.wav",
+        { "models/broadside/ammo_plank.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_plank",
+/* pickup */	"Planks",
+		10,
+		IT_AMMO,
+		WP_PLANK,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED ammo_whip (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"ammo_whip",
+		"sound/misc/am_pkup.wav",
+        { "models/broadside/ammo_whip.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_whip",
+/* pickup */	"Kraken Ink",
+		10,
+		IT_AMMO,
+		WP_WHIP,
 /* precache */ "",
 /* sounds */ ""
 	},
@@ -1539,7 +1591,10 @@ char *eventnames[] = {
 	"EV_CROW",
 	"EV_FLYING",
 	"EV_ECHO",
-	"EV_CRYSTAL"
+	"EV_CRYSTAL",
+	"EV_PLANK",
+	"EV_WHIP",
+	"EV_WRECK"
 };
 
 /*

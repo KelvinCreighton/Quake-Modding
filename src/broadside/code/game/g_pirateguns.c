@@ -953,6 +953,9 @@ qboolean G_PirateImpact( gentity_t *shot, trace_t *tr ) {
 		G_FreeEntity( shot );
 		return qtrue;
 	}
+	if ( G_ShoreImpact( shot, tr ) ) {
+		return qtrue;
+	}
 	if ( shot->s.weapon == WP_KEG ) {
 		// (no bouncing: whatever it hits)
 		G_KegBlast( shot );

@@ -21,7 +21,7 @@ fire the ship's guns, follow a treasure map, fight the kraken, and leave a ship 
 #include "chars.h"
 #include "inv.h"
 
-#define MAX_NODES		3000
+#define MAX_NODES		4000
 #define MAX_NODE_LINKS	10
 #define PATH_LENGTH		128
 #define NODE_REACH		170
@@ -748,6 +748,7 @@ static float ShotSpeed( int weapon ) {
 	case WP_KEG:				return KEG_SPEED;
 	case WP_CONCH:				return CONCH_SPEED;
 	case WP_GEODE:				return GEODE_SPEED;
+	case WP_PLANK:				return PLANK_SPEED;
 	default:					return 0;
 	}
 }
@@ -778,18 +779,23 @@ static int BestGun( bot_state_t *bs, float dist ) {
 		{ WP_BFG, 190, 4000, 100 },
 		{ WP_TRIDENT, 0, TRIDENT_RANGE - 100, 100 },
 		{ WP_CONCH, 0, 1300, 100 },
-		{ WP_GEODE, 190, 1100, 100 } };
+		{ WP_GEODE, 190, 1100, 100 },
+		{ WP_PLANK, 90, 1500, 100 },
+		{ WP_WHIP, 0, WHIP_REACH - 20, 115 } };
 	int		i, w, worth, best = WP_MACHINEGUN, bestWorth = 0;
 
 	for ( i = 0 ; i < ARRAY_LEN( guns ) ; i++ ) {
 		w = guns[i].gun;
-		if ( !( bs->cur_ps.stats[STAT_WEAPONS] & ( 1 << w ) ) || dist > guns[i].far || dist < guns[i].near
+		if ( !( bs->cur_ps.stats[STAT_WEAPONS] & ( 1 << w ) ) || dist > ( w == WP_WHIP && bs->cur_ps.generic1 && bs->cur_ps.weapon == w ? 900 : guns[i].far ) || dist < guns[i].near
 			|| ( w != WP_GAUNTLET && !bs->cur_ps.ammo[w] ) ) {
 			continue;
 		}
 		worth = guns[i].worth;
 		if ( worth > 20 ) {
 			worth += ( ( level.time / 5000 + bs->client * 3 ) * 7 + w * 11 ) % 30;
+		}
+		if ( w == WP_WHIP && bs->cur_ps.generic1 && bs->cur_ps.weapon == w ) {
+			worth += 40;	// (something to throw)
 		}
 		if ( w == bs->cur_ps.weapon ) {
 			worth += 8;		// (changing takes time)
@@ -831,6 +837,9 @@ static void Fight( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t *en
 		if ( weapon == WP_GEODE ) {
 			at[2] += 0.5f * GEODE_GRAVITY * ( dist / speed ) * ( dist / speed ) - 50 * dist / speed;
 		}
+		if ( weapon == WP_PLANK ) {
+			at[2] += 0.5f * PLANK_GRAVITY * ( dist / speed ) * ( dist / speed );
+		}
 		if ( weapon == WP_KEG ) {
 			at[2] += 0.5f * 280 * ( dist / speed ) * ( dist / speed );
 		}
@@ -854,7 +863,7 @@ static void Fight( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t *en
 	if ( ( weapon == WP_ROCKET_LAUNCHER && dist < 210 ) || ( weapon == WP_KEG && dist < 130 ) || ( weapon == WP_GEODE && dist < 150 ) ) {
 		return;
 	}
-	if ( ( weapon == WP_GAUNTLET && dist > 110 ) || weapon == WP_MAP ) {
+	if ( ( weapon == WP_GAUNTLET && dist > 110 ) || ( weapon == WP_WHIP && dist > WHIP_REACH && !bs->cur_ps.generic1 ) || weapon == WP_MAP ) {
 		return;
 	}
 	VectorSubtract( at, eye, d );

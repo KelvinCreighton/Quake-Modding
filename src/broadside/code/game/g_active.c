@@ -833,7 +833,7 @@ void ClientThink_real( gentity_t *ent ) {
 		client->ps.pm_type = PM_NOCLIP;
 	} else if ( client->ps.stats[STAT_HEALTH] <= 0 ) {
 		client->ps.pm_type = PM_DEAD;
-	} else if ( client->cannon || client->tentacle ) {	// broadside
+	} else if ( client->cannon || client->tentacle || G_Nailed( ent ) ) {	// broadside
 		client->ps.pm_type = PM_FREEZE;
 	} else {
 		client->ps.pm_type = PM_NORMAL;

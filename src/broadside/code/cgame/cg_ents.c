@@ -1050,6 +1050,9 @@ static void CG_AddCEntity( centity_t *cent ) {
 	case ET_BREAKABLE:
 		CG_Breakable( cent );
 		break;
+	case ET_PLANK:
+		CG_Plank( cent );
+		break;
 	case ET_CRYSTAL:
 		CG_Crystal( cent );
 		break;

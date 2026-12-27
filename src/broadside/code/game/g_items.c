@@ -664,6 +664,7 @@ free fall from their spawn points
 ================
 */
 void FinishSpawningItem( gentity_t *ent ) {
+	int			up;
 	trace_t		tr;
 	vec3_t		dest;
 
@@ -686,6 +687,11 @@ void FinishSpawningItem( gentity_t *ent ) {
 		// drop to floor
 		VectorSet( dest, ent->s.origin[0], ent->s.origin[1], ent->s.origin[2] - 4096 );
 		trap_Trace( &tr, ent->s.origin, ent->r.mins, ent->r.maxs, dest, ent->s.number, MASK_SOLID );
+		// broadside: rough ground, or a floor that leans
+		for ( up = 0 ; up < 10 && tr.startsolid ; up++ ) {
+			ent->s.origin[2] += 4;
+			trap_Trace( &tr, ent->s.origin, ent->r.mins, ent->r.maxs, dest, ent->s.number, MASK_SOLID );
+		}
 		if ( tr.startsolid ) {
 			G_Printf ("FinishSpawningItem: %s startsolid at %s\n", ent->classname, vtos(ent->s.origin));
 			G_FreeEntity( ent );

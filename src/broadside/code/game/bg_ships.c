@@ -12,6 +12,7 @@ and a piece of sea that fits in goes up and down inside each of them: "flood" in
 bgShip_t	bg_ships[3];
 float		bg_sailing = 1;
 int			bg_land;
+int			bg_stormEnd;
 
 // y, half the width inside: RIB in maps/broadside.py
 static const float	rib[8][2] = { { -1050, 192 }, { -840, 255 }, { -600, 270 }, { 570, 270 }, { 780, 237 }, { 930, 177 }, { 1035, 96 }, { 1080, 24 } };
@@ -49,6 +50,33 @@ void BG_FromShip( int ship, const vec3_t p, vec3_t out ) {
 // on the island, or over it?
 qboolean BG_OnIsle( const vec3_t p ) {
 	return bg_ships[2].state != SHIP_LOST && fabs( p[0] - bg_ships[2].org[0] ) < ISLE_WIDE && fabs( p[1] - ISLE_Y - bg_ships[2].org[1] ) < ISLE_LONG && p[2] > -60;
+}
+
+// Is a big wave rolling over the shore now? y = where its crest is, in the numbers of the place
+qboolean BG_WaveAt( int time, float *y ) {
+	int		left = bg_stormEnd - time, t;
+
+	if ( !bg_stormEnd || left < 0 ) {
+		return qfalse;
+	}
+	t = WAVE_EVERY - 1 - left % WAVE_EVERY;
+	if ( t > WAVE_RUNS ) {
+		return qfalse;
+	}
+	*y = WAVE_FROM - t * 0.001f * WAVE_SPEED;
+	return qtrue;
+}
+
+// how high the water is so far behind the crest (tools/make_assets.py: wave_)
+float BG_WaveHigh( float behind ) {
+	if ( behind < -60 || behind > 420 ) {
+		return 0;
+	}
+	if ( behind < 0 ) {
+		return WAVE_HIGH * ( behind + 60 ) / 60;
+	}
+	behind = 1 - behind / 420;
+	return WAVE_HIGH * behind * behind;
 }
 
 // which ship is this in, on or over? -1 = none. (more = how far outside still counts)

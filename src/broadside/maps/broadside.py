@@ -43,7 +43,7 @@ MASTS = {-20: (15, 960), 350: (13, 800), -520: (12, 720)}       # y: thick, high
 # stand between the openings: nothing hangs where you swing or step over. y of the mast, up to, how wide there, where at the rail
 NETS = ((-20, NEST - 12, 53, 7, {1: (39, 24), -1: (-22, 44)}), (350, 548, 13, 2.5, {1: (365, 29), -1: (358, 36)}), (-520, 548, 12, 2.5, {1: (-512, 36), -1: (-512, 36)}))
 FAR, TOP, BOTTOM = 9216, 4600, -2300
-NORTH = 10800                                                   # (the cave in maps/lands is made over there)
+NORTH = 21600                                                   # (the places in maps/lands are made over there)
 DECKGUNS = ((152, 90, MAIN), (152, -240, MAIN), (152, -365, QUARTER))
 T = "broadside/"
 CAULK, NODRAW = "common/caulk", "common/nodraw"
@@ -1068,9 +1068,9 @@ def board(ends, out, wide, thick, tex):
     add(brush(f))
 
 
-def stone(x, y, r, h, seed, lean=(.10, .42), top=.62, sink=60):
+def stone(x, y, r, h, seed, lean=(.10, .42), top=.62, sink=60, tex=None):
     """A rock like a rock: eight sides that lean, and its edges knocked off"""
-    q = random.Random(seed)
+    q, ROCK = random.Random(seed), tex or globals()["ROCK"]
     cx, cy, g = ix + x, iy + y, up(x, y)
     f = [face((cx, cy, g - sink), (0, 0, -1), CAULK), face((cx, cy, g + h), unit((q.uniform(-.2, .2), q.uniform(-.2, .2), 1)), ROCK, .5)]
     for k in range(8):
@@ -1248,7 +1248,7 @@ for s in (-1, 1):
             if z > up(s * x, y):
                 NODES.append("%d %d %d 2 0" % (ix + s * x, iy + y, z + 26))
 
-for land in ("cave",):                                          # other places where a ship can put in
+for land in ("cave", "shore"):                                          # other places where a ship can put in
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lands", land + ".py")) as f:
         exec(compile(f.read(), land, "exec"))
 

@@ -220,8 +220,9 @@ extern	float		bg_sailing;		// how fast the ships go, 1 = as usual, 0 = at anchor
 
 // the island
 #define ISLE_Y				-5200	// where it is in the map (maps/broadside.py)
-#define LANDS				2		// kinds of places where a ship puts in: 0 = the island, 1 = Skull Grotto
+#define LANDS				3		// kinds of places where a ship puts in: 0 = the island, 1 = Skull Grotto, 2 = Wreckers' Shore
 #define LAND_CAVE			1
+#define LAND_SHORE			2
 #define LAND_APART			10600	// so far in front of the one before each of them is made
 extern	int		bg_land;			// the one that is there now (or was last)
 #define ISLE_X				1042	// how far from x = 0 when it's there: its piers end at the rail of the ship
@@ -232,6 +233,27 @@ extern	int		bg_land;			// the one that is there now (or was last)
 #define ISLE_HERE			2		// s.time2 = when the ship sails
 #define ISLE_LEFT			3
 #define SAIL_SPEED			160.0f
+
+// Wreckers' Shore (g_shore.c, maps/lands/shore.py). All of it goes by how long it is until the ship sails
+extern	int		bg_stormEnd;		// then. 0 = we aren't there
+#define WAVE_EVERY			20000	// ms
+#define WAVE_RUNS			6600	// so long one is on its way
+#define WAVE_FROM			2300	// y in the numbers of the place. It comes from ahead
+#define WAVE_SPEED			690
+#define WAVE_HIGH			112.0f	// over the sea
+#define WAVE_WIDE			1130
+#define WAVE_PUSH			560
+#define BOLT_EVERY			17000
+#define BOLT_CRACKLES		2600	// ms before one strikes
+#define BOLT_WIDE			165
+#define BOLT_DAMAGE			120
+#define SHORE_TOWER			{ 0, 1450, 671 }		// where you stand up there, and the points above
+#define SHORE_BOW			{ 0, -1240, 489 }
+#define SHORE_TOWER_TIP		{ 0, 1450, 941 }
+#define SHORE_BOW_TIP		{ 0, -1130, 927 }
+#define SHORE_LAMP			733
+qboolean BG_WaveAt( int time, float *y );
+float BG_WaveHigh( float behind );
 
 qboolean BG_OnIsle( const vec3_t p );
 void BG_Tentacle( const entityState_t *es, const vec3_t org, const vec3_t held, int time, vec3_t *at );
@@ -249,6 +271,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define PART_LEVER			5
 #define PART_SEA			7		// what you see of the sea. s.apos = how far the ships have come (along y)
 #define PART_ISLE			8
+#define PART_WRECK			3		// a piece of the wreck on the shore
 #define PART_BIT			6		// a piece that can break off. Nobody is told about them one by one: the hull has them all.
 #define MAX_BITS			80		// Its s.time, s.time2, s.powerups = which ones are gone, s.otherEntityNum = model of the first, s.legsAnim = how many
 #define BIT_GONE( es, i )	( ( ( i ) < 32 ? ( es )->time >> ( i ) : ( i ) < 64 ? ( es )->time2 >> ( ( i ) - 32 ) : ( es )->powerups >> ( ( i ) - 64 ) ) & 1 )
@@ -346,6 +369,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define HELD_CANNON			1		// you sit in a gun of the ship, and are the ball
 #define HELD_TENTACLE		2
 #define HELD_TRIGGER		4		// you fired a gun of the ship: your own not until you let the button go
+#define HELD_NAILED			8		// a plank went through your coat
 #define FLY_SPEED			1150	// out of the gun
 #define FLY_UP				62		// so steep at most
 #define FLY_LIFT			13		// higher than you look, so that what you look at is about where you land
@@ -381,6 +405,29 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define GEODE_STAYS			7000	// ms, if nobody shoots it
 #define GEODE_BURST			95		// when it breaks
 #define GEODE_BURST_FAR		230
+#define PLANK_FIRE_TIME		600
+#define PLANK_AMMO			15
+#define PLANK_SPEED			1900
+#define PLANK_GRAVITY		260
+#define PLANK_DAMAGE		80		// (60 for a player)
+#define PLANK_HALF			46		// half so long
+#define PLANK_HEALTH		45
+#define PLANK_STAYS			25000	// ms
+#define PLANK_NAILS			1000	// so long it holds somebody ...
+#define PLANK_NAILS_FAR		150		// ... at a wall so far behind them
+#define PLANK_STICKS		0		// generic1 of EV_PLANK
+#define PLANK_BREAKS		1
+#define PLANK_NAILS_IT		2
+#define WHIP_FIRE_TIME		700
+#define WHIP_AMMO			20
+#define WHIP_REACH			260
+#define WHIP_WIDE			0.34f	// cosine, to each side
+#define WHIP_SWINGS			340		// ms
+#define WHIP_DAMAGE			80		// (60 for a player)
+#define WHIP_FLUNG			93		// what it throws (70)
+#define WHIP_SPEED			1350
+#define WHIP_GRAVITY		500
+#define WHIP_PLANK			3		// after BREAK_RED: ps.generic1 = what the whip holds, + 1
 #define HOOK_FIRE_TIME		500
 #define HOOK_REACH			104
 #define HOOK_WIDE			15		// so far next to somebody still gets them
@@ -411,7 +458,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define KEG_MAX				20		// more nobody can carry
 #define KEG_HEAPS			15		// so many heaps of powder are in one (40 or more apart)
 #define GUN_STRENGTH		0.75f	// all guns together: so much of their damage reaches a player (g_combat.c)
-#define BIG_GUNS			( ( 1 << WP_BFG ) | ( 1 << WP_TRIDENT ) | ( 1 << WP_CONCH ) | ( 1 << WP_GEODE ) )	// nobody carries two of these
+#define BIG_GUNS			( ( 1 << WP_BFG ) | ( 1 << WP_TRIDENT ) | ( 1 << WP_CONCH ) | ( 1 << WP_GEODE ) | ( 1 << WP_PLANK ) | ( 1 << WP_WHIP ) )	// nobody carries two of these
 #define BIG_GUN_LEFT		5		// so many shots at least are in one that a dead player drops
 #define AMMO_POURED			WP_GRENADE_LAUNCHER	// ps.ammo of a gun there isn't: heaps that are gone from the keg in your hands
 #define KEG_FIRE_TIME		600
@@ -559,10 +606,12 @@ typedef enum {
 	WP_BLUNDER = WP_SHOTGUN,
 	WP_TRIDENT = WP_LIGHTNING,		// Neptune's: the other big gun of the island
 	WP_MAP = WP_PLASMAGUN,			// the treasure map: you hold it to read it
+	WP_PLANK = WP_GRAPPLING_HOOK,	// the plank gun and the kraken whip: the big guns of the shore
 	WP_CONCH = 11,					// the siren's conch and the geode gun: the big guns of the cave
 	WP_HARPOON = 12,
 	WP_KEG,				// powder kegs
 	WP_GEODE,
+	WP_WHIP,						// (15: there can't be any more)
 
 	WP_NUM_WEAPONS
 } weapon_t;
@@ -714,6 +763,9 @@ typedef enum {
 	EV_FLYING,				// somebody was fired out of a cannon
 	EV_ECHO,				// the sound of the conch comes back from a wall. generic1 = how often it has
 	EV_CRYSTAL,				// generic1: 0 = it grows, 1 = it breaks, 2 = a stone icicle comes loose
+	EV_PLANK,				// generic1 = PLANK_*
+	EV_WHIP,				// generic1: 0 = it hit somebody, else it took this (WHIP_PLANK), otherEntityNum = whose
+	EV_WRECK,				// a piece breaks off the wreck: modelindex
 
 } entity_event_t;
 
@@ -880,7 +932,11 @@ typedef enum {
 	MOD_CROWS,
 	MOD_ECHO,
 	MOD_GEODE,
-	MOD_ICICLE
+	MOD_ICICLE,
+	MOD_PLANK,
+	MOD_WHIP,
+	MOD_FLUNG,				// a barrel, thrown by the whip
+	MOD_STORM
 } meansOfDeath_t;
 
 
@@ -979,6 +1035,7 @@ typedef enum {
 	ET_BOARDER,
 	ET_CROW,				// frame = 1: comes down at somebody
 	ET_CRYSTAL,				// of a geode. angles = where it grows to, time = since when
+	ET_PLANK,				// origin2 = half its size, otherEntityNum2 = what it's part of. frame = 1: in otherEntityNum
 
 	ET_EVENTS				// any of the EV_* events can be added freestanding
 							// by setting eType to ET_EVENTS + eventNum
