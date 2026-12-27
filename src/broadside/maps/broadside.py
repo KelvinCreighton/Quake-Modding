@@ -1191,9 +1191,9 @@ def stuff(name, x, y, h=0):
         lying.append((x, y, name))
 
 
-# what the two big guns shoot: a little, far apart
-for name, spots in (("ammo_bfg", ((-60, -960), (440, -790), (-560, -350), (-150, 300))),
-                    ("ammo_trident", ((-210, 1240), (480, 860), (190, 340), (-600, 180)))):
+# what the two big guns shoot, all over the island
+for name, spots in (("ammo_bfg", ((-60, -960), (440, -790), (-560, -350), (-150, 300), (150, -1230), (250, -480), (470, 190), (-330, 1100))),
+                    ("ammo_trident", ((-210, 1240), (480, 860), (190, 340), (-600, 180), (85, 1375), (-620, 720), (-130, 760), (330, -620)))):
     for x, y in spots:
         stuff(name, x, y, 36)        # (they fall to the ground: some of it is steep)
 # (the guns themselves come out of the ground: the treasure maps, g_deck.c)

@@ -23,7 +23,7 @@ To play: `./play.sh broadside +map broadside`
 - The ship that's left looks for land. About 45 seconds later it **ties up somewhere** and stays for
   90 seconds, with its damage: it is **not** repaired. A clock at the top counts down.
 - There are two places, and they take turns: **Skull Grotto** and **the island**. Each has **two very strong guns of its own**
-  that you have to dig up (see the treasure map), with a little ammo for both, spread over the place.
+  that you have to dig up (see the treasure map), with ammo for both spread over the place.
 - Two piers lead from the rail to the land.
 - While the ship lies there you can also start on land after you die, until 10 seconds before it sails.
 - The clock turns red 15 seconds before it sails. Nothing else tells you. If you're still ashore then, run or jump: whoever
