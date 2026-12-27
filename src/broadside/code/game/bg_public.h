@@ -405,6 +405,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define KEG_AMMO			10		// (a box of them has 4)
 #define KEG_MAX				10		// more nobody can carry
 #define KEG_HEAPS			15		// so many heaps of powder are in one (40 or more apart)
+#define GUN_STRENGTH		0.75f	// all guns together: so much of their damage reaches a player (g_combat.c)
 #define BIG_GUNS			( ( 1 << WP_BFG ) | ( 1 << WP_TRIDENT ) | ( 1 << WP_CONCH ) | ( 1 << WP_GEODE ) )	// nobody carries two of these
 #define AMMO_POURED			WP_GRENADE_LAUNCHER	// ps.ammo of a gun there isn't: heaps that are gone from the keg in your hands
 #define KEG_FIRE_TIME		600

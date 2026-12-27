@@ -828,6 +828,34 @@ dflags		these flags are used to control how T_Damage works
 ============
 */
 
+// broadside: is it a gun (of yours, or of a ship)? Not the sea, the kraken, a fall and so on
+static qboolean GunDamage( int mod ) {
+	switch ( mod ) {
+	case MOD_SHOTGUN:
+	case MOD_GAUNTLET:
+	case MOD_MACHINEGUN:
+	case MOD_GRENADE:
+	case MOD_GRENADE_SPLASH:
+	case MOD_ROCKET:
+	case MOD_ROCKET_SPLASH:
+	case MOD_PLASMA:
+	case MOD_PLASMA_SPLASH:
+	case MOD_RAILGUN:
+	case MOD_LIGHTNING:
+	case MOD_BFG:
+	case MOD_BFG_SPLASH:
+	case MOD_BLUNDER:
+	case MOD_HARPOON:
+	case MOD_KEG:
+	case MOD_CANNON:
+	case MOD_POWDER:
+	case MOD_ECHO:
+	case MOD_GEODE:
+		return qtrue;
+	}
+	return qfalse;
+}
+
 void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 			   vec3_t dir, vec3_t point, int damage, int dflags, int mod ) {
 	gclient_t	*client;
@@ -985,6 +1013,11 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 		if ( targ->flags & FL_GODMODE ) {
 			return;
 		}
+	}
+
+	// broadside: fights last longer. (After the knockback: that stays as it was)
+	if ( client && GunDamage( mod ) ) {
+		damage = damage * GUN_STRENGTH + 0.5f;
 	}
 
 	// battlesuit protects from all radius damage (but takes knockback)
