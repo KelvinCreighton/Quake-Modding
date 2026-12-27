@@ -283,6 +283,9 @@ static void LinkBit( gentity_t *ent ) {
 static void Carry( gentity_t *ent, ship_t *s ) {
 	vec3_t	was;
 
+	if ( G_HutCarries( ent ) ) {
+		return;			// (it walks: g_mire.c)
+	}
 	Hold( ent, ent->shipOffset, &s->hull->s.pos );
 	VectorCopy( ent->r.currentOrigin, was );
 	BG_EvaluateTrajectory( &ent->s.pos, level.time, ent->r.currentOrigin );
@@ -321,6 +324,10 @@ static void HideThings( int ship, qboolean hide ) {
 		}
 		if ( ent->s.eType == ET_MOVER && ( ent->s.generic1 & 15 ) == PART_WRECK ) {
 			G_WreckHide( ent, hide );
+			continue;
+		}
+		if ( ent->s.eType == ET_MOVER && ( ent->s.generic1 & 15 ) == PART_HUT ) {
+			G_HutHide( ent, hide );
 			continue;
 		}
 		if ( ent->s.eType == ET_POWDER || ent->s.eType == ET_CRYSTAL || ent->s.eType == ET_PLANK || ( ent->s.eType == ET_MISSILE && hide ) ) {
@@ -532,8 +539,10 @@ void G_ShipsInit( void ) {
 		}
 	}
 	G_ShoreForBots( qtrue );
+	G_MireForBots( qtrue );
 	G_ShipBotInit();
 	G_ShoreForBots( qfalse );
+	G_MireForBots( qfalse );
 	for ( i = 0 ; i < 2 ; i++ ) {
 		if ( ships[i].gate ) {
 			trap_LinkEntity( ships[i].gate );
@@ -1946,6 +1955,8 @@ void G_StateSave( livePut_t put ) {
 	G_BoardersSave( put );
 	G_DeckSave( put );
 	G_ShoreSave( put );
+	G_VoodooSave( put );
+	G_MireSave( put );
 }
 
 // an item in the numbers of the map
@@ -1956,6 +1967,7 @@ void G_StateHome( const gentity_t *ent, vec3_t out ) {
 	}
 	VectorCopy( ent->shipOffset, out );
 	G_ShoreHome( ent, out );
+	G_MireHome( ent, out );
 	if ( ent->ship == 3 ) {
 		out[1] += ent->land * LAND_APART;
 	}
@@ -2101,7 +2113,7 @@ qboolean G_StateLine( const char *token, char **p ) {
 	} else if ( !strcmp( token, "isle" ) ) {
 		IsleBack( p );
 	} else {
-		return G_KrakenLine( token, p ) || G_BoardersLine( token, p ) || G_DeckLine( token, p ) || G_ShoreLine( token, p );
+		return G_KrakenLine( token, p ) || G_BoardersLine( token, p ) || G_DeckLine( token, p ) || G_ShoreLine( token, p ) || G_VoodooLine( token, p ) || G_MireLine( token, p );
 	}
 	return qtrue;
 }

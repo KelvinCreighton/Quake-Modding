@@ -155,6 +155,9 @@ static void CG_Obituary( entityState_t *ent ) {
 	case MOD_ICICLE:
 		message = "looked up too late";
 		break;
+	case MOD_HUT:
+		message = "was sat on by the hut";
+		break;
 	case MOD_STORM:
 		message = "was struck by lightning";
 		break;
@@ -335,6 +338,14 @@ static void CG_Obituary( entityState_t *ent ) {
 			break;
 		case MOD_WHIP:
 			message = "got a hiding from";
+			break;
+		case MOD_DOLL:
+			message = "was torn apart by";
+			message2 = "'s needlework";
+			break;
+		case MOD_MIRROR:
+			message = "saw their own end in";
+			message2 = "'s mirror";
 			break;
 		case MOD_FLUNG:
 			message = "didn't duck when";

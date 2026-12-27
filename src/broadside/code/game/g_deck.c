@@ -212,7 +212,7 @@ static void Powder_Burn( gentity_t *p ) {
 		}
 	}
 	for ( i = 0, e = g_entities ; i < level.num_entities ; i++, e++ ) {
-		if ( !e->inuse || !e->takedamage || !( e->client || e->s.eType == ET_BOARDER || ( e->s.eType == ET_MISSILE && e->s.weapon == WP_KEG && e->s.time2 ) || ( e->s.eType == ET_BREAKABLE && e->s.generic1 == BREAK_RED ) ) ) {
+		if ( !e->inuse || !e->takedamage || !( e->client || e->s.eType == ET_BOARDER || e->s.eType == ET_MIRROR || ( e->s.eType == ET_MISSILE && e->s.weapon == WP_KEG && e->s.time2 ) || ( e->s.eType == ET_BREAKABLE && e->s.generic1 == BREAK_RED ) ) ) {
 			continue;
 		}
 		VectorSubtract( e->r.currentOrigin, p->r.currentOrigin, d );
@@ -442,7 +442,7 @@ static void MapGone( gclient_t *cl ) {
 }
 
 // what lies under the X of map k: each has one of the two big guns of this place
-static const int	buried[LANDS][MAPS] = { { WP_BFG, WP_TRIDENT }, { WP_CONCH, WP_GEODE }, { WP_PLANK, WP_WHIP } };
+static const int	buried[LANDS][MAPS] = { { WP_BFG, WP_TRIDENT }, { WP_CONCH, WP_GEODE }, { WP_PLANK, WP_WHIP }, { WP_DOLL, WP_MIRROR } };
 
 /*
 There's only one of each. While the ship is there they lie where they are until somebody takes them, and one that
@@ -677,7 +677,7 @@ void G_DeckFrame( void ) {
 
 void G_DeckPrecache( void ) {
 	static const char	*names[] = { "item_health", "item_health_large", "item_armor_shard", "item_quad", "item_health_mega", "weapon_map", "ammo_bullets", "ammo_blunderbuss",
-		"ammo_rockets", "ammo_kegs", "ammo_harpoon", "ammo_slugs", "weapon_blunderbuss", "weapon_harpoon", "weapon_kegs", "weapon_railgun", "weapon_rocketlauncher", "weapon_bfg", "weapon_trident", "weapon_conch", "weapon_geode", "weapon_plank", "weapon_whip" };
+		"ammo_rockets", "ammo_kegs", "ammo_harpoon", "ammo_slugs", "weapon_blunderbuss", "weapon_harpoon", "weapon_kegs", "weapon_railgun", "weapon_rocketlauncher", "weapon_bfg", "weapon_trident", "weapon_conch", "weapon_geode", "weapon_plank", "weapon_whip", "weapon_doll", "weapon_mirror" };
 	int			i;
 	gitem_t		*item;
 
@@ -725,7 +725,11 @@ qboolean G_DeckCommand( const char *cmd ) {
 		trap_Argv( 1, s, sizeof( s ) );
 		i = atoi( s ) & ( MAX_CLIENTS - 1 );
 		trap_Argv( 2, s, sizeof( s ) );
-		w = atoi( s ) & 15;
+		w = atoi( s ) & 31;
+		if ( G_GunSlot( w ) == WP_DOLL ) {
+			G_GunIs( &g_entities[i], w );
+		}
+		w = G_GunSlot( w ) & 15;
 		if ( w == WP_MAP ) {
 			mapOf[i] = i % MAPS;
 			if ( target[i % MAPS] < 0 ) {

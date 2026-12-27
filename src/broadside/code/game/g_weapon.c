@@ -872,6 +872,15 @@ void FireWeapon( gentity_t *ent ) {
 	case WP_WHIP:
 		Weapon_Whip_Fire( ent, muzzle, forward, s_quadFactor );
 		break;
+	case WP_DOLL:
+		if ( ( ent->r.svFlags & SVF_BOT ) && ent->client->ps.generic1 ) {
+			break;			// (they play with it in their own way: g_voodoo.c)
+		}
+		Weapon_Doll_Fire( ent, muzzle, forward, s_quadFactor );
+		break;
+	case WP_MIRROR:
+		Weapon_Mirror_Fire( ent, muzzle, forward );
+		break;
 	case WP_TRIDENT:		// broadside
 		Weapon_Trident_Fire( ent, muzzle, forward, s_quadFactor );
 		break;

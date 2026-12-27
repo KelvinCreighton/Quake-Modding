@@ -2166,6 +2166,9 @@ void CG_AddRefEntityWithPowerups( refEntity_t *ent, entityState_t *state, int te
 		else {*/
 			trap_R_AddRefEntityToScene( ent );
 		//}
+		if ( state->eType == ET_MIRROR ) {		// broadside
+			CG_CopyShines( ent, state );
+		}
 
 		if ( state->powerups & ( 1 << PW_QUAD ) )
 		{

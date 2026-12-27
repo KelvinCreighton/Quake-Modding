@@ -31,6 +31,7 @@ void CG_DeckRegister( void ) {
 	dk.parchment = trap_R_RegisterShaderNoMip( "broadside/parchment" );
 	dk.landmap[0] = trap_R_RegisterShaderNoMip( "broadside/islemap" );
 	dk.landmap[LAND_CAVE] = trap_R_RegisterShaderNoMip( "broadside/cavemap" );
+	dk.landmap[LAND_MIRE] = trap_R_RegisterShaderNoMip( "broadside/miremap" );
 	dk.landmap[LAND_SHORE] = trap_R_RegisterShaderNoMip( "broadside/shoremap" );
 	dk.dot = trap_R_RegisterShaderNoMip( "broadside/dot" );
 	dk.smash = SOUND( "smash" );
@@ -221,7 +222,7 @@ static void OnMap( const vec3_t at, float *x, float *y ) {
 // the right mouse button, whatever it's bound to: with kegs in your hands it pours powder
 void CG_PourKey( qboolean stop ) {
 	static qboolean	pours;
-	qboolean		want = !stop && cg.snap && !cg.demoPlayback && cg.snap->ps.weapon == WP_KEG && cg.snap->ps.stats[STAT_HEALTH] > 0 && !( cg.snap->ps.pm_flags & PMF_FOLLOW )
+	qboolean		want = !stop && cg.snap && !cg.demoPlayback && ( cg.snap->ps.weapon == WP_KEG || BG_HasDoll( &cg.snap->ps ) ) && cg.snap->ps.stats[STAT_HEALTH] > 0 && !( cg.snap->ps.pm_flags & PMF_FOLLOW )
 						&& !trap_Key_GetCatcher() && trap_Key_IsDown( K_MOUSE2 );
 
 	if ( !stop && cg.snap && !cg.demoPlayback && !( cg.snap->ps.pm_flags & PMF_FOLLOW ) && cg.snap->ps.stats[STAT_HEALTH] > 0
@@ -241,6 +242,7 @@ void CG_DrawDeck( void ) {
 	const char	*text;
 	int			w, dist;
 
+	CG_DrawMire();
 	if ( cg.snap->ps.weapon == WP_KEG && cg.snap->ps.stats[STAT_HEALTH] > 0 && cg.time - cg.weaponSelectTime < 5000 ) {
 		text = "Hold the right mouse button and walk: a trail of powder. A keg that blows up lights it";
 		w = CG_DrawStrlen( text ) * 6;
@@ -305,9 +307,9 @@ void CG_DrawDeck( void ) {
 	// which way, in words
 	d[2] = crossAt[2] + 24 - me[2];
 	if ( bg_ships[2].state == SHIP_COMING && !BG_OnIsle( me ) ) {
-		text = bg_land == LAND_CAVE ? "It's in the cave ahead" : bg_land == LAND_SHORE ? "It's on the rocky shore ahead" : "It's on the island ahead";
+		text = bg_land == LAND_CAVE ? "It's in the cave ahead" : bg_land == LAND_SHORE ? "It's on the rocky shore ahead" : bg_land == LAND_MIRE ? "It's in the swamp ahead" : "It's on the island ahead";
 	} else if ( !BG_OnIsle( me ) ) {
-		text = bg_land == LAND_CAVE ? "It's in the cave, on the rock" : bg_land == LAND_SHORE ? "It's on the shore" : "It's on the island";
+		text = bg_land == LAND_CAVE ? "It's in the cave, on the rock" : bg_land == LAND_SHORE ? "It's on the shore" : bg_land == LAND_MIRE ? "It's in the swamp" : "It's on the island";
 	} else if ( d[2] > 70 ) {
 		text = "It's further up";
 	} else if ( d[2] < -70 ) {

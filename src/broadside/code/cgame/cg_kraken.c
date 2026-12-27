@@ -346,6 +346,13 @@ static void Body( int ship ) {
 
 // ------------------------------------------------------------ the rest
 
+void CG_StartShake( float how ) {
+	if ( how * 7 > shake * ( 1 - ( cg.time - shakeTime ) / 700.0f ) ) {
+		shake = how * 7;
+		shakeTime = cg.time;
+	}
+}
+
 static void Shake( const vec3_t at, float how, float range ) {
 	float	d = Distance( at, cg.refdef.vieworg );
 

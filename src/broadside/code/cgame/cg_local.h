@@ -1093,7 +1093,7 @@ typedef struct {
 extern	cgs_t			cgs;
 extern	cg_t			cg;
 extern	centity_t		cg_entities[MAX_GENTITIES];
-extern	weaponInfo_t	cg_weapons[MAX_WEAPONS];
+extern	weaponInfo_t	cg_weapons[GUN_LOOKS];
 extern	itemInfo_t		cg_items[MAX_ITEMS];
 extern	markPoly_t		cg_markPolys[MAX_MARK_POLYS];
 
@@ -1726,6 +1726,8 @@ int CG_NewParticleArea ( int num );
 extern	localEntity_t	cg_activeLocalEntities;
 void		CG_FragmentBounceSound( localEntity_t *le, trace_t *trace );
 #define GORE_SHIPS					// the blood goes with the ship it is on
+void		CG_Copy( centity_t *cent );		// cg_mire.c
+void		CG_CopyShines( refEntity_t *ent, const entityState_t *es );
 void		CG_GoreCarry( int ship, const vec3_t move, qboolean gone );
 extern localEntity_t	cg_activeLocalEntities;
 void		CG_GoreRegister( void );

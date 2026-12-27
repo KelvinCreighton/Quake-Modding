@@ -13,6 +13,7 @@ bgShip_t	bg_ships[3];
 float		bg_sailing = 1;
 int			bg_land;
 int			bg_stormEnd;
+int			bg_sails;
 
 // y, half the width inside: RIB in maps/broadside.py
 static const float	rib[8][2] = { { -1050, 192 }, { -840, 255 }, { -600, 270 }, { 570, 270 }, { 780, 237 }, { 930, 177 }, { 1035, 96 }, { 1080, 24 } };
@@ -65,6 +66,58 @@ qboolean BG_WaveAt( int time, float *y ) {
 	}
 	*y = WAVE_FROM - t * 0.001f * WAVE_SPEED;
 	return qtrue;
+}
+
+/*
+What the hut of the mire does now, and from where to where (so far from where it was made). It began that at start, and
+needs msec for it. It goes by how long it is until the ship sails: nobody has to be told
+*/
+int BG_HutAt( int time, vec3_t from, vec3_t to, int *start, int *msec ) {
+	static const float	site[3][2] = HUT_SITES;
+	static const int	order[3] = { 0, 2, 1 };
+	int		left = bg_sails - time, k, a, b, t, walk;
+	float	dx, dy;
+
+	VectorClear( from );
+	VectorClear( to );
+	*start = 0;
+	*msec = 1;
+	if ( !bg_sails || left < 0 ) {
+		return HUT_SITS;
+	}
+	k = left / HUT_EVERY;						// (it left the last one when this began)
+	a = order[( k + 1 ) % 3];
+	b = order[k % 3];
+	from[0] = site[a][0] - site[0][0];
+	from[1] = site[a][1] - site[0][1];
+	to[0] = site[b][0] - site[0][0];
+	to[1] = site[b][1] - site[0][1];
+	t = HUT_EVERY - 1 - left % HUT_EVERY;		// ms since then
+	dx = to[0] - from[0];
+	dy = to[1] - from[1];
+	walk = sqrt( dx * dx + dy * dy ) * 1000 / HUT_SPEED;
+	if ( t >= HUT_RISE_TIME + walk + HUT_SINK_TIME ) {
+		VectorCopy( to, from );
+		return HUT_SITS;
+	}
+	*start = time - t;
+	if ( t < HUT_RISE_TIME ) {
+		VectorCopy( from, to );
+		to[2] = HUT_LIFT;
+		*msec = HUT_RISE_TIME;
+		return HUT_RISES;
+	}
+	*start += HUT_RISE_TIME;
+	if ( t < HUT_RISE_TIME + walk ) {
+		from[2] = to[2] = HUT_LIFT;
+		*msec = walk;
+		return HUT_WALKS;
+	}
+	*start += walk;
+	VectorCopy( to, from );
+	from[2] = HUT_LIFT;
+	*msec = HUT_SINK_TIME;
+	return HUT_SINKS;
 }
 
 // how high the water is so far behind the crest (tools/make_assets.py: wave_)

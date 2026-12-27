@@ -22,7 +22,7 @@ To play: `./play.sh broadside +map broadside`
 
 - The ship that's left looks for land. About 45 seconds later it **ties up somewhere** and stays for
   90 seconds, with its damage: it is **not** repaired. A clock at the top counts down.
-- There are three places, and they take turns: **Skull Grotto**, **Wreckers' Shore** and **the island**. Each has **two very strong guns of its own**
+- There are four places, and they take turns: **Skull Grotto**, **Wreckers' Shore**, **The Hag's Mire** and **the island**. Each has **two very strong guns of its own**
   that you have to dig up (see the treasure map), with ammo for both spread over the place.
 - Two piers lead from the rail to the land.
 - While the ship lies there you can also start on land after you die, until 10 seconds before it sails.
@@ -47,6 +47,12 @@ Smugglers' tunnels run under both cliffs, with armor, and rope bridges lead from
 - **Every gun breaks the wreck.** Its planks fall off, and what lies on them falls down. (Your own ships are still safe)
 - **Big waves** roll over the beach every 20 seconds. You hear them first. They push you hard, but never hurt.
 - **Lightning** strikes the lighthouse and the bow, by turns, every 17 seconds. It crackles first: then get off the top.
+
+**The Hag's Mire**: a swamp at night under a green moon, with dead trees, fog and hanging bones. Planks lead from tree to tree high
+above it. At one end is a hollow giant tree (stairs inside, the musket on top), at the other a circle of stones, a graveyard and a crypt with body armor.
+- **The witch's hut walks.** It stands on two chicken legs. Every 25 seconds it gets up, stalks to one of the other two dark spots and sits
+  down there. Whoever is inside or on it rides along. Mega health floats over the cauldron inside. **Don't stand under it when it sits down.**
+- **The water** slows you down, and now and then hands come up out of it and hold you for a second.
 
 ## Getting around
 
@@ -77,6 +83,8 @@ Smugglers' tunnels run under both cliffs, with armor, and rope bridges lead from
 | **Geode Gun** | 6 or 9 | Its stone bursts into a bush of crystals where it hits: on the ground, on walls, on roofs. They run through whoever is close, and cut whoever touches them. **Shoot them and they burst**, and set off the ones next to them. By themselves they do that after 7 seconds. 12 shots | a treasure of Skull Grotto |
 | **Plank Gun** | 6 or 9 | Shoots planks that stay for 25 seconds. In a wall they stick out: stand on them, climb them. On the ground they stand up: hide behind them, block a door. A hit takes 60, and **nails** whoever has a wall close behind them to it for a second. 15 shots | a treasure of Wreckers' Shore |
 | **Kraken Whip** | 6 or 9 | A tentacle that swings round in front of you and hits **everybody** there for 60. When there's nobody, it grabs a barrel, a crate or a plank; fire again to throw it (70). A red barrel blows up. 20 swings | a treasure of Wreckers' Shore |
+| **Voodoo Doll** | 6 or 9 | Throws a pin. Hit somebody, and for 6.5 seconds you hold a doll of them. **It works wherever they are, also when you can't see them.** *Fire* stabs it (20, up to three times). *Swing the mouse hard* and they are flung about: every wall they hit hurts. *Right mouse button* throws it, and them, far. When they're nearly dead you twist its head off, and theirs. A red thread shows them who has it: whoever takes 40 health from you is free, and so are they when you change guns. 15 pins | a treasure of The Hag's Mire |
+| **Mirror Shard** | 6 or 9 | Leaves a copy of you that walks and shoots for 12 seconds (two at most). Whoever breaks a copy is cut for 60 themselves. Look twice: a copy shines a little. 10 uses | a treasure of The Hag's Mire |
 | **Harpoon** | H | On a line. Fast, it reaches far, to the other ship too, and it never runs out. Hits a player: hold attack to reel them in. Hits wood: it pulls you there | front deck |
 | **Powder Kegs** | J | Blows up on whatever it hits. Look down or crouch to put it there as a trap: it stays until it's shot. One keg sets off the next. **Hold the right mouse button and walk to pour a trail of powder**: a full keg is enough for about 2 seconds of running, and the bar above your ammo shows what is left in it. You start with 10, a box has 5 more, and you can carry 20. For the powder: only a keg that blows up lights it. It lies there for 5 minutes. It burns for 4 seconds, and it sets off the kegs that stand in it | gun deck, at the front |
 
@@ -118,4 +126,4 @@ gets 2 more. After 80 seconds the sea takes the rest back.
 For trying things out, in the console (key `~`): `g_shipCrew 0` = the crew doesn't shoot,
 `g_krakenWait 0` = no kraken and no undead (or the seconds of fighting before it comes, about: 75),
 `g_islandTime 90` = how many seconds a ship stays on land (20 or more),
-`g_land 0` = always the island, `1` = always Skull Grotto, `2` = always Wreckers' Shore, `-1` = by turns.
+`g_land 0` = always the island, `1` = always Skull Grotto, `2` = always Wreckers' Shore, `3` = always The Hag's Mire, `-1` = by turns.

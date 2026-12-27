@@ -55,7 +55,20 @@ void		CG_PieceFlies( qhandle_t model, const vec3_t org );
 void		CG_ShipHand( int clientNum, vec3_t out );
 void		CG_BigBolt( const vec3_t from, const vec3_t to, float wide, float f, int seed );
 void		CG_KrakenArm( vec3_t *at, int num, float thick, const vec3_t light );
+// cg_mire.c
+void		CG_MireRegister( void );
+void		CG_MireGunRegister( weaponInfo_t *w, int weaponNum );
+float		CG_Mire( void );
+qboolean	CG_MireSound( void );
+void		CG_HutIs( int num );
+qboolean	CG_HutWalks( const entityState_t *es );
+void		CG_NeedleHand( const playerState_t *ps, refEntity_t *hand, float f );
+void		CG_DrawMire( void );
+qboolean	CG_MireMissile( centity_t *cent );
+qboolean	CG_MireEvent( centity_t *cent, int event, vec3_t position );
+void		CG_AddMire( void );
 // cg_kraken.c
+void		CG_StartShake( float how );
 void		CG_KrakenRegister( void );
 qboolean	CG_KrakenEvent( centity_t *cent, int event, vec3_t position );
 void		CG_KrakenBlood( const vec3_t at, int num );

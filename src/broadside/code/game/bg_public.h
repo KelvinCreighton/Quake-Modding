@@ -220,9 +220,10 @@ extern	float		bg_sailing;		// how fast the ships go, 1 = as usual, 0 = at anchor
 
 // the island
 #define ISLE_Y				-5200	// where it is in the map (maps/broadside.py)
-#define LANDS				3		// kinds of places where a ship puts in: 0 = the island, 1 = Skull Grotto, 2 = Wreckers' Shore
+#define LANDS				4		// kinds of places where a ship puts in: 0 = the island, 1 = Skull Grotto, 2 = Wreckers' Shore, 3 = The Hag's Mire
 #define LAND_CAVE			1
 #define LAND_SHORE			2
+#define LAND_MIRE			3
 #define LAND_APART			10600	// so far in front of the one before each of them is made
 extern	int		bg_land;			// the one that is there now (or was last)
 #define ISLE_X				1042	// how far from x = 0 when it's there: its piers end at the rail of the ship
@@ -255,6 +256,22 @@ extern	int		bg_stormEnd;		// then. 0 = we aren't there
 qboolean BG_WaveAt( int time, float *y );
 float BG_WaveHigh( float behind );
 
+// The Hag's Mire (g_mire.c, maps/lands/mire.py)
+extern	int		bg_sails;			// when the ship sails, from any of the places. 0 = we aren't there
+#define HUT_SITS			0		// what the hut does (and generic1 of EV_HUT)
+#define HUT_RISES			1
+#define HUT_WALKS			2
+#define HUT_SINKS			3
+#define HUT_SITES			{ { 0, 135 }, { -70, 850 }, { 70, -660 } }		// (SITES in mire.py)
+#define HUT_EVERY			25000	// ms
+#define HUT_LIFT			135		// so high it goes
+#define HUT_RISE_TIME		1500
+#define HUT_SINK_TIME		900
+#define HUT_SPEED			290
+int BG_HutAt( int time, vec3_t from, vec3_t to, int *start, int *msec );
+#define HANDS_HOLD			1100	// ms
+#define MIRE_SLOW			0.68f	// so fast you are in its water
+
 qboolean BG_OnIsle( const vec3_t p );
 void BG_Tentacle( const entityState_t *es, const vec3_t org, const vec3_t held, int time, vec3_t *at );
 
@@ -272,6 +289,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define PART_SEA			7		// what you see of the sea. s.apos = how far the ships have come (along y)
 #define PART_ISLE			8
 #define PART_WRECK			3		// a piece of the wreck on the shore
+#define PART_HUT			9		// the one that walks
 #define PART_BIT			6		// a piece that can break off. Nobody is told about them one by one: the hull has them all.
 #define MAX_BITS			80		// Its s.time, s.time2, s.powerups = which ones are gone, s.otherEntityNum = model of the first, s.legsAnim = how many
 #define BIT_GONE( es, i )	( ( ( i ) < 32 ? ( es )->time >> ( i ) : ( i ) < 64 ? ( es )->time2 >> ( ( i ) - 32 ) : ( es )->powerups >> ( ( i ) - 64 ) ) & 1 )
@@ -370,6 +388,9 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define HELD_TENTACLE		2
 #define HELD_TRIGGER		4		// you fired a gun of the ship: your own not until you let the button go
 #define HELD_NAILED			8		// a plank went through your coat
+#define HELD_MIRROR			16		// (nothing has got you:) the gun you have in the place of WP_DOLL is the mirror
+#define HELD_HANDS			32		// somebody in the swamp has your feet
+#define HELD_FAST			( HELD_CANNON | HELD_TENTACLE | HELD_NAILED | HELD_HANDS )	// you can't walk away
 #define FLY_SPEED			1150	// out of the gun
 #define FLY_UP				62		// so steep at most
 #define FLY_LIFT			13		// higher than you look, so that what you look at is about where you land
@@ -418,6 +439,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define PLANK_STICKS		0		// generic1 of EV_PLANK
 #define PLANK_BREAKS		1
 #define PLANK_NAILS_IT		2
+#define PLANK_PIN			3		// (no plank: a pin of the doll)
 #define WHIP_FIRE_TIME		700
 #define WHIP_AMMO			20
 #define WHIP_REACH			260
@@ -427,6 +449,43 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define WHIP_FLUNG			93		// what it throws (70)
 #define WHIP_SPEED			1350
 #define WHIP_GRAVITY		500
+#define DOLL_AMMO			15		// the voodoo doll: pins
+#define DOLL_FIRE_TIME		650
+#define DOLL_STAB_TIME		480
+#define DOLL_PIN_SPEED		2300
+#define DOLL_PIN_DAMAGE		11
+#define DOLL_LASTS			6500	// ms
+#define DOLL_STABS			3
+#define DOLL_STAB_DAMAGE	27		// (20 for a player)
+#define DOLL_THROWN_DAMAGE	45
+#define DOLL_MOST			95		// then there's nothing left of it. (All together about 80 for a player)
+#define DOLL_TWISTS			24		// health: its head comes off
+#define DOLL_FREES			40		// so much you do to whoever has you, and you're free
+#define DOLL_SHAKES			520		// degrees per second
+#define DOLL_SWING			600
+#define DOLL_THROW			1080
+#define DOLL_SLAMS			250		// speed they lose at once, when they hit something
+#define DOLL_LANDS			150		// (the same, when they're thrown)
+#define DOLL_BOUND			0		// generic1 of EV_DOLL. otherEntityNum = who has it, otherEntityNum2 = whose it is
+#define DOLL_STAB			1
+#define DOLL_SWUNG			2
+#define DOLL_SLAM			3
+#define DOLL_THROWN			4
+#define DOLL_TWIST			5
+#define DOLL_ENDS			6
+#define MIRROR_AMMO			10		// the mirror shard
+#define MIRROR_FIRE_TIME	620		// (the copy's)
+#define MIRROR_USE_TIME		1000	// (yours)
+#define MIRROR_LASTS		12000	// ms
+#define MIRROR_EACH			2		// so many copies of you at once
+#define MIRROR_SPEED		245
+#define MIRROR_HEALTH		55
+#define MIRROR_DAMAGE		80		// what it does to whoever breaks it (60)
+#define MIRROR_SHOT_DAMAGE	8		// (6)
+#define MIRROR_COMES		0		// generic1 of EV_MIRROR
+#define MIRROR_BREAKS		1
+#define MIRROR_CUTS			2		// otherEntityNum: it comes back to them
+#define MIRROR_ENDS			3
 #define WHIP_PLANK			3		// after BREAK_RED: ps.generic1 = what the whip holds, + 1
 #define HOOK_FIRE_TIME		500
 #define HOOK_REACH			104
@@ -458,11 +517,11 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define KEG_MAX				20		// more nobody can carry
 #define KEG_HEAPS			15		// so many heaps of powder are in one (40 or more apart)
 #define GUN_STRENGTH		0.75f	// all guns together: so much of their damage reaches a player (g_combat.c)
-#define BIG_GUNS			( ( 1 << WP_BFG ) | ( 1 << WP_TRIDENT ) | ( 1 << WP_CONCH ) | ( 1 << WP_GEODE ) | ( 1 << WP_PLANK ) | ( 1 << WP_WHIP ) )	// nobody carries two of these
+#define BIG_GUNS			( ( 1 << WP_BFG ) | ( 1 << WP_TRIDENT ) | ( 1 << WP_CONCH ) | ( 1 << WP_GEODE ) | ( 1 << WP_PLANK ) | ( 1 << WP_WHIP ) | ( 1 << WP_DOLL ) | ( 1 << WP_MIRROR ) )	// nobody carries two of these
 #define BIG_GUN_LEFT		5		// so many shots at least are in one that a dead player drops
-#define AMMO_POURED			WP_GRENADE_LAUNCHER	// ps.ammo of a gun there isn't: heaps that are gone from the keg in your hands
+#define AMMO_POURED			WP_NONE	// ps.ammo of a gun there isn't: heaps that are gone from the keg in your hands
 #define KEG_FIRE_TIME		600
-#define BUTTON_POUR			BUTTON_AFFIRMATIVE	// with kegs in your hands: right mouse button (cg_deck.c)
+#define BUTTON_POUR			BUTTON_AFFIRMATIVE	// with kegs, or somebody's doll, in your hands: right mouse button (cg_deck.c)
 #define KEG_SPEED			620
 #define KEG_FUSE			2400
 #define KEG_STANDS			90000
@@ -607,6 +666,7 @@ typedef enum {
 	WP_TRIDENT = WP_LIGHTNING,		// Neptune's: the other big gun of the island
 	WP_MAP = WP_PLASMAGUN,			// the treasure map: you hold it to read it
 	WP_PLANK = WP_GRAPPLING_HOOK,	// the plank gun and the kraken whip: the big guns of the shore
+	WP_DOLL = WP_GRENADE_LAUNCHER,	// the voodoo doll, or the mirror shard (HELD_MIRROR): the big guns of the mire
 	WP_CONCH = 11,					// the siren's conch and the geode gun: the big guns of the cave
 	WP_HARPOON = 12,
 	WP_KEG,				// powder kegs
@@ -615,6 +675,13 @@ typedef enum {
 
 	WP_NUM_WEAPONS
 } weapon_t;
+
+// The mirror shard shares its place among the guns with the doll: there's no more room. It's a gun of its own as an item,
+// as an entity's "weapon", and for everything you see of it
+#define WP_MIRROR			16
+#define GUN_LOOKS			17
+#define BG_HasDoll( ps )	( (ps)->weapon == WP_DOLL && (ps)->generic1 && !( (ps)->stats[STAT_HELD] & HELD_MIRROR ) )	// of player generic1 - 1
+#define BG_GunLook( ps )	( (ps)->weapon == WP_DOLL && ( (ps)->stats[STAT_HELD] & HELD_MIRROR ) ? WP_MIRROR : (ps)->weapon )
 
 
 // reward sounds (stored in ps->persistant[PERS_PLAYEREVENTS])
@@ -766,6 +833,10 @@ typedef enum {
 	EV_PLANK,				// generic1 = PLANK_*
 	EV_WHIP,				// generic1: 0 = it hit somebody, else it took this (WHIP_PLANK), otherEntityNum = whose
 	EV_WRECK,				// a piece breaks off the wreck: modelindex
+	EV_HUT,					// generic1: HUT_RISES, HUT_SITS (it's down)
+	EV_HANDS,				// out of the swamp. otherEntityNum = whose feet
+	EV_DOLL,				// generic1 = DOLL_*
+	EV_MIRROR,				// generic1 = MIRROR_*
 
 } entity_event_t;
 
@@ -936,7 +1007,10 @@ typedef enum {
 	MOD_PLANK,
 	MOD_WHIP,
 	MOD_FLUNG,				// a barrel, thrown by the whip
-	MOD_STORM
+	MOD_STORM,
+	MOD_DOLL,
+	MOD_MIRROR,
+	MOD_HUT
 } meansOfDeath_t;
 
 
@@ -1036,6 +1110,7 @@ typedef enum {
 	ET_CROW,				// frame = 1: comes down at somebody
 	ET_CRYSTAL,				// of a geode. angles = where it grows to, time = since when
 	ET_PLANK,				// origin2 = half its size, otherEntityNum2 = what it's part of. frame = 1: in otherEntityNum
+	ET_MIRROR,				// a copy of clientNum
 
 	ET_EVENTS				// any of the EV_* events can be added freestanding
 							// by setting eType to ET_EVENTS + eventNum

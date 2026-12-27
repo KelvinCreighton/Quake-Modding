@@ -335,7 +335,10 @@ char	*modNames[] = {
 	"MOD_PLANK",
 	"MOD_WHIP",
 	"MOD_FLUNG",
-	"MOD_STORM"
+	"MOD_STORM",
+	"MOD_DOLL",
+	"MOD_MIRROR",
+	"MOD_HUT"
 };
 
 #ifdef MISSIONPACK
@@ -859,6 +862,8 @@ static qboolean GunDamage( int mod ) {
 	case MOD_PLANK:
 	case MOD_WHIP:
 	case MOD_FLUNG:
+	case MOD_DOLL:
+	case MOD_MIRROR:
 		return qtrue;
 	}
 	return qfalse;
@@ -1110,6 +1115,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 
 	// do the damage
 	if (take) {
+		G_DollHurt( targ, attacker, take );		// broadside
 		targ->health = targ->health - take;
 		if ( targ->client ) {
 			targ->client->ps.stats[STAT_HEALTH] = targ->health;

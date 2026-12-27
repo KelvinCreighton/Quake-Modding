@@ -496,7 +496,11 @@ qboolean CG_ShoreEvent( centity_t *cent, int event, vec3_t position ) {
 	VectorSet( dir, 0, 0, 1 );
 	switch ( event ) {
 	case EV_PLANK:
-		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, es->generic1 == PLANK_BREAKS ? sv.crash : es->generic1 == PLANK_NAILS_IT ? sv.nail : sv.stick );
+		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, es->generic1 == PLANK_BREAKS ? sv.crash : es->generic1 == PLANK_NAILS_IT || es->generic1 == PLANK_PIN ? sv.nail : sv.stick );
+		if ( es->generic1 == PLANK_PIN ) {
+			Junk( sv.splinter, position, dir, 60, 0.6f, 900 );
+			return qtrue;
+		}
 		for ( i = 0 ; i < ( es->generic1 == PLANK_BREAKS ? 12 : 5 ) ; i++ ) {
 			Junk( i % 4 ? sv.splinter : sv.bit, position, dir, es->generic1 == PLANK_BREAKS ? 210 : 130, 1, 1800 );
 		}

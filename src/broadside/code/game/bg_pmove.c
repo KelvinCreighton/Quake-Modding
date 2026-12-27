@@ -356,7 +356,7 @@ PM_CheckJump
 =============
 */
 static qboolean PM_CheckJump( void ) {
-	if ( ( pm->ps->pm_flags & PMF_RESPAWNED ) || pm->ps->stats[STAT_SHIPGUN] || ( pm->ps->stats[STAT_HELD] & ~HELD_TRIGGER ) ) {	// broadside: jump = into the gun
+	if ( ( pm->ps->pm_flags & PMF_RESPAWNED ) || pm->ps->stats[STAT_SHIPGUN] || ( pm->ps->stats[STAT_HELD] & HELD_FAST ) ) {	// broadside: jump = into the gun
 		return qfalse;		// don't allow jump until all buttons are up
 	}
 
@@ -891,6 +891,9 @@ static void PM_WalkMove( void ) {
 
 		waterScale = pm->waterlevel / 3.0;
 		waterScale = 1.0 - ( 1.0 - pm_swimScale ) * waterScale;
+		if ( bg_land == LAND_MIRE && pm->waterlevel < 3 && BG_OnIsle( pm->ps->origin ) ) {
+			waterScale *= MIRE_SLOW;		// broadside: a swamp
+		}
 		if ( wishspeed > pm->ps->speed * waterScale ) {
 			wishspeed = pm->ps->speed * waterScale;
 		}
@@ -1755,14 +1758,15 @@ static void PM_Weapon( void ) {
 	pm->ps->weaponstate = WEAPON_FIRING;
 
 	// check for out of ammo
-	if ( ! pm->ps->ammo[ pm->ps->weapon ] ) {
+	// (broadside: somebody's doll in your hand needs no pins any more)
+	if ( ! pm->ps->ammo[ pm->ps->weapon ] && !BG_HasDoll( pm->ps ) ) {
 		PM_AddEvent( EV_NOAMMO );
 		pm->ps->weaponTime += 500;
 		return;
 	}
 
 	// take an ammo away if not infinite
-	if ( pm->ps->ammo[ pm->ps->weapon ] != -1 ) {
+	if ( pm->ps->ammo[ pm->ps->weapon ] != -1 && !BG_HasDoll( pm->ps ) ) {
 		pm->ps->ammo[ pm->ps->weapon ]--;
 	}
 
@@ -1791,6 +1795,9 @@ static void PM_Weapon( void ) {
 		break;
 	case WP_WHIP:
 		addTime = WHIP_FIRE_TIME;
+		break;
+	case WP_DOLL:
+		addTime = ( pm->ps->stats[STAT_HELD] & HELD_MIRROR ) ? MIRROR_USE_TIME : BG_HasDoll( pm->ps ) ? DOLL_STAB_TIME : DOLL_FIRE_TIME;
 		break;
 	case WP_TRIDENT:		// broadside
 		addTime = TRIDENT_FIRE_TIME;
@@ -2109,7 +2116,7 @@ void PmoveSingle (pmove_t *pmove) {
 	}
 
 	if (pm->ps->pm_type == PM_FREEZE) {
-		if ( pm->ps->stats[STAT_HELD] & ~HELD_TRIGGER ) {		// broadside: in a gun, or in a tentacle (you can still fight that)
+		if ( pm->ps->stats[STAT_HELD] & HELD_FAST ) {		// broadside: in a gun, or in a tentacle (you can still fight that)
 			PM_CheckDuck();
 			PM_DropTimers();
 			if ( !( pm->ps->stats[STAT_HELD] & HELD_CANNON ) ) {

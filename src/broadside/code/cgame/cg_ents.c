@@ -421,7 +421,7 @@ static void CG_Missile( centity_t *cent ) {
 //	int	col;
 
 	s1 = &cent->currentState;
-	if ( s1->weapon >= WP_NUM_WEAPONS ) {
+	if ( s1->weapon >= GUN_LOOKS ) {
 		s1->weapon = 0;
 	}
 	weapon = &cg_weapons[s1->weapon];
@@ -525,7 +525,7 @@ static void CG_Grapple( centity_t *cent ) {
 	const weaponInfo_t		*weapon;
 
 	s1 = &cent->currentState;
-	if ( s1->weapon >= WP_NUM_WEAPONS ) {
+	if ( s1->weapon >= GUN_LOOKS ) {
 		s1->weapon = 0;
 	}
 	weapon = &cg_weapons[s1->weapon];
@@ -1052,6 +1052,9 @@ static void CG_AddCEntity( centity_t *cent ) {
 		break;
 	case ET_PLANK:
 		CG_Plank( cent );
+		break;
+	case ET_MIRROR:
+		CG_Copy( cent );
 		break;
 	case ET_CRYSTAL:
 		CG_Crystal( cent );

@@ -2418,3 +2418,281 @@ broadside/shoremap
 		rgbGen vertex
 	}
 }
+
+// ------------------------------------------------------------ The Hag's Mire
+
+textures/broadside/m_mud
+{
+	qer_editorimage textures/broadside/m_mud.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 100
+	q3map_lightmapSampleSize 32
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/m_mud.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen const ( .07 .10 .07 )
+	}
+}
+
+textures/broadside/m_bark
+{
+	qer_editorimage textures/broadside/m_bark.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 70
+	q3map_lightmapSampleSize 32
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/m_bark.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+
+textures/broadside/m_stone
+{
+	qer_editorimage textures/broadside/m_stone.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 20
+	q3map_lightmapSampleSize 16
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/m_stone.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+
+textures/broadside/m_thatch
+{
+	qer_editorimage textures/broadside/m_thatch.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 60
+	q3map_lightmapSampleSize 16
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/m_thatch.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+
+textures/broadside/m_swamp
+{
+	qer_editorimage textures/broadside/m_swamp.tga
+	surfaceparm nolightmap
+	surfaceparm nonsolid
+	surfaceparm nomarks
+	surfaceparm noimpact
+	surfaceparm trans
+	cull none
+	sort 7
+	{
+		map textures/broadside/m_swamp.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .62 .74 .55 )
+		tcMod turb 0 .03 0 .07
+		tcMod scale .7 .7
+	}
+	{
+		map textures/broadside/m_brew.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen wave sin .07 .03 0 .11
+		tcMod scroll .009 .006
+		tcMod scale .35 .35
+	}
+}
+
+textures/broadside/m_moss
+{
+	qer_editorimage textures/broadside/m_moss.tga
+	surfaceparm nolightmap
+	surfaceparm pointlight
+	surfaceparm nonsolid
+	surfaceparm nomarks
+	surfaceparm noimpact
+	surfaceparm trans
+	cull none
+	deformVertexes move 2 1 0 sin 0 1 0 .13
+	{
+		clampmap textures/broadside/m_moss.tga
+		alphaFunc GE128
+		depthWrite
+		rgbGen exactVertex
+	}
+}
+
+broadside/map_pumpkin
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	{
+		map textures/broadside/pumpkin.tga
+		rgbGen exactVertex
+	}
+	{
+		map textures/broadside/pumpkin.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen wave noise .30 .10 0 5
+	}
+}
+
+broadside/brew
+{
+	{
+		map textures/broadside/m_brew.tga
+		rgbGen identity
+		tcMod turb 0 .08 0 .3
+		tcMod scroll .05 .03
+	}
+}
+
+broadside/moon
+{
+	cull none
+	sort 5
+	{
+		clampmap textures/broadside/m_moon.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen vertex
+	}
+}
+
+broadside/pumpkin
+{
+	cull none
+	{
+		map textures/broadside/pumpkin.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/feathers
+{
+	cull none
+	{
+		map textures/broadside/feathers.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/scales
+{
+	cull none
+	{
+		map textures/broadside/scales.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/burlap
+{
+	cull none
+	{
+		map textures/broadside/burlap.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/rotten
+{
+	cull none
+	{
+		map textures/broadside/rotten.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+// the doll: sacking in the colour of whoever it is
+broadside/dollcloth
+{
+	cull none
+	{
+		map textures/broadside/burlap.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/burlap.tga
+		blendFunc GL_DST_COLOR GL_SRC_COLOR
+		rgbGen entity
+	}
+}
+
+broadside/redthread
+{
+	{
+		map $whiteimage
+		rgbGen const ( .72 .03 .04 )
+	}
+	{
+		map $whiteimage
+		blendFunc GL_DST_COLOR GL_SRC_COLOR
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/thread
+{
+	cull none
+	{
+		map $whiteimage
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+broadside/glass
+{
+	cull none
+	{
+		map textures/broadside/glass.tga
+		tcGen environment
+		rgbGen identity
+	}
+	{
+		map textures/broadside/glass.tga
+		blendFunc GL_ONE GL_ONE
+		tcMod scroll .06 .02
+		rgbGen const ( .22 .26 .3 )
+	}
+}
+
+// over the copies that come out of the mirror
+broadside/mirrorskin
+{
+	{
+		map textures/broadside/glass.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen entity
+	}
+}
+
+broadside/miremap
+{
+	nopicmip
+	{
+		map textures/broadside/miremap.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+	}
+}

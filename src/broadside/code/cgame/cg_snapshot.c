@@ -43,7 +43,7 @@ static void CG_ResetEntity( centity_t *cent ) {
 
 	VectorCopy (cent->currentState.origin, cent->lerpOrigin);
 	VectorCopy (cent->currentState.angles, cent->lerpAngles);
-	if ( cent->currentState.eType == ET_PLAYER ) {
+	if ( cent->currentState.eType == ET_PLAYER || cent->currentState.eType == ET_MIRROR ) {
 		CG_ResetPlayerEntity( cent );
 	}
 }

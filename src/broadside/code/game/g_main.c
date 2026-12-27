@@ -492,6 +492,8 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	G_ShipsClear();		// broadside
 	G_DeckClear();
 	G_ShoreClear();
+	G_MireClear();
+	G_VoodooClear();
 	G_KrakenClear();
 	G_GhostsClear();
 	G_BoardersClear();
@@ -1825,6 +1827,8 @@ void G_RunFrame( int levelTime ) {
 	G_CrowsFrame();
 	G_DeckFrame();
 	G_ShoreFrame();
+	G_MireFrame();
+	G_VoodooFrame();
 
 	//
 	// go through all allocated objects

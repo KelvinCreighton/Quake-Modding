@@ -615,6 +615,33 @@ void Weapon_Whip_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
 void G_ShoreBack( gentity_t *ent );
 void G_ShoreHome( const gentity_t *ent, vec3_t out );
 qboolean G_ShoreCommand( const char *cmd );
+// g_mire.c
+void G_MireClear( void );
+void SP_func_hut( gentity_t *ent );
+void G_MireForBots( qboolean there );
+void G_HutHide( gentity_t *ent, qboolean hide );
+qboolean G_HutCarries( const gentity_t *ent );
+qboolean G_HandsHold( gentity_t *ent );
+void G_MireFrame( void );
+void G_MireHome( const gentity_t *ent, vec3_t out );
+qboolean G_MireCommand( const char *cmd );
+qboolean G_ShipPush( gentity_t *pusher, vec3_t move, gentity_t **obstacle );
+gentity_t *G_ShipHull( int ship );
+void G_ShipsThrown( gentity_t *targ, gentity_t *attacker );
+// g_voodoo.c
+void G_VoodooClear( void );
+void G_VoodooFrame( void );
+int G_GunSlot( int gun );
+int G_GunIn( const gentity_t *ent, int slot );
+void G_GunIs( gentity_t *ent, int gun );
+void Weapon_Doll_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
+void Weapon_Mirror_Fire( gentity_t *ent, vec3_t start, vec3_t dir );
+qboolean G_VoodooImpact( gentity_t *shot, trace_t *tr );
+void G_DollThrow( gentity_t *ent );
+void G_DollHurt( gentity_t *targ, gentity_t *attacker, int take );
+qboolean G_MirrorFools( int bot, int enemy, const vec3_t eye, vec3_t at );
+void G_VoodooBack( gentity_t *ent );
+qboolean G_VoodooCommand( const char *cmd );
 void G_TreasureDrop( gentity_t *ent );
 qboolean G_TreasureSpot( gentity_t *ent, vec3_t out );
 void G_MapTaken( gentity_t *ent, gentity_t *item );
@@ -714,6 +741,10 @@ void G_DeckSave( livePut_t put );
 qboolean G_DeckLine( const char *token, char **p );
 void G_ShoreSave( livePut_t put );
 qboolean G_ShoreLine( const char *token, char **p );
+void G_MireSave( livePut_t put );
+qboolean G_MireLine( const char *token, char **p );
+void G_VoodooSave( livePut_t put );
+qboolean G_VoodooLine( const char *token, char **p );
 qboolean G_LiveWaits( void );		// just switched: the players are on their way back
 // ("broken" lines: what versions before 2026-12-27 wrote)
 void G_ShipsLoad( int ship, int broken, const char *name );

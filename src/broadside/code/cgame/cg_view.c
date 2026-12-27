@@ -444,7 +444,7 @@ static void CG_OffsetFirstPersonView( void ) {
 
 void CG_ZoomDown_f( void ) { 
 	// broadside: with the kegs that button pours powder (CG_PourKey)
-	if ( cg.zoomed || cg.weaponSelect == WP_KEG || ( cg.snap && cg.snap->ps.weapon == WP_KEG ) ) {
+	if ( cg.zoomed || cg.weaponSelect == WP_KEG || ( cg.snap && ( cg.snap->ps.weapon == WP_KEG || BG_HasDoll( &cg.snap->ps ) ) ) ) {
 		return;
 	}
 	cg.zoomed = qtrue;

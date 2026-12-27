@@ -220,7 +220,6 @@ static void Nail( gentity_t *who, const vec3_t dir ) {
 	gentity_t	*p;
 	int			n = who->s.number;
 
-	G_Printf( "NAIL %i next %i t %i dir %f %f\n", n, nailedNext[n], level.time, dir[0], dir[1] );
 	if ( level.time < nailedNext[n] || who->client->cannon || who->client->tentacle || who->client->ps.stats[STAT_ROPE] > 0 ) {
 		return;
 	}
@@ -232,7 +231,6 @@ static void Nail( gentity_t *who, const vec3_t dir ) {
 	from[2] += 12;							// (the ground isn't flat)
 	VectorMA( from, PLANK_NAILS_FAR, d, to );
 	trap_Trace( &tr, from, who->r.mins, who->r.maxs, to, n, CONTENTS_SOLID );
-	G_Printf( "NAIL %f %i n %f %f ent %i\n", tr.fraction, tr.startsolid, tr.plane.normal[0], tr.plane.normal[2], tr.entityNum );
 	if ( tr.fraction == 1 || tr.startsolid || fabs( tr.plane.normal[2] ) > 0.7f ) {
 		return;
 	}
@@ -261,7 +259,7 @@ qboolean G_Nailed( gentity_t *ent ) {
 	int		n = ent->s.number;
 
 	if ( !( ent->client->ps.stats[STAT_HELD] & HELD_NAILED ) ) {
-		return qfalse;
+		return G_HandsHold( ent );
 	}
 	if ( level.time >= nailedUntil[n] || nailedUntil[n] > level.time + PLANK_NAILS || ent->health <= 0 ) {
 		ent->client->ps.stats[STAT_HELD] &= ~HELD_NAILED;
@@ -494,7 +492,7 @@ qboolean G_ShoreImpact( gentity_t *shot, trace_t *tr ) {
 	} else if ( shot->s.weapon == WP_WHIP ) {
 		FlungHit( shot, tr );
 	} else {
-		return qfalse;
+		return G_VoodooImpact( shot, tr );
 	}
 	G_FreeEntity( shot );
 	return qtrue;
@@ -540,7 +538,7 @@ void G_ShoreFrame( void ) {
 
 	for ( i = 0 ; i < level.maxclients ; i++ ) {
 		cl = &level.clients[i];
-		if ( cl->pers.connected == CON_CONNECTED && g_entities[i].health > 0 && cl->ps.generic1 && cl->ps.weapon != WP_WHIP ) {
+		if ( cl->pers.connected == CON_CONNECTED && g_entities[i].health > 0 && cl->ps.generic1 && cl->ps.weapon != WP_WHIP && cl->ps.weapon != WP_DOLL ) {
 			cl->ps.generic1 = 0;			// they let go of it
 		}
 	}
@@ -576,7 +574,7 @@ void G_ShoreSave( livePut_t put ) {
 		}
 	}
 	for ( i = 0 ; i < level.maxclients ; i++ ) {
-		if ( level.clients[i].pers.connected == CON_CONNECTED && g_entities[i].health > 0 && level.clients[i].ps.generic1 ) {
+		if ( level.clients[i].pers.connected == CON_CONNECTED && g_entities[i].health > 0 && level.clients[i].ps.generic1 && level.clients[i].ps.weapon == WP_WHIP ) {
 			put( va( "whipped %i %i\n", i, level.clients[i].ps.generic1 ) );
 		}
 	}

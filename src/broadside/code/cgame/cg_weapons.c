@@ -734,6 +734,8 @@ void CG_RegisterWeapon( int weaponNum ) {
 	case WP_GEODE:
 	case WP_PLANK:
 	case WP_WHIP:
+	case WP_DOLL:
+	case WP_MIRROR:
 	case WP_ROCKET_LAUNCHER:
 	case WP_RAILGUN:
 	case WP_MAP:
@@ -1339,8 +1341,8 @@ void CG_AddViewWeapon( playerState_t *ps ) {
 	}
 
 	cent = &cg.predictedPlayerEntity;	// &cg_entities[cg.snap->ps.clientNum];
-	CG_RegisterWeapon( ps->weapon );
-	weapon = &cg_weapons[ ps->weapon ];
+	CG_RegisterWeapon( BG_GunLook( ps ) );
+	weapon = &cg_weapons[ BG_GunLook( ps ) ];
 
 	memset (&hand, 0, sizeof(hand));
 
@@ -1390,7 +1392,7 @@ CG_DrawWeaponSelect
 */
 void CG_DrawWeaponSelect( void ) {
 	int		i;
-	int		bits;
+	int		bits, look;
 	int		count;
 	int		x, y, w;
 	char	*name;
@@ -1427,10 +1429,11 @@ void CG_DrawWeaponSelect( void ) {
 			continue;
 		}
 
-		CG_RegisterWeapon( i );
+		look = i == WP_DOLL && ( cg.snap->ps.stats[STAT_HELD] & HELD_MIRROR ) ? WP_MIRROR : i;	// broadside
+		CG_RegisterWeapon( look );
 
 		// draw weapon icon
-		CG_DrawPic( x, y, 32, 32, cg_weapons[i].weaponIcon );
+		CG_DrawPic( x, y, 32, 32, cg_weapons[look].weaponIcon );
 
 		// draw selection marker
 		if ( i == cg.weaponSelect ) {
@@ -1446,8 +1449,9 @@ void CG_DrawWeaponSelect( void ) {
 	}
 
 	// draw the selected name
-	if ( cg_weapons[ cg.weaponSelect ].item ) {
-		name = cg_weapons[ cg.weaponSelect ].item->pickup_name;
+	look = cg.weaponSelect == WP_DOLL && ( cg.snap->ps.stats[STAT_HELD] & HELD_MIRROR ) ? WP_MIRROR : cg.weaponSelect;
+	if ( cg_weapons[ look ].item ) {
+		name = cg_weapons[ look ].item->pickup_name;
 		if ( name ) {
 			w = CG_DrawStrlen( name ) * BIGCHAR_WIDTH;
 			x = ( SCREEN_WIDTH - w ) / 2;
@@ -1633,7 +1637,7 @@ void CG_FireWeapon( centity_t *cent ) {
 	if ( ent->weapon == WP_NONE ) {
 		return;
 	}
-	if ( ent->weapon >= WP_NUM_WEAPONS ) {
+	if ( ent->weapon >= GUN_LOOKS ) {
 		CG_Error( "CG_FireWeapon: ent->weapon >= WP_NUM_WEAPONS" );
 		return;
 	}

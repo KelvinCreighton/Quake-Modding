@@ -31,7 +31,7 @@ static void Bolt( const vec3_t from, const vec3_t to, int kind, gentity_t *by ) 
 }
 
 static qboolean Alive( const gentity_t *e ) {
-	return e->inuse && e->r.linked && e->takedamage && e->health > 0 && ( e->client || e->s.eType == ET_BOARDER );
+	return e->inuse && e->r.linked && e->takedamage && e->health > 0 && ( e->client || e->s.eType == ET_BOARDER || e->s.eType == ET_MIRROR );
 }
 
 // somebody who isn't on the list yet, the nearest one the lightning gets to from here
@@ -372,7 +372,7 @@ void G_GeodeHit( gentity_t *shot, trace_t *tr ) {
 
 	VectorCopy( tr->plane.normal, up );
 	VectorCopy( tr->endpos, at );
-	if ( hit->takedamage && ( hit->client || hit->s.eType == ET_BOARDER || hit->s.eType == ET_BREAKABLE || hit->s.eType == ET_TENTACLE ) ) {
+	if ( hit->takedamage && ( hit->client || hit->s.eType == ET_BOARDER || hit->s.eType == ET_MIRROR || hit->s.eType == ET_BREAKABLE || hit->s.eType == ET_TENTACLE ) ) {
 		VectorCopy( shot->s.pos.trDelta, end );
 		VectorNormalize( end );
 		G_Damage( hit, shot, shot->parent, end, at, shot->damage, 0, MOD_GEODE );
@@ -675,8 +675,8 @@ int G_OtherBigGun( gentity_t *ent, int weapon ) {
 		return WP_NONE;
 	}
 	for ( i = WP_MACHINEGUN ; i < WP_NUM_WEAPONS ; i++ ) {
-		if ( i != weapon && ( ent->client->ps.stats[STAT_WEAPONS] & BIG_GUNS & ( 1 << i ) ) ) {
-			return i;
+		if ( G_GunIn( ent, i ) != weapon && ( ent->client->ps.stats[STAT_WEAPONS] & BIG_GUNS & ( 1 << i ) ) ) {
+			return i;			// (its place: G_GunIn says which one)
 		}
 	}
 	return WP_NONE;
@@ -691,13 +691,13 @@ void G_OneBigGun( gentity_t *ent, int got ) {
 	if ( !other ) {
 		return;
 	}
-	drop = Drop_Item( ent, BG_FindItemForWeapon( other ), 180 );		// (behind you, not where you're going)
+	drop = Drop_Item( ent, BG_FindItemForWeapon( G_GunIn( ent, other ) ), 180 );		// (behind you, not where you're going)
 	drop->count = cl->ps.ammo[other] > 0 ? cl->ps.ammo[other] : -1;
 	cl->bigSwap = level.time + 2500;
 	cl->ps.stats[STAT_WEAPONS] &= ~( 1 << other );
 	cl->ps.ammo[other] = 0;
 	if ( cl->ps.weapon == other ) {
-		cl->ps.weapon = got;
+		cl->ps.weapon = G_GunSlot( got );
 		cl->ps.weaponstate = WEAPON_RAISING;
 		cl->ps.weaponTime = 250;
 	}
@@ -717,7 +717,7 @@ void G_DropBigGuns( gentity_t *ent ) {
 			continue;
 		}
 		if ( G_IslePhase() == ISLE_HERE ) {
-			drop = Drop_Item( ent, BG_FindItemForWeapon( i ), angle );
+			drop = Drop_Item( ent, BG_FindItemForWeapon( G_GunIn( ent, i ) ), angle );
 			drop->count = cl->ps.ammo[i] > BIG_GUN_LEFT ? cl->ps.ammo[i] : BIG_GUN_LEFT;
 			angle += 90;
 		}
@@ -731,7 +731,7 @@ void G_DropBigGuns( gentity_t *ent ) {
 // qtrue = it's yours now
 qboolean G_HookSteal( gentity_t *ent, gentity_t *from ) {
 	gclient_t	*a = ent->client, *b = from->client;
-	int			i, w = b->ps.weapon, best = WP_GAUNTLET;
+	int			i, w = b->ps.weapon, best = WP_GAUNTLET, look = G_GunIn( from, b->ps.weapon );
 	gentity_t	*te;
 
 	if ( from->health <= 0 || w <= WP_MACHINEGUN || w >= WP_NUM_WEAPONS || OnSameTeam( ent, from ) || !( b->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) ) {
@@ -745,6 +745,11 @@ qboolean G_HookSteal( gentity_t *ent, gentity_t *from ) {
 	}
 	G_HarpoonFree( from );
 	b->ps.stats[STAT_WEAPONS] &= ~( 1 << w );
+	if ( w == WP_DOLL ) {
+		b->ps.stats[STAT_HELD] &= ~HELD_MIRROR;
+		G_OneBigGun( ent, look );		// (it takes the place of theirs)
+		G_GunIs( ent, look );
+	}
 	a->ps.stats[STAT_WEAPONS] |= 1 << w;
 	if ( b->ps.ammo[w] < 0 ) {
 		a->ps.ammo[w] = -1;
@@ -753,7 +758,7 @@ qboolean G_HookSteal( gentity_t *ent, gentity_t *from ) {
 		Add_Ammo( ent, w, i );
 	}
 	b->ps.ammo[w] = 0;
-	G_OneBigGun( ent, w );
+	G_OneBigGun( ent, look );
 	for ( i = WP_MACHINEGUN ; i < WP_NUM_WEAPONS ; i++ ) {
 		if ( ( b->ps.stats[STAT_WEAPONS] & ( 1 << i ) ) && b->ps.ammo[i] && i != WP_MAP ) {
 			best = i;
@@ -763,7 +768,7 @@ qboolean G_HookSteal( gentity_t *ent, gentity_t *from ) {
 	b->ps.weaponstate = WEAPON_RAISING;
 	b->ps.weaponTime = 400;
 	te = G_TempEntity( b->ps.origin, EV_STOLEN );
-	te->s.eventParm = w;
+	te->s.eventParm = look;
 	te->s.otherEntityNum = ent->s.number;
 	te->s.otherEntityNum2 = from->s.number;
 	te->r.svFlags |= SVF_BROADCAST;

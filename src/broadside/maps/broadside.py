@@ -43,7 +43,7 @@ MASTS = {-20: (15, 960), 350: (13, 800), -520: (12, 720)}       # y: thick, high
 # stand between the openings: nothing hangs where you swing or step over. y of the mast, up to, how wide there, where at the rail
 NETS = ((-20, NEST - 12, 53, 7, {1: (39, 24), -1: (-22, 44)}), (350, 548, 13, 2.5, {1: (365, 29), -1: (358, 36)}), (-520, 548, 12, 2.5, {1: (-512, 36), -1: (-512, 36)}))
 FAR, TOP, BOTTOM = 9216, 4600, -2300
-NORTH = 21600                                                   # (the places in maps/lands are made over there)
+NORTH = 32200                                                   # (the places in maps/lands are made over there)
 DECKGUNS = ((152, 90, MAIN), (152, -240, MAIN), (152, -365, QUARTER))
 T = "broadside/"
 CAULK, NODRAW = "common/caulk", "common/nodraw"
@@ -143,13 +143,13 @@ def poly(pts, z1, z2, side, top=None, bottom=None, scale=.5, detail=True):
     add(brush(f, detail))
 
 
-def rod(a, b, r1, r2, tex, sides=6, scale=.25):
-    """A pole from a to b"""
+def rod(a, b, r1, r2, tex, sides=6, scale=.25, ends=None):
+    """A pole from a to b. ends: what is on those, when nobody sees them"""
     e = unit([b[i] - a[i] for i in range(3)])
     u = unit(cross(e, (0, 0, 1) if abs(e[2]) < .9 else (1, 0, 0)))
     v = cross(e, u)
     l = math.sqrt(sum((b[i] - a[i]) ** 2 for i in range(3)))
-    f = [face(a, tuple(-c for c in e), tex, scale), face(b, e, tex, scale)]
+    f = [face(a, tuple(-c for c in e), ends or tex, scale), face(b, e, ends or tex, scale)]
     lean = (r1 - r2) / l
     for i in range(sides):
         w = 2 * math.pi * (i + .5) / sides
@@ -216,7 +216,7 @@ def model(name, x, y, z, yaw=0, scale=1.0, solid=None):
         poly([(x + r * math.cos(i * math.pi / 4 + .39), y + r * math.sin(i * math.pi / 4 + .39)) for i in range(8)], z, z + h, CLIP)
 
 
-MAPPED = ("isle_palm", "barrelwood", "iron", "rope", "beam", "bone", "goldheap", "gold", "gunwood", "brassgun", "crate")
+MAPPED = ("isle_palm", "barrelwood", "iron", "rope", "beam", "bone", "goldheap", "gold", "gunwood", "brassgun", "crate", "pumpkin")
 
 
 # --------------------------------------------------------------------------
@@ -1248,7 +1248,7 @@ for s in (-1, 1):
             if z > up(s * x, y):
                 NODES.append("%d %d %d 2 0" % (ix + s * x, iy + y, z + 26))
 
-for land in ("cave", "shore"):                                          # other places where a ship can put in
+for land in ("cave", "shore", "mire"):                                          # other places where a ship can put in
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lands", land + ".py")) as f:
         exec(compile(f.read(), land, "exec"))
 
@@ -1259,7 +1259,7 @@ ent("info_player_intermission", origin="-30 -2500 700", angles="8 90 0")
 if __name__ == "__main__":
     out, shot = sys.argv[1:3]
     with open(out, "w") as f:
-        f.write("\n".join(["{", '"classname" "worldspawn"', '"message" "Broadside"', '"music" ""', '"_blocksize" "0"', '"gridsize" "144 144 192"', '"ambient" "16"', '"_color" "0.75 0.68 0.85"', '"_keepLights" "0"'] + world + ["}", ""]))
+        f.write("\n".join(["{", '"classname" "worldspawn"', '"message" "Broadside"', '"music" ""', '"_blocksize" "0"', '"gridsize" "176 176 192"', '"ambient" "16"', '"_color" "0.75 0.68 0.85"', '"_keepLights" "0"'] + world + ["}", ""]))
         for keys, brushes in entities:
             f.write("\n".join(["{"] + ['"%s" "%s"' % kv for kv in keys.items()] + brushes + ["}", ""]))
     photo = os.path.splitext(os.path.abspath(__file__))[0] + ".tga"

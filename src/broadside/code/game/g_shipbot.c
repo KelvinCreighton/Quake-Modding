@@ -21,7 +21,7 @@ fire the ship's guns, follow a treasure map, fight the kraken, and leave a ship 
 #include "chars.h"
 #include "inv.h"
 
-#define MAX_NODES		4000
+#define MAX_NODES		5000
 #define MAX_NODE_LINKS	10
 #define PATH_LENGTH		128
 #define NODE_REACH		170
@@ -398,7 +398,8 @@ static float Worth( gentity_t *self, gentity_t *it ) {
 	w = item->giTag;
 	switch ( item->giType ) {
 	case IT_WEAPON:
-		if ( cl->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) {
+		if ( ( cl->ps.stats[STAT_WEAPONS] & ( 1 << G_GunSlot( w ) ) ) && G_GunIn( self, G_GunSlot( w ) ) == w ) {
+			w = G_GunSlot( w );
 			return cl->ps.ammo[w] >= 0 && cl->ps.ammo[w] < 5 ? 35 : 4;
 		}
 		i = G_OtherBigGun( self, w );
@@ -408,6 +409,9 @@ static float Worth( gentity_t *self, gentity_t *it ) {
 		return ( w == WP_MAP ? 150 : G_BigGun( w ) ? 140 : w == WP_ROCKET_LAUNCHER || w == WP_RAILGUN ? 95 : 80 )
 			* ( cl->ps.stats[STAT_WEAPONS] >> WP_SHOTGUN ? 1 : 2.5f );
 	case IT_AMMO:
+		if ( G_GunSlot( w ) == WP_DOLL ) {
+			return ( cl->ps.stats[STAT_WEAPONS] & ( 1 << WP_DOLL ) ) && G_GunIn( self, WP_DOLL ) == w && cl->ps.ammo[WP_DOLL] < 12 ? 32 : 0;
+		}
 		return ( cl->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) && cl->ps.ammo[w] < 12 ? 32 : 2;
 	case IT_HEALTH:
 		return item->quantity == 100 ? 150 : ( 110 - self->health ) * ( item->quantity > 25 ? 1.5f : 1 );
@@ -749,6 +753,7 @@ static float ShotSpeed( int weapon ) {
 	case WP_CONCH:				return CONCH_SPEED;
 	case WP_GEODE:				return GEODE_SPEED;
 	case WP_PLANK:				return PLANK_SPEED;
+	case WP_DOLL:				return DOLL_PIN_SPEED;
 	default:					return 0;
 	}
 }
@@ -781,13 +786,14 @@ static int BestGun( bot_state_t *bs, float dist ) {
 		{ WP_CONCH, 0, 1300, 100 },
 		{ WP_GEODE, 190, 1100, 100 },
 		{ WP_PLANK, 90, 1500, 100 },
-		{ WP_WHIP, 0, WHIP_REACH - 20, 115 } };
+		{ WP_WHIP, 0, WHIP_REACH - 20, 115 },
+		{ WP_DOLL, 0, 1500, 104 } };
 	int		i, w, worth, best = WP_MACHINEGUN, bestWorth = 0;
 
 	for ( i = 0 ; i < ARRAY_LEN( guns ) ; i++ ) {
 		w = guns[i].gun;
 		if ( !( bs->cur_ps.stats[STAT_WEAPONS] & ( 1 << w ) ) || dist > ( w == WP_WHIP && bs->cur_ps.generic1 && bs->cur_ps.weapon == w ? 900 : guns[i].far ) || dist < guns[i].near
-			|| ( w != WP_GAUNTLET && !bs->cur_ps.ammo[w] ) ) {
+			|| ( w != WP_GAUNTLET && !bs->cur_ps.ammo[w] && !( w == WP_DOLL && BG_HasDoll( &bs->cur_ps ) ) ) ) {
 			continue;
 		}
 		worth = guns[i].worth;
@@ -796,6 +802,11 @@ static int BestGun( bot_state_t *bs, float dist ) {
 		}
 		if ( w == WP_WHIP && bs->cur_ps.generic1 && bs->cur_ps.weapon == w ) {
 			worth += 40;	// (something to throw)
+		}
+		if ( w == WP_DOLL && BG_HasDoll( &bs->cur_ps ) ) {
+			worth += 200;	// (not while it's in your hand)
+		} else if ( w == WP_DOLL && ( bs->cur_ps.stats[STAT_HELD] & HELD_MIRROR ) ) {
+			worth = level.time / 1500 % 7 == bs->client % 7 ? 200 : 1;		// (a copy now and then, and on with another gun)
 		}
 		if ( w == bs->cur_ps.weapon ) {
 			worth += 8;		// (changing takes time)
@@ -826,6 +837,9 @@ static void Fight( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t *en
 	weapon = bs->cur_ps.weapon;
 	speed = ShotSpeed( weapon );
 	VectorCopy( enemy->client->ps.origin, at );
+	if ( G_MirrorFools( self->s.number, enemy->s.number, eye, at ) ) {
+		speed = 0;		// (that's not them)
+	}
 	if ( speed ) {
 		VectorMA( at, dist / speed * ( 0.3f + 0.7f * skill ), enemy->client->ps.velocity, at );
 		if ( weapon == WP_ROCKET_LAUNCHER && enemy->client->ps.groundEntityNum != ENTITYNUM_NONE && skill > 0.4f ) {

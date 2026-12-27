@@ -1168,6 +1168,7 @@ void ClientEndFrame( gentity_t *ent ) {
 
 	G_HarpoonFrame( ent );		// broadside
 	G_PourPowder( ent );
+	G_DollThrow( ent );
 	G_ShipsPlayer( ent );
 
 	// burn from lava, etc

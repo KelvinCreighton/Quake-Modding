@@ -224,7 +224,7 @@ int Pickup_Ammo (gentity_t *ent, gentity_t *other)
 		quantity = ent->item->quantity;
 	}
 
-	Add_Ammo (other, ent->item->giTag, quantity);
+	Add_Ammo (other, G_GunSlot( ent->item->giTag ), quantity);
 
 	return RESPAWN_AMMO;
 }
@@ -233,7 +233,13 @@ int Pickup_Ammo (gentity_t *ent, gentity_t *other)
 
 
 int Pickup_Weapon (gentity_t *ent, gentity_t *other) {
-	int		quantity;
+	int		quantity, slot = G_GunSlot( ent->item->giTag );
+
+	// broadside: the doll and the mirror have the same place, the other one falls out of your hands first
+	if ( slot == WP_DOLL ) {
+		G_OneBigGun( other, ent->item->giTag );
+		G_GunIs( other, ent->item->giTag );
+	}
 
 	if ( ent->count < 0 ) {
 		quantity = 0; // None for you, sir!
@@ -248,8 +254,8 @@ int Pickup_Weapon (gentity_t *ent, gentity_t *other) {
 		if ( ! (ent->flags & FL_DROPPED_ITEM) && g_gametype.integer != GT_TEAM ) {
 			// respawning rules
 			// drop the quantity if the already have over the minimum
-			if ( other->client->ps.ammo[ ent->item->giTag ] < quantity ) {
-				quantity = quantity - other->client->ps.ammo[ ent->item->giTag ];
+			if ( other->client->ps.ammo[ slot ] < quantity ) {
+				quantity = quantity - other->client->ps.ammo[ slot ];
 			} else {
 				quantity = 1;		// only add a single shot
 			}
@@ -257,9 +263,9 @@ int Pickup_Weapon (gentity_t *ent, gentity_t *other) {
 	}
 
 	// add the weapon
-	other->client->ps.stats[STAT_WEAPONS] |= ( 1 << ent->item->giTag );
+	other->client->ps.stats[STAT_WEAPONS] |= ( 1 << slot );
 
-	Add_Ammo( other, ent->item->giTag, quantity );
+	Add_Ammo( other, slot, quantity );
 	G_OneBigGun( other, ent->item->giTag );		// broadside
 	if ( ent->item->giTag == WP_MAP ) {
 		G_MapTaken( other, ent );

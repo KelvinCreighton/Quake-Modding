@@ -1777,3 +1777,231 @@ surf_ = band(rng.normal(size=len(t)), 40, 900); surf_ /= np.abs(surf_).max()
 k = RATE
 n = rain_ * .55 + wind_ * (.55 + .4 * np.sin(2 * np.pi * t / 4 + 1)) + surf_ * .6 * (.5 + .5 * np.sin(2 * np.pi * t / 7.0)) ** 2
 wav("storm", np.concatenate([n[:k] * np.linspace(0, 1, k) ** .5 + n[-k:] * np.linspace(1, 0, k) ** .5, n[k:-k]]), .5, False)
+# ------------------------------------------------------------ The Hag's Mire (maps/lands/mire.py), the voodoo doll and the mirror
+rng = np.random.default_rng(1721)
+y, x = np.mgrid[0:256, 0:256].astype(float)
+mud_ = norm_(many_((90, 1), (36, .8), (14, .6), (5, .5)))
+lit_ = lambda a_, k_=1.0: (1 - .35 * k_ + .7 * k_ * norm_(np.roll(a_, (2, 1), (0, 1)) - a_))[..., None]
+tga("m_mud", mix(mix(C(.13, .10, .07), C(.36, .30, .20), mud_), C(.17, .25, .10), np.clip(clouds(256, 256, 30) * 4 - 1.9, 0, 1) * .75) * lit_(mud_))
+wob_ = 9 * np.sin(y / 256 * 2 * np.pi * 2) + 26 * (clouds(256, 256, 44) - .5)
+bark_ = norm_(np.abs(np.sin((x + wob_) / 256 * np.pi * 11)) ** .6 * 1.4 + .8 * clouds(256, 256, 7) + .5 * np.sin((y + 60 * clouds(256, 256, 30)) / 256 * 2 * np.pi * 5))
+tga("m_bark", mix(mix(C(.07, .06, .055), C(.38, .33, .28), bark_), C(.20, .30, .13), np.clip(clouds(256, 256, 34) * 4 - 2.5, 0, 1) * .6) * lit_(bark_, .8))
+st_ = norm_(many_((60, 1), (18, .7), (5, .6), (2.5, .4)))
+tga("m_stone", mix(mix(C(.20, .21, .22), C(.55, .56, .54), st_), C(.20, .31, .13), np.clip(clouds(256, 256, 24) * 4.5 - 2.5, 0, 1) * .8) * lit_(st_))
+straw_ = norm_(clouds(256, 256, 3) * .4 + norm_(np.fft.irfft2(np.fft.rfft2(rng.normal(size=(256, 256))) * np.exp(-((np.fft.fftfreq(256)[:, None] * 34) ** 2 + (np.fft.rfftfreq(256)[None] * 2.2) ** 2) * 2), (256, 256))))
+rows__ = .45 + .55 * np.clip((y % 42) / 30, 0, 1) ** .7
+tga("m_thatch", mix(C(.15, .11, .06), C(.52, .41, .22), straw_) * rows__[..., None] * mix(C(1, 1, 1), C(.62, .82, .50), np.clip(clouds(256, 256, 40) * 3 - 1.2, 0, 1)))
+b_ = norm_(many_((40, 1), (14, .8), (6, .4)))
+tga("m_brew", mix(C(.05, .30, .04), C(.72, 1, .30), b_ ** 1.6))
+tga("m_swamp", mix(C(.05, .11, .04), C(.26, .38, .12), norm_(many_((70, 1), (22, .7), (7, .5)))) * 1.0, .62 + .3 * clouds(256, 256, 30))
+y, x = np.mgrid[0:128, 0:64].astype(float)
+strand_ = np.zeros((128, 64))
+for _ in range(26):
+    c_, l_, a_ = rng.uniform(5, 59), rng.uniform(40, 124), rng.uniform(1, 4)
+    strand_ = np.maximum(strand_, np.clip(1.7 - np.abs(x - c_ - a_ * np.sin(y / rng.uniform(9, 17) + c_)) * .9, 0, 1) * (y < l_))
+strand_ = np.maximum(strand_, (y < 9 + 5 * np.sin(x / 3)) * 1.)
+tga("m_moss", mix(C(.12, .15, .08), C(.40, .45, .27), clouds(128, 64, 6)), strand_)
+y, x = (np.mgrid[0:256, 0:256] - 127.5) / 127.5
+r_ = np.hypot(x, y)
+disc_ = np.clip((.62 - r_) * 40, 0, 1)
+crater_ = norm_(many_((60, 1), (24, .7), (9, .3)))
+tga("m_moon", (mix(C(.52, .80, .50), C(.92, 1, .82), crater_) * disc_[..., None] + C(.22, .50, .26) * (np.clip(1 - r_, 0, 1) ** 2.2 * .75 * (1 - disc_))[..., None]))
+f_ = norm_(np.abs(np.sin(np.mgrid[0:128, 0:128][0] / 128 * np.pi * 8 + 1.6 * np.abs(np.sin(np.mgrid[0:128, 0:128][1] / 128 * np.pi * 8)))) + .5 * clouds(128, 128, 5))
+tga("feathers", mix(C(.10, .07, .06), C(.46, .33, .25), f_))
+s_ = norm_(np.minimum(np.abs(np.sin(np.mgrid[0:128, 0:128][0] / 128 * np.pi * 10)), .8) + .35 * clouds(128, 128, 9))
+tga("scales", mix(C(.26, .16, .05), C(.80, .62, .24), s_))
+k = np.mgrid[0:64, 0:64].astype(float)
+tga("burlap", (.62 + .22 * np.sin(k[0] * np.pi / 2) * np.sin(k[1] * np.pi / 2) + .16 * clouds(64, 64, 9))[..., None] * C(1, .95, .84))
+rot_ = norm_(many_((40, 1), (12, .8), (4, .4)))[:128, :128]
+tga("rotten", mix(mix(C(.10, .15, .09), C(.42, .50, .33), rot_), C(.30, .06, .07), np.clip(clouds(128, 128, 14) * 5 - 3.2, 0, 1) * .8))
+tga("pumpkin", mix(C(.40, .12, .02), C(.95, .46, .08), norm_(clouds(64, 64, 10) * .6 + np.abs(np.sin(np.mgrid[0:64, 0:64][1] / 64 * np.pi * 4)))))
+y, x = np.mgrid[0:128, 0:128].astype(float)
+tga("glass", mix(C(.16, .22, .26), C(.86, .94, 1), np.clip(norm_(np.sin((x + y) / 128 * 2 * np.pi * 2) + .8 * np.sin((x * 2 + y) / 128 * 2 * np.pi) + .6 * clouds(128, 128, 30)), 0, 1) ** 1.6))
+
+md3("cauldron", [(S("iron"), join(lathe([(.01, 5), (16, 6), (29, 15), (33, 27), (30, 39), (33.5, 42), (33, 44), (28, 43), (27, 36)], 18), *[rod((22 * np.cos(a_), 22 * np.sin(a_), 12), (27 * np.cos(a_), 27 * np.sin(a_), 0), 3.4, 2, 7) for a_ in (.5, 2.6, 4.7)],
+                                           *[move(tox(hoop(5, 0, 1.6, 1.4, 12)), (s_ * 33, 0, 31)) for s_ in (-1, 1)])),
+                 (S("brew"), lathe([(29, 38.4), (12, 39.4), (.01, 39.8)][::-1][::-1], 18)), (S("brew"), join(*[blob((r_ * np.cos(a_), r_ * np.sin(a_), 39), (s_, s_, s_ * .8), 8) for r_, a_, s_ in ((13, .4, 4), (17, 2.2, 3), (9, 3.7, 5), (20, 4.9, 3.4), (4, 1.6, 2.4))])),
+                 (S("ember"), join(*[blob((r_ * np.cos(a_), r_ * np.sin(a_), 1), (5, 4, 3), 7) for r_, a_ in ((6, 0), (14, 1), (12, 2.4), (15, 3.6), (9, 4.4), (14, 5.5))]))])
+stick_ = [((-8, -3), 13, 2.6), ((2, 5), 21, 2.4), ((7, -4), 9, 3), ((-3, -9), 17, 2.1), ((12, 5), 6, 2.6), ((-11, 6), 8, 2.3)]
+md3("candles", [(S("bone"), join(*[join(lathe([(.01, h_ - .8), (r_ * .7, h_ - .6), (r_, h_), (r_ * .9, h_ * .5), (r_ * 1.5, 1), (r_ * 1.7, 0)][::-1], 8), rod((0, 0, h_ - 1), (0, 0, h_ + 1.4), .25, .2, 4)) if False else move(lathe([(r_ * 1.7, 0), (r_ * 1.3, 1.2), (r_ * .95, h_ * .5), (r_, h_), (r_ * .6, h_ - .7), (.01, h_ - .8)], 8), (*p_, 0)) for p_, h_, r_ in stick_])),
+                (S("candle"), join(*[blob((*p_, h_ + 2.6), (1.1, 1.1, 2.9), 7) for p_, h_, r_ in stick_]))])
+
+
+def gourd_(r, h, n=10):
+    P_ = []
+    for e_ in np.linspace(-1.45, 1.35, 11):
+        P_.append([(r * np.cos(e_) ** .8 * (1 - .13 * abs(np.sin(w_ * n / 2)) ** .4) * np.cos(w_), r * np.cos(e_) ** .8 * (1 - .13 * abs(np.sin(w_ * n / 2)) ** .4) * np.sin(w_), h * (1 + np.sin(e_)) - (2.4 if e_ > 1.2 else 0)) for w_ in np.linspace(0, 2 * np.pi, 41)])
+    return grid_(P_, 40.)
+
+
+eye_ = lambda a_, z_, w_, h_: (lambda c_, s_, r_: rod((r_ * c_ - 3, r_ * s_ - 3 * s_, z_), (r_ * c_ + 1.4, r_ * s_ + 1.4 * s_, z_), w_, w_ * .9, 3))(np.cos(a_), np.sin(a_), 12.3)
+md3("pumpkin", [(S("pumpkin"), gourd_(14, 10)), (S("beam"), path([(0, 0, 17), (.6, 0, 21), (3, 1, 24)], [2.2, 1.5, 1.1], 6)),
+                (S("ember"), join(eye_(-.42, 13, 2.6, 2), eye_(.42, 13, 2.6, 2), eye_(0, 10, 1.3, 1), *[blob((13.2 * np.cos(a_), 13.2 * np.sin(a_), 5.6 + 5 * abs(a_) ** 1.5 + .9 * (i_ % 2)), (1.5, 1.8, 1.5), 6) for i_, a_ in enumerate(np.linspace(-.6, .6, 7))]))])
+b_, h_ = skull2(.35)
+turn_z = lambda m_, a_: (m_[0] @ np.array([[np.cos(a_), np.sin(a_), 0], [-np.sin(a_), np.cos(a_), 0], [0, 0, 1]]), m_[1] @ np.array([[np.cos(a_), np.sin(a_), 0], [-np.sin(a_), np.cos(a_), 0], [0, 0, 1]])) + m_[2:]
+# (many of them hang there, and each one is in the map: few corners)
+lite_ = lambda a, b, r: path([a, (np.array(a) + b) / 2, b], [r * 1.35, r * .8, r * 1.35], 4)
+md3("charm", [(S("rope"), path([(0, 0, 2), (.8, 0, -20), (0, 0, -42)], [.7, .6, .6], 3)),
+              (S("bone"), join(blob((-.6, 0, -45.6), (5.4, 4.3, 4.6), 8), blob((2.6, 0, -49.6), (2.6, 2.5, 2.9), 6), lite_((0, -11, -62), (0, 10, -54), 1.4), lite_((0, 11, -63), (0, -9, -55), 1.4), lite_((0, -5, -20), (0, 6, -23), 1.0), lite_((0, 3, -68), (0, 4, -78), .8), lite_((0, -4, -67), (0, -5, -80), .8))),
+              (S("black"), join(*[blob((4.0, y_ * 1.8, -46.4), (1.5, 1.35, 1.3), 5) for y_ in (-1, 1)]))])
+# one of stone, on the corners of the crypt
+md3("stoneskull", [(S("skullrock"), join(blob((-4, 0, 48), (36, 30, 34), 16), blob((20, 0, 40), (19, 24, 22), 10), blob((24, 0, 16), (15, 15, 17), 8), *[blob((32, y_ * 12, 53), (9, 12, 5), 7) for y_ in (-1, 1)])),
+                   (S("black"), join(*[blob((36, y_ * 11, 42), (6, 8, 8), 7) for y_ in (-1, 1)], blob((40, 0, 29), (3, 4, 6), 5), *[blob((37, y_, 11), (4, 2, 4), 4) for y_ in (-7, 0, 7)]))])
+# the legs of the hut. Thigh and shin: 100 long, along x
+md3("hutthigh", [(S("feathers"), join(path([(-14, 0, 0), (0, 0, 0), (22, 0, 0), (52, 0, 0), (80, 0, 0), (103, 0, 0)], [20, 27, 30, 23, 15, 9], 14), *[rod((x_, r_ * .8 * np.cos(a_), r_ * .8 * np.sin(a_)), (x_ + 24, (r_ + 6) * np.cos(a_), (r_ + 6) * np.sin(a_)), 5, .5, 5) for x_, r_ in ((2, 26), (24, 28), (46, 24), (68, 18), (84, 13)) for a_ in np.arange(9) * 2 * np.pi / 9 + x_]))])
+md3("hutshin", [(S("scales"), join(path([(-4, 0, 0), (0, 0, 0), (12, 0, 0), (50, 0, 0), (88, 0, 0), (103, 0, 0)], [8, 11, 9, 7, 7.4, 10], 12), *[move(tox(hoop(7.2, 0, 2, 1.2, 12)), (x_, 0, 0)) for x_ in range(20, 96, 9)]))])
+toes_ = [((0, 0, 8), (np.cos(a_) * l_ * .5, np.sin(a_) * l_ * .5, 13), (np.cos(a_) * l_, np.sin(a_) * l_, 5)) for a_, l_ in ((0, 58), (.62, 50), (-.62, 50), (np.pi, 34))]
+md3("hutfoot", [(S("scales"), join(blob((0, 0, 10), (13, 13, 10), 12), *[path([a_, b_, c_], [10, 8.5, 6.5], 9) for a_, b_, c_ in toes_])),
+                (S("black"), join(*[path([c_, np.array(c_) * (1.2, 1.2, 1) + (0, 0, 3), np.array(c_) * (1.45, 1.45, 0)], [5.6, 4, .4], 7) for a_, b_, c_ in toes_]))])
+# the doll: straw in sacking, tied with thread. Its cloth has the colour of whoever it is
+md3("doll", [(S("dollcloth"), join(blob((0, 0, 0), (2.5, 3.5, 4.8), 12), *[path([(0, y_ * 2.6, 2.6), (.6, y_ * 6, 1.6), (1, y_ * 9.4, 2.6)], [1.5, 1.35, 1.7], 8) for y_ in (-1, 1)], *[path([(0, y_ * 1.6, -3.4), (.4, y_ * 2.4, -7), (.8, y_ * 2.9, -10.6)], [1.8, 1.5, 1.9], 8) for y_ in (-1, 1)])),
+             (S("goldheap"), join(*[rod((1, y_ * 9.4, 2.6), (1.4 + rng.uniform(-1, 1), y_ * 12.6, 2.6 + rng.uniform(-1.8, 1.8)), .28, .1, 4) for y_ in (-1, 1) for _ in range(6)], *[rod((.8, y_ * 2.9, -10.6), (1.2 + rng.uniform(-1, 1), y_ * 3 + rng.uniform(-1.6, 1.6), -13.6), .28, .1, 4) for y_ in (-1, 1) for _ in range(6)])),
+             (S("redthread"), join(hoop(1.7, 4.6, .8, .3, 10), *[rod((2.3 - .06 * abs(z_), -.9, z_), (2.3 - .06 * abs(z_), .9, z_ + .3), .22, .22, 4) for z_ in (-2.4, -1, .4, 1.8)], blob((2.1, 1.3, 1.9), (.7, .9, .8), 7)))], [("tag_head", (0, 0, 7.8))])
+md3("dollhead", [(S("dollcloth"), blob((0, 0, 0), (3.4, 3.5, 3.7), 14)), (S("black"), join(*[rod((2.7, y_ * 1.35, .7), (3.6, y_ * 1.45, .7), .95, .95, 9) for y_ in (-1, 1)])),
+                 (S("redthread"), join(*[rod((3.2, y_, -1.5 - .25 * abs(y_)), (3.2, y_ + .1, -2.4 - .25 * abs(y_)), .16, .16, 4) for y_ in (-1.4, -.7, 0, .7, 1.4)], path([(3.0, -1.8, -2), (3.4, 0, -1.8), (3.0, 1.8, -2)], [.2, .2, .2], 4))),
+                 (S("goldheap"), join(*[rod((0, 0, 2.8), (rng.uniform(-2.4, 1.6), rng.uniform(-2.4, 2.4), 6 + rng.uniform(-.6, 1.6)), .3, .1, 4) for _ in range(12)]))])
+pin_ = lambda x0_, l_, r_: [(S("steel"), rod((x0_, 0, 0), (x0_ + l_, 0, 0), r_, .05, 7)), (S("redthread"), blob((x0_ - .6, 0, 0), (r_ * 3.6,) * 3, 10))]
+md3("voodoopin", pin_(-14, 30, .55))
+d1_ = blob((-9, 0, -3), (4.0, 2.3, 2.3), 10)
+md3("dollgun", [(S("steel"), rod((-6, 0, 0), (26, 0, 1), .7, .05, 8)), (S("redthread"), join(blob((-7, 0, 0), (2.5, 2.5, 2.5), 12), path([(2, 0, .2), (0, 1.6, -3), (-4, 1.2, -5)], [.3, .3, .3], 5), move(tox(hoop(.7, 0, 1.6, .5, 8)), (2, 0, .2)))),
+                (S("burlap"), join(blob((-8, 1, -6.2), (4.6, 2.6, 2.4), 10), blob((-2.4, 1, -5.6), (2.6, 2.5, 2.4), 10), *[path([(-6, 1 + y_ * 2, -6), (-6.6, 1 + y_ * 4.6, -7), (-5.8, 1 + y_ * 6.4, -7.6)], [1.2, 1.0, 1.2], 7) for y_ in (-1, 1)], *[path([(-11, 1 + y_ * 1.2, -6.4), (-14, 1 + y_ * 1.8, -7), (-17, 1 + y_ * 2, -7.4)], [1.4, 1.2, 1.4], 7) for y_ in (-1, 1)])),
+                (S("black"), join(*[blob((-1.4, 1 + y_ * 1.1, -3.5), (.7, .7, .5), 7) for y_ in (-1, 1)]))], [("tag_flash", (26, 0, 1))])
+md3("ammo_pins", [(S("dollcloth"), move(lathe([(.01, -14), (8, -14), (10.4, -10), (9.6, -6), (5, -3.4), (.01, -3)], 14), (0, 0, 0))), (S("steel"), join(*[rod((6 * np.cos(a_) * k_, 6 * np.sin(a_) * k_, -5), (11 * np.cos(a_) * k_, 11 * np.sin(a_) * k_, 8 + 3 * (1 - k_)), .35, .3, 5) for a_, k_ in zip(np.arange(9) * 2.4, (1, .5, .9, .2, .8, .6, 1, .4, .7))])),
+                  (S("redthread"), join(hoop(10.2, -9.6, 1, .5, 14), *[blob((11 * np.cos(a_) * k_, 11 * np.sin(a_) * k_, 8.6 + 3 * (1 - k_)), (1.5, 1.5, 1.5), 7) for a_, k_ in zip(np.arange(9) * 2.4, (1, .5, .9, .2, .8, .6, 1, .4, .7))]))])
+
+
+def splinter_(pts, t_):
+    """A flat piece of glass (x, z), t_ thick"""
+    a_, b_ = [(x_, -t_, z_) for x_, z_ in pts], [(x_, t_, z_) for x_, z_ in pts]
+    v_, n_, st_, tr_ = [], [], [], []
+    for side_, nn_ in ((a_, (0, -1, 0)), (b_, (0, 1, 0))):
+        k0_ = len(v_)
+        v_ += side_; n_ += [nn_] * len(side_); st_ += [(p_[0] / 14, p_[2] / 14) for p_ in side_]
+        for i_ in range(1, len(side_) - 1):
+            tr_ += [(k0_, k0_ + i_, k0_ + i_ + 1), (k0_, k0_ + i_ + 1, k0_ + i_)]
+    for i_ in range(len(pts)):
+        j_ = (i_ + 1) % len(pts); k0_ = len(v_)
+        d_ = np.array((pts[j_][1] - pts[i_][1], 0, pts[i_][0] - pts[j_][0])); d_ = d_ / np.linalg.norm(d_)
+        v_ += [a_[i_], a_[j_], b_[j_], b_[i_]]; n_ += [tuple(d_)] * 4; st_ += [(0, 0), (.3, 0), (.3, .1), (0, .1)]
+        tr_ += [(k0_, k0_ + 1, k0_ + 2), (k0_, k0_ + 2, k0_ + 3), (k0_, k0_ + 2, k0_ + 1), (k0_, k0_ + 3, k0_ + 2)]
+    return np.array(v_, float), np.array(n_, float), np.array(st_, float), np.array(tr_)
+
+
+big_ = [(-6, -2.6), (2, -4.4), (12, -3.2), (27, 2.2), (15, 5.2), (5, 6.4), (-5, 3)]
+md3("mirrorgun", [(S("glass"), splinter_(big_, .5)), (S("burlap"), join(path([(-17, 0, -3.6), (-10, 0, -1.4), (-3, 0, .2)], [2.3, 2.7, 2.6], 9), path([(-9, 2, -3), (-10, 3, -7), (-8.4, 3.2, -11)], [1.2, .9, .3], 6))),
+                  (S("redthread"), join(*[move(tox(hoop(2.6, 0, .7, .3, 10)), (x_, 0, -1.6 + (x_ + 11) * .2)) for x_ in (-13, -10.6, -8.2, -5.6)]))], [("tag_flash", (26, 0, 2))])
+md3("ammo_shards", [(S("gold"), join(*[rod((9 * np.cos(a_), 0, 6 + 12 * np.sin(a_)), (9 * np.cos(a_ + .42), 0, 6 + 12 * np.sin(a_ + .42)), 1.3, 1.3, 7) for a_ in np.arange(15) * .419], rod((0, 0, -6), (0, 0, -15), 1.6, 2.2, 8), blob((0, 0, 19), (2, 1.6, 2), 8))),
+                    (S("glass"), join(splinter_([(-7, 6), (-1, 0), (1, 9), (-4, 15)], .4), splinter_([(0, -4), (7, 1), (2, 8), (-.4, 0)], .4), move(splinter_([(2, 9), (7.6, 3), (7, 11), (3, 16)], .4), (0, .8, 0))))])
+md3("glassbit", [(S("glass"), splinter_([(-6, -2), (1, -3.4), (7, 1), (-1, 3.6)], .3))])
+fing_ = []
+for i_, (y_, l_) in enumerate(((-5.4, 10), (-1.9, 13), (1.9, 12.4), (5.2, 9))):
+    fing_.append(path([(0, y_ * .8, 40), (2, y_, 40 + l_ * .55), (5.5, y_ * 1.1, 40 + l_ * .95), (9.5, y_ * 1.05, 40 + l_ * .8)], [2.1, 1.7, 1.4, .8], 7))
+fing_.append(path([(1, -5, 33), (4, -9.4, 37), (8, -10, 41)], [2.2, 1.7, .9], 7))
+md3("deadhand", [(S("rotten"), join(path([(0, 0, -12), (1, 0, 4), (-1, 0, 20), (0, 0, 30)], [4.6, 4.0, 3.2, 2.9], 9), blob((.4, 0, 36), (3, 6.6, 6.2), 11), *fing_)), (S("bone"), join(*[blob((9.6, y_ * 1.05, 40 + l_ * .8), (1.6, .8, .7), 6) for y_, l_ in ((-5.4, 10), (-1.9, 13), (1.9, 12.4), (5.2, 9))], *bone((-3.4, 0, 6), (-3, 0, 18), .9)))])
+
+
+def p_doll(d):
+    d.ellipse((92, 18, 164, 92), fill=255)
+    d.polygon([(100, 92), (156, 92), (166, 168), (90, 168)], fill=235)
+    for s_ in (-1, 1):
+        d.line((128 + s_ * 28, 108, 128 + s_ * 84, 92), fill=235, width=26); d.line((128 + s_ * 20, 160, 128 + s_ * 34, 236), fill=235, width=30)
+        for e_ in (-1, 1):
+            d.line((128 + s_ * 15 - 8, 52 - 8 * e_, 128 + s_ * 15 + 8, 52 + 8 * e_), fill=20, width=5)
+    for x_ in range(112, 150, 8):
+        d.line((x_, 72, x_, 82), fill=20, width=3)
+    d.line((26, 236, 206, 96), fill=0, width=17); d.line((26, 236, 206, 96), fill=255, width=8); d.ellipse((194, 80, 222, 108), fill=255)
+
+
+def p_mirror(d):
+    q_ = [(66, 168), (98, 92), (150, 44), (226, 22), (206, 96), (160, 156), (104, 190)]
+    d.polygon(q_, fill=255)
+    for a_, b_ in (((98, 92), (160, 156)), ((150, 44), (134, 128)), ((134, 128), (206, 96))):
+        d.line((*a_, *b_), fill=70, width=5)
+    d.line((90, 176, 28, 236), fill=210, width=34)
+    for k_ in (0, .33, .66):
+        d.line((66 - 40 * k_, 176 + 38 * k_, 92 - 40 * k_, 206 + 38 * k_), fill=40, width=5)
+
+
+icon("doll", C(1, .42, .36), p_doll)
+icon("mirror", C(.74, .92, 1), p_mirror)
+
+
+def d_mire(d, n):
+    lw = int(n * .008)
+    P2 = lambda a_, b_: (IY(b_) * n, IX(a_) * n)
+    edge_ = []
+    for w_ in np.linspace(0, 2 * np.pi, 90):
+        a_, b_ = np.cos(w_), np.sin(w_)
+        r_ = 1 / (abs(a_ / 870) ** 3.2 + abs(b_ / 1740) ** 3.2) ** (1 / 3.2) * (1 + .02 * np.sin(w_ * 11))
+        edge_.append(P2(a_ * r_, b_ * r_))
+    d.line(edge_, fill=255, width=lw, joint="curve")
+    for a_, b_, r_ in ((400, 690, 170), (-480, 640, 140), (470, -520, 150), (-400, -400, 165), (-400, 130, 105), (400, 130, 105), (300, 1240, 90)):      # ponds
+        (xa_, ya_), (xb_, yb_) = P2(a_ + r_ * .8, b_ - r_ * .8), P2(a_ - r_ * .8, b_ + r_ * .8)
+        d.ellipse((min(xa_, xb_), min(ya_, yb_), max(xa_, xb_), max(ya_, yb_)), outline=190, width=int(lw * .8))
+        for k_ in (-.3, .25):
+            d.line((*P2(a_ + k_ * r_, b_ - r_ * .4), *P2(a_ + k_ * r_, b_ + r_ * .4)), fill=150, width=int(lw * .7))
+    trees_ = ((590, 960), (612, 135), (590, -780))
+    for s_ in (-1, 1):
+        for (xa_, ya_), (xb_, yb_) in zip(trees_, trees_[1:]):
+            d.line((*P2(s_ * xa_, ya_), *P2(s_ * xb_, yb_)), fill=225, width=int(lw * 1.3))
+        d.line((*P2(s_ * 590, 960), *P2(0, 1430)), fill=225, width=int(lw * 1.3)); d.line((*P2(s_ * 590, -780), *P2(0, -1440)), fill=225, width=int(lw * 1.3))
+        for a_, b_ in trees_:
+            x_, y_ = P2(s_ * a_, b_); r_ = n * .022
+            d.ellipse((x_ - r_, y_ - r_, x_ + r_, y_ + r_), fill=255)
+        for y_ in (-105, 375):
+            d.line((*P2(s_ * 700, y_), *P2(s_ * 1220, y_)), fill=230, width=int(lw * 1.6))
+    x_, y_ = P2(0, 1430)                                                    # the hollow tree
+    for w_ in np.arange(12) * np.pi / 6:
+        d.line((x_, y_, x_ + np.cos(w_) * n * .062, y_ + np.sin(w_) * n * .062), fill=255, width=int(lw * 1.4))
+    d.ellipse((x_ - n * .036, y_ - n * .036, x_ + n * .036, y_ + n * .036), fill=255); d.ellipse((x_ - n * .016, y_ - n * .016, x_ + n * .016, y_ + n * .016), fill=0)
+    d.polygon([P2(150, -1610), P2(150, -1275), P2(-150, -1275), P2(-150, -1610)], fill=255)                   # the crypt, the graves, the ring of stones
+    for a_ in (300, 390, 480):
+        for b_ in (-1170, -1300, -1430, -1560):
+            for s_ in (-1, 1):
+                x_, y_ = P2(s_ * a_, b_)
+                d.line((x_ - n * .012, y_, x_ + n * .012, y_), fill=220, width=lw // 2); d.line((x_ + n * .004, y_ - n * .009, x_ + n * .004, y_ + n * .009), fill=220, width=lw // 2)
+    for w_ in np.arange(9) * 2 * np.pi / 9:
+        x_, y_ = P2(150 * np.cos(w_), -1055 + 135 * np.sin(w_))
+        d.ellipse((x_ - n * .008, y_ - n * .008, x_ + n * .008, y_ + n * .008), fill=255)
+    x_, y_ = P2(0, 135); r_ = n * .05                                       # the hut, on its feet
+    d.polygon([(x_ - r_, y_), (x_, y_ - r_ * 1.6), (x_ + r_, y_)], fill=255); d.rectangle((x_ - r_ * .7, y_, x_ + r_ * .7, y_ + r_ * .8), fill=255)
+    for s_ in (-1, 1):
+        d.line((x_ + s_ * r_ * .4, y_ + r_ * .8, x_ + s_ * r_ * .7, y_ + r_ * 1.3, x_ + s_ * r_ * .3, y_ + r_ * 1.8), fill=255, width=int(lw * 1.2))
+
+
+tga("miremap", mix(paper, C(.22, .11, .05), poly_mask(256, d_mire) * .82), poly_mask(256, d_paper))
+squish_ = lambda t_, at__, k_=1.: late(noise(t_, 180, 2400) * np.exp(-t_ * 26) * (.6 + .4 * np.sin(2 * np.pi * 47 * t_)), at__) * k_
+t = T(.4)
+wav("pinthrow", swish(t, .06, .03, 1200, 8000) + .3 * tone(t, ((2900, .5), (4300, .3)), 22), .6)
+t = T(1.1)
+wav("pinhit", hall(np.tanh((squish_(t, 0, 1.4) + tone(t, ((110, 1), (166, .7)), 12) + late(voice(t, 360 - 170 * np.clip(t / .7, 0, 1), ((700, 1, 9), (1500, .8, 13), (2800, .4, 17)), .3) * np.exp(-t * 5), .03) * .9) * 1.6), (.11, .35), (.23, .2)), .9)
+t = T(.75)
+wav("dollstab", np.tanh((squish_(t, 0, 1.9) + squish_(t, .09, 1.1) + noise(t, 60, 400) * np.exp(-t * 20) * 1.2 + late(tone(t, ((1900, .3), (3100, .2)), 26), .0)) * 1.9), .95)
+t = T(1.0)
+wav("dollfling", np.tanh((swish(t, .16, .1, 120, 1800) * 1.3 + voice(t, 250 + 160 * np.sin(np.clip(t / .8, 0, 1) * np.pi), ((620, 1, 8), (1250, .8, 11), (2500, .4, 15)), .25) * np.exp(-t * 3) * .8) * 1.4), .85)
+t = T(.8)
+wav("bodyslam", np.tanh((noise(t, 30, 190) * np.exp(-t * 14) * 2 + noise(t, 300, 2600) * np.exp(-t * 34) + squish_(t, .02, 1.3) + sum(late(noise(t, 900, 6000) * np.exp(-t * 130), s_) * .8 for s_ in (.03, .06, .11))) * 1.9), .95)
+t = T(1.2)
+wav("headtwist", np.tanh((sum(late(noise(t, 700, 6500) * np.exp(-t * 120), s_) * k_ for s_, k_ in ((.02, .7), (.07, .9), (.12, 1), (.18, 1.2), (.30, 1.8))) + squish_(t, .3, 2.2) + squish_(t, .42, 1.5) + late(noise(t, 200, 1500) * np.exp(-t * 7), .34) * .7) * 1.8), .95)
+t = T(1.0)
+wav("mirrorgun", hall(tone(t, ((1318, .6), (1975, .5), (2637, .4), (3951, .3)), 5) * np.clip(t / .05, 0, 1) + swish(t, .12, .09, 1800, 9000) * .5, (.07, .5), (.15, .4), (.26, .3)), .6)
+t = T(1.3)
+wav("glassbreak", np.tanh((noise(t, 1800, 10000) * np.exp(-t * 22) * 1.6 + sum(late(tone(t, ((f_, 1), (f_ * 1.51, .6), (f_ * 2.3, .4)), rng.uniform(12, 30)), s_) * rng.uniform(.2, .7) for f_, s_ in zip(rng.uniform(1700, 5200, 24), rng.uniform(0, .6, 24) ** 1.5))) * 1.3), .85)
+t = T(2.4)
+groan_ = voice(t, 58 + 26 * np.sin(t * 2.2), ((240, 1, 3), (520, .8, 5), (1100, .4, 8)), .2)
+cluck_ = lambda at__, f_, l_=.12: late(band(np.sign(np.sin(2 * np.pi * np.cumsum(f_ * (1 + .5 * np.exp(-t * 28))) / RATE)), 500, 3600) * np.exp(-t / l_ * 2) * np.clip(t / .008, 0, 1), at__)
+wav("hutrise", np.tanh((groan_ * np.sin(np.clip(t / 2.3, 0, 1) * np.pi) * 1.4 + sum(late(noise(t, 500, 4000) * np.exp(-t * 70), s_) for s_ in np.arange(.1, 1.8, .19)) * .8 + cluck_(.25, 300) * .8 + cluck_(.48, 330) * .8 + cluck_(.70, 520, .5) * 1.0) * 1.3), .95)
+t = T(.9)
+wav("hutstep", np.tanh((noise(t, 25, 140) * np.exp(-t * 11) * 2.4 + noise(t, 200, 1800) * np.exp(-t * 20) * .7 + late(noise(t, 400, 3000) * np.exp(-t * 50), .1) * .5) * 1.8), .95)
+t = T(2.0)
+wav("hutsit", np.tanh((noise(t, 25, 160) * np.exp(-t * 6) * 2.6 + noise(t, 300, 4500) * np.exp(-t * 12) * 1.1 + sum(late(tone(t, ((f_, 1), (f_ * 1.6, .5)), 14), s_) * .5 for f_, s_ in ((140, .08), (210, .2), (170, .36))) + cluck_(.75, 290, .16) * .7 + cluck_(1.0, 270, .2) * .7) * 1.6), .95)
+t = T(1.2)
+wav("deadgrab", np.tanh((noise(t, 80, 900) * np.exp(-((t - .1) / .08) ** 2) * 1.2 + squish_(t, .12, 1.2) + late(voice(t, 72, ((300, 1, 5), (640, .7, 7)), .6) * np.exp(-t * 3), .1) * 1.1) * 1.4), .85)
+t = T(9)                                                                    # frogs, crickets, a bird that shouldn't be there (loop)
+cric_ = sum(np.sin(2 * np.pi * f_ * t) * np.clip(np.sin(2 * np.pi * r_ * t) * 3 - 1.4, 0, 1) * np.clip(np.sin(2 * np.pi * t / 9 * k_ + k_) * 2 + .8, 0, 1) for f_, r_, k_ in ((4100, 21, 3), (4650, 17, 2), (3700, 26, 4)))
+frog_ = sum(late(band(np.sign(np.sin(2 * np.pi * f_ * t)), 180, 1300) * np.exp(-((t - .12) / .07) ** 2) * (.5 + .5 * np.sin(2 * np.pi * 34 * t)), s_) for f_, s_ in ((96, .6), (96, .95), (96, 1.3), (128, 3.2), (128, 3.5), (84, 5.2), (84, 5.6), (110, 7.1), (110, 7.4)))
+owl_ = sum(late(np.sin(2 * np.pi * 392 * t + .8 * np.sin(2 * np.pi * 6 * t)) * np.exp(-((t - .25) / .16) ** 2), s_) for s_ in (4.1, 4.6))
+wind_ = band(rng.normal(size=len(t)), 90, 420); wind_ /= np.abs(wind_).max()
+n = cric_ * .10 + frog_ * .55 + hall(owl_, (.2, .4), (.4, .25)) * .22 + wind_ * .35 * (.6 + .4 * np.sin(2 * np.pi * t / 9))
+k = RATE // 2
+wav("mire", np.concatenate([n[:k] * np.linspace(0, 1, k) ** .5 + n[-k:] * np.linspace(1, 0, k) ** .5, n[k:-k]]), .5, False)

@@ -598,6 +598,74 @@ broadside
 /* sounds */ ""
 	},
 
+/*QUAKED weapon_doll (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"weapon_doll",
+		"sound/misc/w_pkup.wav",
+        { "models/broadside/dollgun.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_doll",
+/* pickup */	"Voodoo Doll",
+		DOLL_AMMO,
+		IT_WEAPON,
+		WP_DOLL,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED weapon_mirror (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"weapon_mirror",
+		"sound/misc/w_pkup.wav",
+        { "models/broadside/mirrorgun.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_mirror",
+/* pickup */	"Mirror Shard",
+		MIRROR_AMMO,
+		IT_WEAPON,
+		WP_MIRROR,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED ammo_pins (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"ammo_pins",
+		"sound/misc/am_pkup.wav",
+        { "models/broadside/ammo_pins.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_doll",
+/* pickup */	"Pins",
+		10,
+		IT_AMMO,
+		WP_DOLL,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED ammo_shards (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"ammo_shards",
+		"sound/misc/am_pkup.wav",
+        { "models/broadside/ammo_shards.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_mirror",
+/* pickup */	"Broken Mirror",
+		6,
+		IT_AMMO,
+		WP_MIRROR,
+/* precache */ "",
+/* sounds */ ""
+	},
+
 /*QUAKED ammo_plank (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
 broadside
 */
@@ -1209,6 +1277,10 @@ qboolean BG_CanItemBeGrabbed( int gametype, const entityState_t *ent, const play
 		return qtrue;	// weapons are always picked up
 
 	case IT_AMMO:
+		if ( item->giTag == WP_DOLL || item->giTag == WP_MIRROR ) {
+			// broadside: pins and shards are only for whoever has what they belong to
+			return ( ps->stats[STAT_WEAPONS] & ( 1 << WP_DOLL ) ) && !( ps->stats[STAT_HELD] & HELD_MIRROR ) == ( item->giTag == WP_DOLL ) && ps->ammo[WP_DOLL] < 200;
+		}
 		if ( ps->ammo[ item->giTag ] >= ( item->giTag == WP_KEG ? KEG_MAX : 200 ) ) {
 			return qfalse;		// can't hold any more
 		}
@@ -1729,7 +1801,7 @@ void BG_PlayerStateToEntityState( playerState_t *ps, entityState_t *s, qboolean 
 		ps->entityEventSequence++;
 	}
 
-	s->weapon = ps->weapon;
+	s->weapon = BG_GunLook( ps );
 	s->groundEntityNum = ps->groundEntityNum;
 
 	s->powerups = 0;
@@ -1810,7 +1882,7 @@ void BG_PlayerStateToEntityStateExtraPolate( playerState_t *ps, entityState_t *s
 		ps->entityEventSequence++;
 	}
 
-	s->weapon = ps->weapon;
+	s->weapon = BG_GunLook( ps );
 	s->groundEntityNum = ps->groundEntityNum;
 
 	s->powerups = 0;

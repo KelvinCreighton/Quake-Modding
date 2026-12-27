@@ -2516,8 +2516,10 @@ static goreStyle_t CG_GoreStyle( int mod ) {
 #ifdef GORE_PIRATE		// broadside
 	case MOD_SHARK:
 	case MOD_BOARDER:
+	case MOD_DOLL:
 		return GORE_SAW;
 	case MOD_BLUNDER:
+	case MOD_MIRROR:
 		return GORE_SHOT;
 	case MOD_HARPOON:
 		return GORE_RAIL;
@@ -2528,6 +2530,7 @@ static goreStyle_t CG_GoreStyle( int mod ) {
 	case MOD_POWDER:
 		return GORE_CHAR;
 	case MOD_KRAKEN:
+	case MOD_HUT:
 		return GORE_SPLAT;
 #endif
 #ifdef GORE_CLOCK		// zerohour

@@ -1234,6 +1234,7 @@ void ClientSpawn(gentity_t *ent) {
 		G_LiveInventory( ent );
 		G_ShoreBack( ent );		// broadside
 		DropOldGuns( &client->ps );
+		G_VoodooBack( ent );
 		VectorCopy( client->ps.origin, ent->r.currentOrigin );
 		trap_LinkEntity( ent );
 	} else if (!level.intermissiontime) {
