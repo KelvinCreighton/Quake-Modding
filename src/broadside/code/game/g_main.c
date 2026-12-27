@@ -1902,6 +1902,7 @@ void G_RunFrame( int levelTime ) {
 	}
 
 	G_LiveWorld();		// broadside
+	G_LateLinks();
 	G_NewsFrame();
 	G_PureCheck( qfalse );
 

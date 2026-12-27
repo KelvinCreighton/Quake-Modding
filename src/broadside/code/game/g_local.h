@@ -616,6 +616,7 @@ void G_ShoreBack( gentity_t *ent );
 void G_ShoreHome( const gentity_t *ent, vec3_t out );
 qboolean G_ShoreCommand( const char *cmd );
 // g_mire.c
+void G_LateLinks( void );
 void G_MireClear( void );
 void SP_func_hut( gentity_t *ent );
 void G_MireForBots( qboolean there );

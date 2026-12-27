@@ -280,6 +280,36 @@ static void LinkBit( gentity_t *ent ) {
 	}
 }
 
+/*
+The same for everything that lies about, from G_RunFrame when all of it has run: guns, boxes, barrels, posts. With all four
+places in the map that alone filled the message, and a new version stopped the server when it told the players again
+*/
+void G_LateLinks( void ) {
+	static byte		late[MAX_GENTITIES];
+	int				i;
+	gentity_t		*e;
+
+	if ( frames <= 1 ) {
+		memset( late, 0, sizeof( late ) );
+	}
+	if ( frames > 9 ) {
+		return;
+	}
+	for ( i = MAX_CLIENTS, e = g_entities + i ; i < level.num_entities ; i++, e++ ) {
+		if ( !e->inuse || ( e->s.eType != ET_ITEM && e->s.eType != ET_BREAKABLE && e->s.eType != ET_TREASURE && e->s.eType != ET_PLANK && e->s.eType != ET_CRYSTAL && e->s.eType != ET_POWDER ) ) {
+			continue;
+		}
+		if ( frames < 9 ) {
+			if ( e->r.linked ) {
+				late[i] = 1;
+				trap_UnlinkEntity( e );
+			}
+		} else if ( late[i] && !e->r.linked ) {
+			trap_LinkEntity( e );
+		}
+	}
+}
+
 static void Carry( gentity_t *ent, ship_t *s ) {
 	vec3_t	was;
 
