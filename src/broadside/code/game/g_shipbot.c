@@ -343,7 +343,7 @@ void G_ShipBotInit( void ) {
 static float Worth( gentity_t *self, gentity_t *it ) {
 	gclient_t	*cl = self->client;
 	gitem_t		*item = it->item;
-	int			w;
+	int			w, i;
 
 	if ( !item || !it->inuse || it->s.eType != ET_ITEM || ( it->r.svFlags & SVF_NOCLIENT ) || !it->r.contents ) {
 		return 0;
@@ -356,6 +356,10 @@ static float Worth( gentity_t *self, gentity_t *it ) {
 	case IT_WEAPON:
 		if ( cl->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) {
 			return cl->ps.ammo[w] >= 0 && cl->ps.ammo[w] < 5 ? 35 : 4;
+		}
+		i = G_OtherBigGun( w );
+		if ( i && ( cl->ps.stats[STAT_WEAPONS] & ( 1 << i ) ) && cl->ps.ammo[i] > 2 ) {
+			return 0;		// (only one of the two)
 		}
 		return ( w == WP_MAP ? 150 : w == WP_BFG || w == WP_TRIDENT ? 140 : w == WP_ROCKET_LAUNCHER || w == WP_RAILGUN ? 95 : 80 )
 			* ( cl->ps.stats[STAT_WEAPONS] >> WP_SHOTGUN ? 1 : 2.5f );

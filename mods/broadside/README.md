@@ -51,20 +51,23 @@ To play: `./play.sh broadside +map broadside`
 | **Hand Cannon** | 5 | Fast, heavy cannonballs that blow up. They fall: aim a bit higher at the other ship | captain's cabin |
 | **Brass Musket** | 7 | One very strong shot, straight, that leaves a streak of smoke | crow's nest |
 | **Treasure Map** | 8 | See below | |
-| **Davy Jones' Cannon** | 9 | Shoots burning skulls, five a second, that blow up in green fire. 15 shots | on the island only, by the idol; back after 2 minutes |
-| **Neptune's Trident** | 6 | Three bolts of lightning at once, two shots a second. They jump from whoever they hit to up to three others close by, twice as far if both stand in water. 15 shots | on the island only, at the standing stones at the other end; back after 2 minutes |
+| **Davy Jones' Cannon** | 9 | Shoots burning skulls, five a second, that blow up in green fire. 15 shots | on the island only, by the idol; back 30 seconds after somebody takes it |
+| **Neptune's Trident** | 6 | Three bolts of lightning at once, two shots a second. They jump from whoever they hit to up to three others close by, twice as far if both stand in water. 15 shots | on the island only, at the standing stones at the other end; back 30 seconds after somebody takes it |
 | **Harpoon** | H | On a line. Hits a player: hold attack to reel them in. Hits wood: it pulls you there | front deck |
 | **Powder Kegs** | J | Blows up on whatever it hits. Look down or crouch to put it there as a trap: it stays until it's shot. One keg sets off the next. **Hold the right mouse button and walk to pour a trail of powder**: a full keg is enough for about 2 seconds of running, and the bar above your ammo shows what is left in it. You can carry 10. For the powder: only a keg that blows up lights it. It lies there for 5 minutes. It burns for 4 seconds, and it sets off the kegs that stand in it | gun deck, at the front |
+
+You can carry only one of the two big guns, the trident or Davy Jones' Cannon: pick up the other one, and the one you had
+falls behind you, with what's left in it.
 
 The keys are in **Setup → Controls → Shoot**, if you want others.
 
 ## The treasure map
 
-It's the only way to get the **quad damage**, and there is one for each island. When land is in sight, it
-turns up somewhere on the ship that goes there. While you hold it you see a drawing of the island with a red X, and
-how far it is. Go ashore and hold it near the X: the quad damage (45 seconds) and a mega health come up out of the
-ground. You can switch to another gun and fight whenever you like. If you die, you drop it. When the ship
-sails, the treasure stays behind and the map is gone.
+It's the only way to get the **quad damage**. When land is in sight, **two maps** turn up on the ship that goes
+there. Both show the same red X on a drawing of the island, and there is only one treasure: be there first. Hold the map near
+the X and the quad damage (45 seconds) and a mega health come up out of the ground. The other map is worthless then, and gone. You can
+switch to another gun and fight whenever you like. If you die, you drop it, and nobody can carry both. When the ship
+sails, the treasure stays behind and the maps are gone.
 
 ## The kraken
 

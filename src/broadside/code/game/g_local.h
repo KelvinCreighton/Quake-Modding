@@ -320,6 +320,7 @@ struct gclient_s {
 	int			flyUntil, softUntil;	// out of a cannon; no fall damage until then
 	qboolean	pouring;			// powder out of a keg
 	vec3_t		pourAt;				// the last of it
+	int			bigSwap;			// took one big gun for the other: not back again until then
 	int			powderTime;			// burnt by powder last
 	gentity_t	*tentacle;			// has got you
 	int			fireLatch;			// the fire button came up since your last shot with a ship's gun
@@ -629,6 +630,8 @@ void Weapon_Keg_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
 qboolean G_PirateImpact( gentity_t *shot, trace_t *tr );
 void G_HarpoonFrame( gentity_t *ent );
 void G_HarpoonFree( gentity_t *ent );
+int G_OtherBigGun( int weapon );
+void G_OneBigGun( gentity_t *ent, int got );
 qboolean G_HookSteal( gentity_t *ent, gentity_t *from );
 void G_KegLight( gentity_t *keg, gentity_t *by, int msec );
 void G_KegBlast( gentity_t *keg );

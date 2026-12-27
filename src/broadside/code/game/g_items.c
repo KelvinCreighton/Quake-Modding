@@ -260,6 +260,7 @@ int Pickup_Weapon (gentity_t *ent, gentity_t *other) {
 	other->client->ps.stats[STAT_WEAPONS] |= ( 1 << ent->item->giTag );
 
 	Add_Ammo( other, ent->item->giTag, quantity );
+	G_OneBigGun( other, ent->item->giTag );		// broadside
 
 	if ( ent->item->giTag == WP_GRAPPLING_HOOK || ent->item->giTag == WP_MAP )	// broadside
 		other->client->ps.ammo[ent->item->giTag] = -1; // unlimited ammo
@@ -434,6 +435,11 @@ void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace) {
 
 	// the same pickup rules are used for client side and server side
 	if ( !BG_CanItemBeGrabbed( g_gametype.integer, &ent->s, &other->client->ps ) ) {
+		return;
+	}
+	// broadside: they just threw that one away
+	if ( ent->item->giType == IT_WEAPON && G_OtherBigGun( ent->item->giTag ) && level.time < other->client->bigSwap
+		&& ( other->client->ps.stats[STAT_WEAPONS] & ( 1 << G_OtherBigGun( ent->item->giTag ) ) ) ) {
 		return;
 	}
 

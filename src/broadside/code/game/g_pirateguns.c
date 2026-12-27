@@ -347,6 +347,33 @@ void G_HarpoonFrame( gentity_t *ent ) {
 	}
 }
 
+// ------------------------------------------------------------ the two big guns of the island
+
+int G_OtherBigGun( int weapon ) {
+	return weapon == WP_BFG ? WP_TRIDENT : weapon == WP_TRIDENT ? WP_BFG : WP_NONE;
+}
+
+// nobody carries both. You have got one of them: the other one falls out of your hands, with what's left in it
+void G_OneBigGun( gentity_t *ent, int got ) {
+	gclient_t	*cl = ent->client;
+	gentity_t	*drop;
+	int			other = G_OtherBigGun( got );
+
+	if ( !other || !( cl->ps.stats[STAT_WEAPONS] & ( 1 << other ) ) ) {
+		return;
+	}
+	drop = Drop_Item( ent, BG_FindItemForWeapon( other ), 180 );		// (behind you, not where you're going)
+	drop->count = cl->ps.ammo[other] > 0 ? cl->ps.ammo[other] : -1;
+	cl->bigSwap = level.time + 2500;
+	cl->ps.stats[STAT_WEAPONS] &= ~( 1 << other );
+	cl->ps.ammo[other] = 0;
+	if ( cl->ps.weapon == other ) {
+		cl->ps.weapon = got;
+		cl->ps.weaponstate = WEAPON_RAISING;
+		cl->ps.weaponTime = 250;
+	}
+}
+
 // ------------------------------------------------------------ hook hand
 
 // qtrue = it's yours now
@@ -368,6 +395,7 @@ qboolean G_HookSteal( gentity_t *ent, gentity_t *from ) {
 		Add_Ammo( ent, w, i );
 	}
 	b->ps.ammo[w] = 0;
+	G_OneBigGun( ent, w );
 	for ( i = WP_MACHINEGUN ; i < WP_NUM_WEAPONS ; i++ ) {
 		if ( ( b->ps.stats[STAT_WEAPONS] & ( 1 << i ) ) && b->ps.ammo[i] && i != WP_MAP ) {
 			best = i;

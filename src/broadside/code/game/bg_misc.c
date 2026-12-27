@@ -1083,6 +1083,9 @@ qboolean BG_CanItemBeGrabbed( int gametype, const entityState_t *ent, const play
 
 	switch( item->giType ) {
 	case IT_WEAPON:
+		if ( item->giTag == WP_MAP && ( ps->stats[STAT_WEAPONS] & ( 1 << WP_MAP ) ) ) {
+			return qfalse;		// broadside: the other one is for somebody else
+		}
 		return qtrue;	// weapons are always picked up
 
 	case IT_AMMO:

@@ -310,6 +310,12 @@ static void CG_TouchItem( centity_t *cent ) {
 			return;
 	}
 
+	// broadside: one big gun for the other. The server knows best
+	if ( item->giType == IT_WEAPON && ( item->giTag == WP_BFG || item->giTag == WP_TRIDENT )
+		&& ( cg.predictedPlayerState.stats[STAT_WEAPONS] & ( 1 << ( item->giTag == WP_BFG ? WP_TRIDENT : WP_BFG ) ) ) ) {
+		return;
+	}
+
 	// grab it
 	BG_AddPredictableEventToPlayerstate( EV_ITEM_PICKUP, cent->currentState.modelindex , &cg.predictedPlayerState);
 
