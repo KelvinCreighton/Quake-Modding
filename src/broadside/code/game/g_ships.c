@@ -1749,6 +1749,42 @@ qboolean G_ShipsCommand( const char *cmd ) {
 		G_ShipsHurt( i, atof( s ) * 0.01f * SHIP_HEALTH, NULL, NULL );
 		return qtrue;
 	}
+	if ( !Q_stricmp( cmd, "shipwalk" ) ) {		// ship, height of a floor: a plan of where a player fits (src/broadside/tools/walk.py)
+		vec3_t	mins, maxs, from, to;
+		trace_t	tr;
+		int		x, y;
+		char	line[64];
+
+		trap_Argv( 1, s, sizeof( s ) );
+		i = atoi( s ) & 1;
+		trap_Argv( 2, s, sizeof( s ) );
+		VectorSet( mins, -15, -15, -24 );
+		VectorSet( maxs, 15, 15, 32 );
+		for ( y = -1062 ; y <= 1098 ; y += 12 ) {
+			for ( x = 0 ; x < 49 ; x++ ) {
+				VectorSet( from, ( i ? SHIP_GAP : -SHIP_GAP ) + ( x - 24 ) * 12, y + bg_ships[i].org[1], atof( s ) + bg_ships[i].org[2] + 25 );
+				VectorCopy( from, to );
+				line[x] = '#';
+				for ( from[2] += 72 ; from[2] >= to[2] ; from[2] -= 18 ) {
+					trap_Trace( &tr, from, mins, maxs, to, ENTITYNUM_NONE, MASK_PLAYERSOLID );
+					if ( !tr.startsolid ) {
+						to[2] -= 40;
+						trap_Trace( &tr, from, mins, maxs, to, ENTITYNUM_NONE, MASK_PLAYERSOLID );
+						to[2] += 40;
+						// how high you stand: a = on the floor, b = up to 6 higher ... z = it's a hole
+						line[x] = tr.fraction == 1 ? 'z' : 'a' + (int)( ( tr.endpos[2] - to[2] + 5 ) / 6 );
+						if ( tr.endpos[2] < to[2] - 4 ) {
+							line[x] = 'y';
+						}
+						break;
+					}
+				}
+			}
+			line[x] = 0;
+			G_Printf( "WALK %i %i %i %s\n", i, atoi( s ), y, line );
+		}
+		return qtrue;
+	}
 	if ( !Q_stricmp( cmd, "ships" ) ) {
 		G_Printf( "ISLE phase %i since %i at %i %i\n", isle, level.time - isleSince, (int)bg_ships[2].org[0], (int)( bg_ships[2].org[1] + ISLE_Y ) );
 		for ( i = 0 ; i < 2 ; i++ ) {

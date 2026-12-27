@@ -39,6 +39,7 @@ fire the ship's guns, follow a treasure map, fight the kraken, and leave a ship 
 typedef struct {
 	vec3_t	p;				// when the ship is where it belongs
 	int		ship, kind;
+	qboolean	alone;		// no way leads there
 	vec3_t	land;
 	int		to;
 	int		num;
@@ -90,6 +91,7 @@ void SP_info_nodes( gentity_t *ent ) {
 			}
 		}
 		n->num = 0;
+		n->alone = qfalse;
 		n->to = -1;
 		numNodes++;
 	}
@@ -110,7 +112,7 @@ static void LandPos( const node_t *n, vec3_t out ) {
 	VectorAdd( n->land, bg_ships[n->to >= 0 ? nodes[n->to].ship : n->ship].org, out );
 }
 
-static qboolean Walkable( const node_t *a, const node_t *b ) {
+static qboolean Walkable( const node_t *a, const node_t *b, float wide ) {
 	vec3_t		d, mins, maxs, p, end;
 	trace_t		tr;
 	int			i;
@@ -120,8 +122,9 @@ static qboolean Walkable( const node_t *a, const node_t *b ) {
 		|| a->kind == NODE_WATER || b->kind == NODE_WATER ) {
 		return qfalse;
 	}
-	VectorSet( mins, -15, -15, -5 );
-	VectorSet( maxs, 15, 15, 32 );
+	// (not along something with their shoulder: they'd get caught there. Only where it's narrow)
+	VectorSet( mins, -wide, -wide, -5 );
+	VectorSet( maxs, wide, wide, 32 );
 	trap_Trace( &tr, a->p, mins, maxs, b->p, ENTITYNUM_NONE, MASK_PLAYERSOLID );
 	if ( tr.fraction < 1 || tr.startsolid ) {
 		return qfalse;
@@ -151,7 +154,7 @@ static int NearNode( const vec3_t p, float range, qboolean see, int kind ) {
 	trace_t	tr;
 
 	for ( i = 0 ; i < numNodes ; i++ ) {
-		if ( ( kind ? nodes[i].kind != kind : Special( &nodes[i] ) ) || !NodeOk( &nodes[i] ) ) {
+		if ( ( kind ? nodes[i].kind != kind : Special( &nodes[i] ) ) || nodes[i].alone || !NodeOk( &nodes[i] ) ) {
 			continue;
 		}
 		NodePos( i, at );
@@ -282,7 +285,7 @@ void G_ShipBotInit( void ) {
 			float	d, far;
 			int		worst;
 
-			if ( j == i || !Walkable( a, &nodes[j] ) ) {
+			if ( j == i || ( !Walkable( a, &nodes[j], 20 ) && ( Distance( a->p, nodes[j].p ) > 90 || !Walkable( a, &nodes[j], 15 ) ) ) ) {
 				continue;
 			}
 			links++;
@@ -330,7 +333,7 @@ void G_ShipBotInit( void ) {
 		for ( i = k = 0 ; i < numNodes ; i++ ) {
 			if ( hops[i] >= 0 ) {
 				k++;
-			} else if ( nodes[i].kind != NODE_WATER && ( lost++ < 12 || trap_Cvar_VariableIntegerValue( "bot_nodes" ) ) ) {
+			} else if ( nodes[i].kind != NODE_WATER && ( nodes[i].alone = qtrue ) != qfalse && ( lost++ < 12 || trap_Cvar_VariableIntegerValue( "bot_nodes" ) ) ) {
 				G_Printf( "bots: no way to %i %i %i (kind %i)\n", (int)nodes[i].p[0], (int)nodes[i].p[1], (int)nodes[i].p[2], nodes[i].kind );
 			}
 		}
@@ -871,7 +874,7 @@ static qboolean Ride( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t 
 		VectorSet( d, n->ship ? SHIP_GAP - cl->ps.origin[0] : -SHIP_GAP - cl->ps.origin[0], land[1] - cl->ps.origin[1], 0 );
 		if ( fabs( d[1] ) < 24 ) {
 			d[1] = 0;
-		} else if ( up > 0 ) {
+		} else if ( up > 0 && ( n->kind == NODE_WATER || fabs( d[0] ) < 14 ) ) {
 			d[0] *= 0.3f;		// next to the net
 		}
 		VectorNormalize( d );
@@ -1082,6 +1085,18 @@ qboolean G_ShipBot( bot_state_t *bs, float thinktime ) {
 				VectorSet( b->gunAim, nodes[b->goalNode].ship ? -200 : 200, cl->ps.origin[1] + crandom() * 200, 130 );
 			} else {
 				b->length = 0;
+			}
+		}
+		// a ladder in the way: along it, not up it
+		if ( !Special( n ) && self->waterlevel < 2 ) {
+			trace_t	tr;
+			vec3_t	side;
+
+			VectorMA( cl->ps.origin, 14, d, side );
+			trap_Trace( &tr, cl->ps.origin, self->r.mins, self->r.maxs, side, self->s.number, MASK_PLAYERSOLID );
+			if ( tr.fraction < 1 && ( tr.surfaceFlags & SURF_LADDER ) ) {
+				VectorSet( side, -tr.plane.normal[1], tr.plane.normal[0], 0 );
+				VectorScale( side, DotProduct( side, d ) < 0 ? -1 : 1, d );
 			}
 		}
 		trap_EA_Move( bs->client, d, 400 );
