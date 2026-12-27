@@ -1,7 +1,7 @@
 /*
 broadside: the kraken.
 
-Every few minutes it comes for one of the ships. First the water next to it goes dark, then six
+When both ships have fought for a minute or so it comes for one of the ships. First the water next to it goes dark, then six
 tentacles come over the rails. They slam the deck, and pick people up and throw them. Cut off four of
 them (any gun) and it lets go. If nobody does, the mouth comes up under the ship and
 pulls it down, with everybody who's still on it. What you see: cgame/cg_kraken.c
@@ -27,6 +27,7 @@ static struct {
 	gentity_t	*part[KRAKEN_TENTACLES][PARTS];		// boxes along each arm, that can be shot. Nobody sees them
 	int			blastTime[KRAKEN_TENTACLES], blastBy[KRAKEN_TENTACLES], blast[KRAKEN_TENTACLES], bled[KRAKEN_TENTACLES];
 	float		by[MAX_CLIENTS];
+	qboolean	undead;			// the next visit is theirs (g_boarders.c)
 } kr;
 
 static const float	armY[KRAKEN_TENTACLES] = { -540, 45, 645, -480, 120, 525 };		// the first three between the ships
@@ -436,7 +437,7 @@ static void Sleep( void ) {
 		kr.mouth = NULL;
 	}
 	kr.state = K_SLEEPS;
-	kr.next = level.time + ( g_kraken.integer < 30 ? 30 : g_kraken.integer ) * ( 850 + rand() % 300 );
+	kr.next = level.time + ( g_kraken.integer < 30 ? 30 : g_kraken.integer ) * ( 800 + rand() % 401 );
 }
 
 static void KrakenState( int state ) {
@@ -446,7 +447,8 @@ static void KrakenState( int state ) {
 
 void G_KrakenClear( void ) {
 	memset( &kr, 0, sizeof( kr ) );
-	kr.next = level.time + 240000;
+	kr.next = level.time + 60000 + rand() % 30001;
+	kr.undead = rand() & 1;
 }
 
 static void Come( int ship ) {
@@ -464,6 +466,10 @@ void G_KrakenFrame( void ) {
 	vec3_t	at;
 
 	if ( level.intermissiontime ) {
+		return;
+	}
+	if ( G_BoardersFrame() && kr.state == K_SLEEPS ) {
+		Sleep();		// the undead have their turn: it waits from the beginning
 		return;
 	}
 	if ( kr.state != K_SLEEPS && kr.state != K_LEAVES && ( bg_ships[kr.ship].state == SHIP_LOST || ( kr.state != K_MOUTH && bg_ships[kr.ship].state != SHIP_AFLOAT ) ) ) {
@@ -497,7 +503,13 @@ void G_KrakenFrame( void ) {
 					on[level.clients[i].ps.origin[0] > 0]++;
 				}
 			}
-			Come( on[0] == on[1] ? rand() & 1 : on[1] > on[0] );
+			i = on[0] == on[1] ? rand() & 1 : on[1] > on[0];
+			if ( kr.undead ) {
+				G_BoardersCome( i );
+			} else {
+				Come( i );
+			}
+			kr.undead = !kr.undead;		// they take turns
 		}
 		return;
 	case K_WARNS:

@@ -22,7 +22,7 @@ To play: `./play.sh broadside +map broadside`
 - Two piers lead from the rail to the beach. The best things lie on land: mega health on the big hill, body armor in
   the hut, and nearly every gun.
 - **"All aboard!"** comes 15 seconds before it sails. If you're still ashore then, run or jump: whoever
-  stays on the island is left behind and dies.
+  stays on the island is left behind, and ghosts come for them.
 - Out at sea a **new ship** with another name turns up ahead, and the fight goes on, until one
   sinks again.
 
@@ -62,11 +62,24 @@ out of the floor. You can switch to another gun and fight whenever you like. If 
 
 ## The kraken
 
-When a fight has gone on for 4 to 5 minutes without a ship going down, the water round one ship goes
-dark and bubbles. (If one sinks before that, the kraken stays away until the next fight.) Then tentacles come up, slam
+When a fight has gone on for 1 to 1.5 minutes without a ship going down, something comes out of the sea
+for the ship with the most players: the kraken or the undead crew, **by turns**. (If a ship sinks before
+that, they stay away until the next fight.)
+
+The kraken: the water round the ship goes dark and bubbles. Then tentacles come up, slam
 onto the deck and grab people. **Cut off four within about 40 seconds** and it
 leaves; those who did it get points. If not, a giant mouth pulls the whole ship under.
 
+## The undead crew
+
+Skeletons and drowned sailors climb up the sides of the ship and over the rail, and go for everybody on
+board with cutlasses, below deck too. **They can be killed** with any gun, also while they climb. The line
+at the top says how many are left. Some of them only chop holes in the ship, and all of them do when nobody
+is on board: leave them alone and it goes down. Every third one you kill is a point, and whoever killed most
+gets 2 more. After 80 seconds the sea takes the rest back.
+
+(The ghosts on the island are others: nothing hurts those.)
+
 For trying things out, in the console (key `~`): `g_shipCrew 0` = the crew doesn't shoot,
-`g_kraken 0` = no kraken (or the seconds between two visits),
+`g_krakenWait 0` = no kraken and no undead (or the seconds of fighting before it comes, about: 75),
 `g_ashore 75` = how many seconds a ship stays at the island (20 or more).

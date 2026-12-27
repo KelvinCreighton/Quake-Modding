@@ -327,7 +327,8 @@ char	*modNames[] = {
 	"MOD_FLYING",
 	"MOD_KRAKEN",
 	"MOD_POWDER",
-	"MOD_MAROONED"
+	"MOD_MAROONED",
+	"MOD_BOARDER"
 };
 
 #ifdef MISSIONPACK
@@ -844,6 +845,10 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 		if ( !targ ) {
 			return;
 		}
+	}
+
+	if ( targ->s.eType == ET_BOARDER ) {
+		G_BoarderHit( targ, point, dflags );
 	}
 
 	// the intermission has already been qualified for, so don't

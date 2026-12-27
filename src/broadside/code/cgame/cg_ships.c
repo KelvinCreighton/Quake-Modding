@@ -73,6 +73,7 @@ void CG_ShipsRegister( void ) {
 	CG_DeckRegister();
 	CG_KrakenRegister();
 	CG_GhostsRegister();
+	CG_BoardersRegister();
 	sh.bell = SOUND( "bell" );
 	sh.bite = SOUND( "bite" );
 	sh.cannonShot = SOUND( "cannon" );
@@ -1112,7 +1113,7 @@ qboolean CG_ShipEvent( centity_t *cent, int event, vec3_t position ) {
 		trap_S_StartLocalSound( sh.horn, CHAN_LOCAL_SOUND );
 		return qtrue;
 	}
-	return CG_DeckEvent( cent, event, position ) || CG_KrakenEvent( cent, event, position ) || CG_GhostEvent( cent, event, position );
+	return CG_DeckEvent( cent, event, position ) || CG_KrakenEvent( cent, event, position ) || CG_GhostEvent( cent, event, position ) || CG_BoardEvent( cent, event, position );
 }
 
 // ------------------------------------------------------------ what sails past
@@ -1347,6 +1348,7 @@ void CG_AddShips( void ) {
 	Marks();
 	CG_AddSkeletons();
 	CG_AddKraken();
+	CG_AddBoarders();
 	trap_S_AddLoopingSound( ENTITYNUM_WORLD, cg.refdef.vieworg, vec3_origin, sh.sea );
 	if ( cg.time > nextGull || cg.time < nextGull - 60000 ) {
 		if ( nextGull ) {
@@ -1453,6 +1455,7 @@ void CG_DrawShips( void ) {
 	DrawIsle();
 	CG_DrawDeck();
 	CG_DrawKraken();
+	CG_DrawBoarders();
 	if ( cg.snap->ps.stats[STAT_HEALTH] <= 0 || cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR ) {
 		return;
 	}

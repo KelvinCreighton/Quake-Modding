@@ -146,6 +146,9 @@ static void CG_Obituary( entityState_t *ent ) {
 	case MOD_MAROONED:
 		message = "was taken by the drowned dead";
 		break;
+	case MOD_BOARDER:
+		message = "was cut down by the undead crew";
+		break;
 	case MOD_KRAKEN:
 		message = "was a snack for the kraken";
 		break;

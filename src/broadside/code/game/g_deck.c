@@ -161,14 +161,18 @@ static void Powder_Burn( gentity_t *p ) {
 		}
 	}
 	for ( i = 0, e = g_entities ; i < level.num_entities ; i++, e++ ) {
-		if ( !e->inuse || !e->takedamage || !( e->client || ( e->s.eType == ET_MISSILE && e->s.weapon == WP_KEG && e->s.time2 ) || ( e->s.eType == ET_BREAKABLE && e->s.generic1 == BREAK_RED ) ) ) {
+		if ( !e->inuse || !e->takedamage || !( e->client || e->s.eType == ET_BOARDER || ( e->s.eType == ET_MISSILE && e->s.weapon == WP_KEG && e->s.time2 ) || ( e->s.eType == ET_BREAKABLE && e->s.generic1 == BREAK_RED ) ) ) {
 			continue;
 		}
 		VectorSubtract( e->r.currentOrigin, p->r.currentOrigin, d );
 		if ( d[0] * d[0] + d[1] * d[1] > 48 * 48 || d[2] < -50 || d[2] > 60 ) {
 			continue;
 		}
-		if ( !e->client ) {
+		if ( e->s.eType == ET_BOARDER ) {
+			if ( level.time - e->pain_debounce_time > 300 ) {
+				G_Damage( e, p, p->parent, NULL, NULL, 36, 0, MOD_POWDER );
+			}
+		} else if ( !e->client ) {
 			if ( e->s.eType == ET_BREAKABLE ) {
 				G_Damage( e, p, p->parent, NULL, NULL, 100, 0, MOD_POWDER );
 			} else {

@@ -1430,6 +1430,7 @@ char *eventnames[] = {
 	"EV_KRAKEN",
 	"EV_TENTACLE",
 	"EV_GHOST",
+	"EV_BOARD",
 	"EV_FLYING"
 };
 

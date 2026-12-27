@@ -447,6 +447,16 @@ static void Plan( gentity_t *self, shipBot_t *b, gentity_t *enemy ) {
 			}
 		}
 	}
+	// the undead: to where they are
+	if ( G_BoarderNear( cl->ps.origin, 3000, qfalse, self->s.number, at ) ) {
+		n = NearNode( at, 260, qfalse, 0 );
+		if ( n >= 0 && hops[n] >= 0 && 150.0f / ( hops[n] + 4 ) > bestWorth ) {
+			bestWorth = 150.0f / ( hops[n] + 4 );
+			best = n;
+			bestEnt = GOAL_PLACE;
+			b->nextPlan = level.time + 2000;
+		}
+	}
 	// the kraken: up on deck, near a tentacle
 	if ( G_KrakenNear( cl->ps.origin, 3000, at ) ) {
 		at[0] += ( at[0] > ( at[0] > 0 ? SHIP_GAP : -SHIP_GAP ) ) ? -170 : 170;
@@ -499,6 +509,102 @@ static void Plan( gentity_t *self, shipBot_t *b, gentity_t *enemy ) {
 }
 
 // ------------------------------------------------------------ fighting
+
+// ------------------------------------------------------------ for the undead crew (g_boarders.c)
+
+static int			boardFrom[MAX_NODES], boardShip;
+
+// from every place on a ship the next step to the nearest of these players
+void G_BoardField( int ship, const int *prey, int num ) {
+	int		i, j, k, n, to, l;
+
+	boardShip = ship;
+	for ( i = 0 ; i < numNodes ; i++ ) {
+		boardFrom[i] = -1;
+	}
+	for ( i = k = 0 ; i < num ; i++ ) {
+		n = NearNode( g_entities[prey[i]].client->ps.origin, 200, qtrue, 0 );
+		if ( n >= 0 && nodes[n].ship == ship && boardFrom[n] < 0 ) {
+			boardFrom[n] = n;
+			queue[k++] = n;
+		}
+	}
+	for ( i = 0 ; i < k ; i++ ) {
+		n = queue[i];
+		for ( j = 0 ; j < nodes[n].num ; j++ ) {
+			to = nodes[n].link[j];
+			if ( boardFrom[to] < 0 && !Special( &nodes[to] ) ) {
+				boardFrom[to] = n;
+				queue[k++] = to;
+			}
+		}
+		// hatches and nets that take you here, and the places next to those
+		for ( j = 0 ; j < numNodes ; j++ ) {
+			if ( nodes[j].to != n || boardFrom[j] >= 0 || nodes[j].ship != ship || ( nodes[j].kind != NODE_DROP && nodes[j].kind != NODE_CLIMB ) ) {
+				continue;
+			}
+			boardFrom[j] = n;
+			for ( to = 0 ; to < numNodes ; to++ ) {
+				for ( l = 0 ; l < nodes[to].num && nodes[to].link[l] != j ; l++ ) {
+				}
+				if ( l < nodes[to].num && boardFrom[to] < 0 ) {
+					boardFrom[to] = j;
+					queue[k++] = to;
+				}
+			}
+		}
+	}
+	if ( trap_Cvar_VariableIntegerValue( "bot_nodes" ) ) {
+		G_Printf( "FIELD ship %i players %i places %i\n", ship, num, k );
+	}
+}
+
+// 0 = there's no way, 1 = walk to out, 2 = at a hatch or a net: from out over to land
+int G_BoardWay( const vec3_t at, vec3_t out, vec3_t land ) {
+	int		n = NearNode( at, 200, qtrue, 0 );
+	vec3_t	d;
+
+	if ( n < 0 || nodes[n].ship != boardShip || boardFrom[n] < 0 ) {
+		return 0;
+	}
+	n = boardFrom[n];
+	NodePos( n, out );
+	if ( Special( &nodes[n] ) ) {
+		VectorSubtract( out, at, d );
+		if ( d[0] * d[0] + d[1] * d[1] < 30 * 30 && fabs( d[2] ) < 60 ) {
+			NodePos( nodes[n].to, land );
+			return 2;
+		}
+	}
+	return 1;
+}
+
+// a place at the rail where they can climb on board, and the one in the sea below it. Without the ship's own place
+qboolean G_BoardLanding( int ship, vec3_t in, vec3_t out ) {
+	int		i;
+	node_t	*n;
+	vec3_t	v;
+	float	w;
+
+	for ( i = 0 ; i < 400 && numNodes ; i++ ) {
+		n = &nodes[( rand() * 7 + rand() ) % numNodes];
+		if ( n->ship != ship || Special( n ) || !n->num ) {
+			continue;
+		}
+		VectorCopy( n->p, v );
+		v[0] = ship ? SHIP_GAP - v[0] : v[0] + SHIP_GAP;
+		w = BG_ShipWidth( v[1] );
+		if ( v[1] < -900 || v[1] > 900 || v[2] < SHIP_MAIN + 10 || v[2] > SHIP_QUARTER + 50 || fabs( v[0] ) < w - 95 ) {
+			continue;
+		}
+		VectorCopy( n->p, in );
+		VectorCopy( n->p, out );
+		w = ( n->p[0] > ( ship ? SHIP_GAP : -SHIP_GAP ) ? 1 : -1 ) * ( w + SHIP_WALL + 24 );
+		out[0] = ( ship ? SHIP_GAP : -SHIP_GAP ) + w;
+		return qtrue;
+	}
+	return qfalse;
+}
 
 static gentity_t *FindEnemy( gentity_t *self, shipBot_t *b ) {
 	int			i;
@@ -877,7 +983,7 @@ qboolean G_ShipBot( bot_state_t *bs, float thinktime ) {
 	eye[2] += cl->ps.viewheight;
 
 	enemy = level.intermissiontime ? NULL : FindEnemy( self, b );
-	if ( enemy && ( level.time / 4000 + bs->client ) % 3 && G_KrakenNear( eye, 520, at ) ) {
+	if ( enemy && ( level.time / 4000 + bs->client ) % 3 && ( G_KrakenNear( eye, 520, at ) || G_BoarderNear( eye, 260, qtrue, self->s.number, at ) ) ) {
 		enemy = NULL;		// that thing first
 	}
 	air = cl->ps.groundEntityNum == ENTITYNUM_NONE && self->waterlevel < 2;
@@ -1007,7 +1113,7 @@ qboolean G_ShipBot( bot_state_t *bs, float thinktime ) {
 	}
 	if ( enemy ) {
 		Fight( bs, self, b, enemy, eye, skill );
-	} else if ( ( it = G_KrakenNear( eye, 900, at ) ) != NULL ) {
+	} else if ( ( it = G_KrakenNear( eye, 900, at ) ) != NULL || ( it = G_BoarderNear( eye, 1100, qtrue, self->s.number, at ) ) != NULL ) {
 		trace_t	tr;
 		vec3_t	view;
 

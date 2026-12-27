@@ -1209,3 +1209,13 @@ n = voice(t, 235 + 38 * np.sin(2 * np.pi * t / 2.0), ((480, .8, 3.1), (900, .7, 
 wav("ghostwail", np.concatenate([n[:k] * np.linspace(0, 1, k) ** .5 + n[-k:] * np.linspace(1, 0, k) ** .5, n[k:-k]]), .35, False)
 t = T(.8)
 wav("ghostslash", swish(t, .1, .05, 900, 6500) + late(tone(t, ((1720, .5), (2790, .35), (4450, .2)), 7), .12) * .35 + swish(t, .2, .1, 200, 900) * .4, .75)
+
+# The undead crew: a cutlass in the planks, bones that fall in a heap, and a horn from the bottom of the sea
+t = T(.45)
+wav("chop", np.tanh((noise(t, 90, 900) * np.exp(-t * 26) * 1.5 + sweep(260, 90, .06, t) * np.exp(-t * 20) + noise(t, 1500, 6000) * np.exp(-t * 60) * .8 + late(noise(t, 700, 3500) * np.exp(-t * 30), .05) * .5) * 1.5), .7)
+t = T(1.1)
+wav("bones", sum(late(tone(t, ((f_, 1), (f_ * 2.7, .5), (f_ * 4.3, .25)), 46) + noise(t, 1200, 5000) * np.exp(-t * 90) * .7, s_) * k_
+                 for f_, s_, k_ in ((520, 0, 1), (690, .07, .8), (430, .13, .9), (810, .21, .6), (610, .27, .7), (480, .38, .5), (900, .47, .35), (720, .6, .25))), .75)
+t = T(4)
+n = np.sin(np.clip(t / 3.3, 0, 1) * np.pi) ** .6
+wav("deadhorn", hall(sum(np.tanh(2.2 * np.sin(2 * np.pi * f_ * t + .6 * np.sin(t * 2.2))) * a for f_, a in ((58, 1), (87.4, .6), (116.5, .35))) * n + voice(t, 66 + 5 * np.sin(t * 2), ((300, 1, 1.3), (640, .5, 2.2))) * n * 1.4, (.21, .45), (.43, .3)), .85)

@@ -600,6 +600,17 @@ void G_GhostsClear( void );
 void G_GhostsGone( void );
 void G_GhostsFrame( int age );
 qboolean G_Marooned( gentity_t *ent );
+// g_boarders.c
+void G_BoardersClear( void );
+void G_BoardersCome( int ship );
+qboolean G_BoardersFrame( void );
+void G_BoarderHit( gentity_t *ent, const vec3_t point, int dflags );
+gentity_t *G_BoarderNear( const vec3_t at, float range, qboolean see, int self, vec3_t aim );
+qboolean G_BoardersCommand( const char *cmd );
+// g_shipbot.c, for them
+void G_BoardField( int ship, const int *prey, int num );
+int G_BoardWay( const vec3_t at, vec3_t out, vec3_t land );
+qboolean G_BoardLanding( int ship, vec3_t in, vec3_t out );
 // g_kraken.c
 void G_KrakenClear( void );
 void G_KrakenFrame( void );

@@ -24,6 +24,10 @@ void		CG_DrawDeck( void );
 // cg_ghosts.c
 void		CG_GhostsRegister( void );
 qboolean	CG_GhostEvent( centity_t *cent, int event, vec3_t position );
+void		CG_BoardersRegister( void );
+qboolean	CG_BoardEvent( centity_t *cent, int event, vec3_t position );
+void		CG_AddBoarders( void );
+void		CG_DrawBoarders( void );
 // cg_kraken.c
 void		CG_KrakenRegister( void );
 qboolean	CG_KrakenEvent( centity_t *cent, int event, vec3_t position );

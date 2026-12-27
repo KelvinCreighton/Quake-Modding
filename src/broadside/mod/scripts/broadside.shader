@@ -1345,3 +1345,128 @@ broadside/ghoststeel
 		depthFunc equal
 	}
 }
+
+broadside/undead_bones
+{
+	{
+		map models/players/bones/stiff.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_DST_COLOR GL_SRC_COLOR
+		rgbGen const ( .82 1 .74 )
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen const ( .3 .42 .36 )
+		tcGen environment
+	}
+}
+
+broadside/undead_biker
+{
+	{
+		map models/players/biker/cadaver.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_DST_COLOR GL_SRC_COLOR
+		rgbGen const ( .82 1 .74 )
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen const ( .3 .42 .36 )
+		tcGen environment
+	}
+}
+
+broadside/undead_biker_h
+{
+	{
+		map models/players/biker/cadaver_h.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_DST_COLOR GL_SRC_COLOR
+		rgbGen const ( .82 1 .74 )
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen const ( .3 .42 .36 )
+		tcGen environment
+	}
+}
+
+broadside/undead_ranger
+{
+	{
+		map models/players/ranger/wrack.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_DST_COLOR GL_SRC_COLOR
+		rgbGen const ( .82 1 .74 )
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen const ( .3 .42 .36 )
+		tcGen environment
+	}
+}
+
+broadside/undead_ranger_h
+{
+	{
+		map models/players/ranger/wrack_h.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_DST_COLOR GL_SRC_COLOR
+		rgbGen const ( .82 1 .74 )
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen const ( .3 .42 .36 )
+		tcGen environment
+	}
+}
+
+broadside/undead_hat
+{
+	cull none
+	{
+		map textures/broadside/ghost.tga
+		rgbGen const ( .2 .15 .11 )
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen const ( .3 .34 .36 )
+		tcGen environment
+	}
+}
+
+broadside/undead_steel
+{
+	cull none
+	{
+		map textures/broadside/rust.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen const ( .55 .55 .55 )
+		tcGen environment
+	}
+}

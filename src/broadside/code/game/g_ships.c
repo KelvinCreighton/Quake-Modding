@@ -597,7 +597,7 @@ void G_BallImpact( gentity_t *ball, trace_t *tr ) {
 	}
 	G_RadiusDamage( tr->endpos, by, ball->splashDamage, ball->splashRadius, other, MOD_CANNON );
 	ship = BG_ShipAt( tr->endpos, 30 );
-	if ( ship >= 0 && !other->client ) {
+	if ( ship >= 0 && !other->client && other->s.eType != ET_BOARDER ) {
 		G_ShipsHurt( ship, ball->count ? HURT_BALL : HURT_CREW, by, tr->endpos );
 	}
 }

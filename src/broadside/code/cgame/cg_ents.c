@@ -1062,6 +1062,9 @@ static void CG_AddCEntity( centity_t *cent ) {
 	case ET_GHOST:
 		CG_Ghost( cent );
 		break;
+	case ET_BOARDER:
+		CG_Boarder( cent );
+		break;
 	case ET_MOUTH:
 		CG_KrakenMouth( cent );
 		break;

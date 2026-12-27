@@ -296,6 +296,23 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define TENT_LEAVES			5
 #define TENT_AIM_TIME		850
 
+// the undead crew (g_boarders.c). ET_BOARDER: frame = BOARD_* since time, generic1 = looks like a ghost of that number
+#define BOARD_CLIMBS		0
+#define BOARD_WALKS			1
+#define BOARD_SWINGS		2
+#define BOARD_CHOPS			3		// at the ship
+#define BOARD_FALLS			4		// dead (from here on)
+#define BOARD_GONE			5		// in pieces
+#define BOARD_LIES			3200	// ms
+#define BOARD_COMES			0		// generic1 of EV_BOARD. otherEntityNum = which one, otherEntityNum2 = ship, eventParm = so many to go
+#define BOARD_RISES			1
+#define BOARD_SLASH			2
+#define BOARD_CHOP			3
+#define BOARD_HURT			4
+#define BOARD_KILLED		5
+#define BOARD_BURST			6
+#define BOARD_OVER			7
+
 // the drowned dead (g_ghosts.c). ET_GHOST: origin2 = where on the island, frame = GHOST_* since time
 #define GHOST_LOOKS			4		// generic1
 #define GHOST_RISES			0
@@ -321,7 +338,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define BLUNDER_AMMO		8
 #define BLUNDER_FIRE_TIME	1100
 #define BLUNDER_PELLETS		14
-#define BLUNDER_DAMAGE		8
+#define BLUNDER_DAMAGE		12
 #define BLUNDER_SPREAD		1100
 #define BLUNDER_RANGE		1400
 #define BLUNDER_KICK		330		// it throws you back
@@ -635,6 +652,7 @@ typedef enum {
 	EV_KRAKEN,				// generic1 = KRAKEN_*
 	EV_TENTACLE,			// generic1: 0 = comes up, 1 = hits the deck, 2 = grabs, 3 = is cut off
 	EV_GHOST,				// generic1: 0 = comes up, 1 = swings, 2 = goes back
+	EV_BOARD,				// generic1 = BOARD_COMES ...
 	EV_FLYING				// somebody was fired out of a cannon
 
 } entity_event_t;
@@ -797,7 +815,8 @@ typedef enum {
 	MOD_FLYING,				// hit by a player from a cannon
 	MOD_KRAKEN,
 	MOD_POWDER,
-	MOD_MAROONED
+	MOD_MAROONED,
+	MOD_BOARDER
 } meansOfDeath_t;
 
 
@@ -893,6 +912,7 @@ typedef enum {
 	ET_TENTACLE,			// see g_kraken.c
 	ET_MOUTH,
 	ET_GHOST,
+	ET_BOARDER,
 
 	ET_EVENTS				// any of the EV_* events can be added freestanding
 							// by setting eType to ET_EVENTS + eventNum
