@@ -9,10 +9,11 @@ and a piece of sea that fits in goes up and down inside each of them: "flood" in
 #include "../qcommon/q_shared.h"
 #include "bg_public.h"
 
-bgShip_t	bg_ships[2];
+bgShip_t	bg_ships[3];
+float		bg_sailing = 1;
 
 // y, half the width inside: RIB in maps/broadside.py
-static const float	rib[8][2] = { { -1400, 256 }, { -1120, 340 }, { -800, 360 }, { 760, 360 }, { 1040, 316 }, { 1240, 236 }, { 1380, 128 }, { 1440, 32 } };
+static const float	rib[8][2] = { { -1050, 192 }, { -840, 255 }, { -600, 270 }, { 570, 270 }, { 780, 237 }, { 930, 177 }, { 1035, 96 }, { 1080, 24 } };
 
 float BG_ShipWidth( float y ) {
 	int		i;
@@ -44,6 +45,11 @@ void BG_FromShip( int ship, const vec3_t p, vec3_t out ) {
 	out[2] = p[2] + bg_ships[ship].org[2];
 }
 
+// on the island, or over it?
+qboolean BG_OnIsle( const vec3_t p ) {
+	return bg_ships[2].state != SHIP_LOST && fabs( p[0] - bg_ships[2].org[0] ) < ISLE_WIDE && fabs( p[1] - ISLE_Y - bg_ships[2].org[1] ) < ISLE_LONG && p[2] > -60;
+}
+
 // which ship is this in, on or over? -1 = none. (more = how far outside still counts)
 int BG_ShipAt( const vec3_t p, float more ) {
 	vec3_t	v;
@@ -73,7 +79,7 @@ int BG_ShipContents( const vec3_t p, int contents ) {
 		return contents;
 	}
 	BG_ToShip( ship, p, v );
-	if ( v[1] < SHIP_STERN - 24 || v[1] > SHIP_BOW - 68 || v[2] < SHIP_HOLD - 20 || v[2] > SHIP_MAIN || fabs( v[0] ) > BG_ShipWidth( v[1] ) + 16 ) {
+	if ( v[1] < SHIP_STERN - 18 || v[1] > SHIP_BOW - 51 || v[2] < SHIP_GUN - 24 || v[2] > SHIP_MAIN || fabs( v[0] ) > BG_ShipWidth( v[1] ) + 12 ) {
 		return contents;
 	}
 	return p[2] < bg_ships[ship].flood ? contents : contents & ~CONTENTS_WATER;

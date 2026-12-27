@@ -1084,3 +1084,68 @@ broadside/bandana
 		rgbGen lightingDiffuse
 	}
 }
+
+broadside/map_isle_palm
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	surfaceparm trans
+	cull none
+	{
+		map textures/broadside/palm.tga
+		alphaFunc GE128
+		depthWrite
+		rgbGen exactVertex
+	}
+}
+
+textures/broadside/i_sand
+{
+	qer_editorimage textures/broadside/sand.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 100
+	q3map_lightmapSampleSize 32
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/sand.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+
+textures/broadside/i_grass
+{
+	qer_editorimage textures/broadside/jungle.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 100
+	q3map_lightmapSampleSize 32
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/jungle.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+
+textures/broadside/i_rock
+{
+	qer_editorimage textures/broadside/rock.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 100
+	q3map_lightmapSampleSize 32
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/rock.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}

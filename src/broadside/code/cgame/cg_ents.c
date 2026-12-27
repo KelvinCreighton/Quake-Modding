@@ -594,6 +594,8 @@ static void CG_Mover( centity_t *cent ) {
 		ent.hModel = cgs.gameModels[s1->modelindex];
 	}
 
+	CG_ShipPartDraw( s1, &ent );		// broadside
+
 	// add to refresh list
 	trap_R_AddRefEntityToScene(&ent);
 

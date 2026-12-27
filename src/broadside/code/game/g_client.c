@@ -1040,6 +1040,26 @@ void ClientBegin( int clientNum ) {
 	CalculateRanks();
 }
 
+// broadside: after a live update, guns that this version doesn't have any more (they'd stop the game)
+static void DropOldGuns( playerState_t *ps ) {
+	int		i, known = 0;
+
+	for ( i = 1 ; i < bg_numItems ; i++ ) {
+		if ( bg_itemlist[i].giType == IT_WEAPON ) {
+			known |= 1 << bg_itemlist[i].giTag;
+		}
+	}
+	for ( i = 1 ; i < MAX_WEAPONS ; i++ ) {
+		if ( !( known & ( 1 << i ) ) ) {
+			ps->stats[STAT_WEAPONS] &= ~( 1 << i );
+			ps->ammo[i] = 0;
+		}
+	}
+	if ( !( ps->stats[STAT_WEAPONS] & ( 1 << ps->weapon ) ) ) {
+		ps->weapon = ( ps->stats[STAT_WEAPONS] & ( 1 << WP_MACHINEGUN ) ) ? WP_MACHINEGUN : WP_GAUNTLET;
+	}
+}
+
 /*
 ===========
 ClientSpawn
@@ -1213,6 +1233,7 @@ void ClientSpawn(gentity_t *ent) {
 
 	if ( live ) {	// broadside
 		G_LiveInventory( ent );
+		DropOldGuns( &client->ps );
 		VectorCopy( client->ps.origin, ent->r.currentOrigin );
 		trap_LinkEntity( ent );
 	} else if (!level.intermissiontime) {

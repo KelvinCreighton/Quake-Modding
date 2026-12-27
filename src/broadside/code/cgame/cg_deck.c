@@ -50,7 +50,7 @@ void CG_Breakable( centity_t *cent ) {
 void CG_AddSkeletons( void ) {
 	static const struct {
 		float	x, y, yaw;
-	} sits[3] = { { -332, -800, 0 }, { -192, -908, 8 }, { 40, -956, 90 } };		// (on a ship)
+	} sits[3] = { { -202, -908, 0 }, { -84, -1011, 8 }, { 28, -1046, 90 } };		// (on a ship)
 	int		ship = BG_ShipAt( cg.refdef.vieworg, 0 ), i;
 	vec3_t	at, angles;
 
@@ -58,7 +58,7 @@ void CG_AddSkeletons( void ) {
 		return;
 	}
 	for ( i = 0 ; i < 3 ; i++ ) {
-		OnShip( ship, sits[i].x, sits[i].y, SHIP_HOLD, at );
+		OnShip( ship, sits[i].x, sits[i].y, SHIP_GUN, at );
 		if ( Distance( at, cg.refdef.vieworg ) > 1100 ) {
 			continue;
 		}

@@ -4,8 +4,9 @@ broadside: the two ships.
 Each ship is a func_ship (maps/broadside.py) that carries everything: people, things that lie
 around, its guns, its ropes, the places where you start. What hits the hull hurts it. The more it's
 hurt the deeper it lies, and the higher the water stands inside. When there's nothing left it goes
-down for good, and the next ship comes up from behind and takes its place. While one of them is
-gone the other one can't sink, so that there's always somewhere to stand.
+down for good, and a while later the next ship takes its place. While one of them is
+gone the other one can't sink, so that there's always somewhere to stand: it puts in at an island,
+is patched up there, and sails on. Out at sea the next ship waits for it.
 
 Where they are and where it's wet: bg_ships.c. What you see and hear: cgame/cg_ships.c
 */
@@ -21,9 +22,14 @@ Where they are and where it's wet: bg_ships.c. What you see and hear: cgame/cg_s
 #define SINK_SPEED		10.0f	// a second
 #define DROWNED			( SHIP_QUARTER + 26 )	// so deep the last deck is under water
 #define DIVE			1800	// and here nothing sticks out any more
-#define SAIL_FROM		-7000
+#define SAIL_FROM		7000
 #define SAIL_TIME		19000
-#define PAUSE			2500	// between the two
+#define ISLE_FROM		7500	// so far ahead you see the island first
+#define ISLE_SPEED		420.0f	// under full sail
+#define ISLE_SLOWS		14000	// ms
+#define ISLE_WARNS		15000	// before the ship sails again
+#define ISLE_FAR		4600	// what lies on it isn't there yet
+#define PATCH_TIME		22.0f	// seconds from done for to as good as new
 #define SHIP_SCORE		2		// for whoever hurt it most
 
 #define MAX_SHIPGUNS	24
@@ -52,7 +58,9 @@ typedef struct {
 	int			warned;
 } ship_t;
 
-static ship_t		ships[2];
+static ship_t		ships[3];			// (the third is the island)
+static gentity_t	*sea;
+static int			isle, isleSince;	// ISLE_NONE ...
 static gentity_t	*guns[MAX_SHIPGUNS], *ropes[MAX_SHIPROPES], *sharks[MAX_SHARKS];
 static int			numGuns, numRopes;
 
@@ -64,10 +72,10 @@ const char	*shipNames[] = { "Black Marlin", "Rusty Mermaid", "Widow's Grin", "Sa
 
 /*QUAKED func_ship (0 .5 .8) ?
 "ship"	0 or 1
-"part"	hull, flood, panel, gate, lever or sail
+"part"	hull, flood, panel, gate, lever or sail; sea or isle
 */
 void SP_func_ship( gentity_t *ent ) {
-	static const char	*names[] = { "", "hull", "flood", "panel", "gate", "lever", "sail" };
+	static const char	*names[] = { "", "hull", "flood", "panel", "gate", "lever", "sail", "sea", "isle" };
 	char	*part;
 	int		i, k, ship;
 	ship_t	*s;
@@ -76,7 +84,7 @@ void SP_func_ship( gentity_t *ent ) {
 	G_SpawnString( "part", "hull", &part );
 	s = &ships[ship & 1];
 	trap_SetBrushModel( ent, ent->model );
-	for ( i = 1 ; i < 6 && Q_stricmp( part, names[i] ) ; i++ ) {
+	for ( i = 1 ; i < 8 && Q_stricmp( part, names[i] ) ; i++ ) {
 	}
 	ent->s.eType = ET_MOVER;
 	ent->s.generic1 = i + ( ship & 1 ? 16 : 0 );
@@ -85,6 +93,20 @@ void SP_func_ship( gentity_t *ent ) {
 	ent->classname = "func_ship";
 	ent->moverState = MOVER_1TO2;		// (never something that opens when it's shot)
 	switch ( i ) {
+	case PART_SEA:
+		sea = ent;
+		ent->s.generic1 = i;
+		ent->ship = 0;
+		ent->r.contents = 0;
+		ent->s.apos.trType = TR_COURSE;
+		ent->s.apos.trDelta[0] = ent->s.apos.trDelta[1] = SAIL_SPEED;
+		break;
+	case PART_ISLE:
+		ent->s.generic1 = i;
+		ent->ship = 3;
+		ships[2].hull = ent;
+		ships[2].contents = ent->r.contents;
+		break;
 	case PART_HULL:
 		s->hull = ent;
 		s->contents = ent->r.contents;
@@ -107,7 +129,7 @@ void SP_func_ship( gentity_t *ent ) {
 		G_SpawnInt( "count", "0", &k );
 		s->sail[k & 1] = ent;
 		ent->r.contents = 0;
-		ent->s.angles2[0] = k & 1 ? 700 : -40;		// its mast
+		ent->s.angles2[0] = k & 1 ? 525 : -30;		// its mast
 		break;
 	}
 	trap_LinkEntity( ent );
@@ -169,6 +191,9 @@ void G_ShipsClear( void ) {
 	memset( bg_ships, 0, sizeof( bg_ships ) );
 	memset( sharks, 0, sizeof( sharks ) );
 	numGuns = numRopes = 0;
+	sea = NULL;
+	isle = ISLE_NONE;
+	bg_sailing = 1;
 }
 
 gentity_t *G_ShipHull( int ship ) {
@@ -187,7 +212,7 @@ int G_ShipsPointContents( const vec3_t p, int passEntityNum ) {
 
 /*
 How deep it lies, and how high the water stands inside (in its own numbers), when so much is broken.
-First the hold fills, then it comes through the ports of the gun deck, then the main deck gets wet
+First it comes through the ports of the gun deck, then the main deck gets wet
 */
 static float Along( float broken, const float table[][2] ) {
 	int		i;
@@ -198,7 +223,7 @@ static float Along( float broken, const float table[][2] ) {
 }
 
 static const float	deepAt[][2] = { { 0, 0 }, { .25f, 21 }, { .5f, 48 }, { .75f, 138 }, { .95f, 234 }, { 1, 249 } };
-static const float	floodAt[][2] = { { 0, -248 }, { .06f, -225 }, { .10f, -176 }, { .5f, 24 }, { .56f, 51 }, { .75f, 126 }, { .95f, 228 }, { 1, 249 } };
+static const float	floodAt[][2] = { { 0, -40 }, { .3f, 20 }, { .45f, 38 }, { .56f, 58 }, { .75f, 126 }, { .95f, 228 }, { 1, 249 } };
 
 static void Hold( gentity_t *ent, const vec3_t offset, const trajectory_t *tr ) {
 	ent->s.pos = *tr;
@@ -361,7 +386,7 @@ void G_ShipsInit( void ) {
 	for ( i = 0 ; i < 2 ; i++ ) {
 		Whole( i );
 		SetState( i, SHIP_AFLOAT );
-		VectorSet( ships[i].flood->r.currentOrigin, 0, 0, -248 );
+		VectorSet( ships[i].flood->r.currentOrigin, 0, 0, -40 );
 		ships[i].hull->s.otherEntityNum2 = ships[i].name;
 	}
 	for ( i = 0 ; i < 2 ; i++ ) {
@@ -458,9 +483,9 @@ void G_ShipsHurt( int ship, float damage, gentity_t *by, const vec3_t at ) {
 		BG_ToShip( ship, at, v );
 		if ( v[0] > SHIP_SIDE - 40 && v[2] > SHIP_GUN - 30 && v[2] < SHIP_GUN + 160 ) {
 			for ( i = 0 ; i < 4 ; i++ ) {
-				static const int	y[4] = { -400, 0, 400, 690 };		// PANELS in broadside.py
+				static const int	y[4] = { -300, 0, 300, 517 };		// PANELS in broadside.py
 
-				if ( fabs( v[1] - y[i] ) < 90 ) {
+				if ( fabs( v[1] - y[i] ) < 70 ) {
 					Panel( s, i, qfalse );
 				}
 			}
@@ -770,7 +795,7 @@ void G_ShipsAnswer( const vec3_t at, gentity_t *by, int num ) {
 		return;
 	}
 	VectorCopy( gun->r.currentOrigin, from );
-	from[0] += gun->s.generic1 ? -150 : 150;
+	from[0] += gun->s.generic1 ? -110 : 110;
 	from[2] += 40;
 	for ( i = 0 ; i < 3 ; i++ ) {
 		to[i] = at[i] + ( i < 2 && num ? crandom() * 75 : 0 );
@@ -993,7 +1018,7 @@ qboolean G_ShipsCutRope( const vec3_t at, gentity_t *by ) {
 }
 
 // ... into a mast: the third time the sail comes down
-static const float	mastY[2] = { -40, 700 };
+static const float	mastY[2] = { -30, 525 };
 
 qboolean G_ShipsChop( const vec3_t at, gentity_t *by ) {
 	int			ship = BG_ShipAt( at, 0 ), i;
@@ -1042,7 +1067,7 @@ static void RunSails( int ship ) {
 					continue;
 				}
 				BG_ToShip( ship, ent->client->ps.origin, v );
-				if ( fabs( v[0] ) > SAIL_REACH_X || fabs( v[1] - mastY[i] - 80 ) > SAIL_REACH_Y || v[2] < SHIP_MAIN || v[2] > SHIP_MAIN + 130 || ent == s->sailBy[i] ) {
+				if ( fabs( v[0] ) > SAIL_REACH_X || fabs( v[1] - mastY[i] - 60 ) > SAIL_REACH_Y || v[2] < SHIP_MAIN || v[2] > SHIP_MAIN + 130 || ent == s->sailBy[i] ) {
 					continue;
 				}
 				ent->client->sailUntil = level.time + SAIL_LIES - SAIL_FALLS - 600;
@@ -1228,13 +1253,13 @@ static void RunBrig( int ship ) {
 			continue;
 		}
 		BG_ToShip( ship, ent->client->ps.origin, v );
-		if ( v[2] < SHIP_HOLD || v[2] > SHIP_GUN || fabs( v[0] ) > SHIP_SIDE + 10 ) {
+		if ( v[2] < SHIP_GUN || v[2] > SHIP_MAIN || fabs( v[0] ) > SHIP_SIDE + 10 ) {
 			continue;
 		}
-		if ( fabs( v[0] - 136 ) < 50 && v[1] > -585 && v[1] < -490 ) {
+		if ( fabs( v[0] - 102 ) < 46 && v[1] > -850 && v[1] < -775 ) {
 			held = qtrue;
 		}
-		if ( v[1] < -620 && v[1] > -960 ) {
+		if ( v[1] < -874 && v[1] > -1050 ) {
 			inside = qtrue;
 		}
 	}
@@ -1245,7 +1270,7 @@ static void RunBrig( int ship ) {
 	s->leverHeld = held;
 	// 0 = shut, 64 to the side = open
 	VectorClear( offset );
-	offset[0] = level.time < s->gateShut ? 0 : ( ship ? -132 : 132 );
+	offset[0] = level.time < s->gateShut ? 0 : ( ship ? -100 : 100 );
 	s->gate->s.apos.trType = s->lever->s.apos.trType = TR_STATIONARY;
 	if ( !VectorCompare( offset, s->gate->shipOffset ) ) {
 		VectorSubtract( offset, s->gate->shipOffset, d );
@@ -1258,8 +1283,8 @@ static void RunBrig( int ship ) {
 				for ( i = 0, ent = g_entities ; i < level.maxclients ; i++, ent++ ) {
 					if ( ent->inuse && ent->client && ent->health > 0 ) {
 						BG_ToShip( ship, ent->client->ps.origin, v );
-						if ( fabs( v[0] ) < 86 && fabs( v[1] + 604 ) < 34 && v[2] < SHIP_GUN && v[2] > SHIP_HOLD ) {
-							ent->client->ps.origin[1] = bg_ships[ship].org[1] - 660;		// in with you
+						if ( fabs( v[0] ) < 68 && fabs( v[1] + 861 ) < 30 && v[2] < SHIP_MAIN && v[2] > SHIP_GUN ) {
+							ent->client->ps.origin[1] = bg_ships[ship].org[1] - 912;		// in with you
 						}
 					}
 				}
@@ -1272,6 +1297,63 @@ static void RunBrig( int ship ) {
 }
 
 // ------------------------------------------------------------ every frame
+
+/*
+The island goes to there, with everybody on it, and what's in its way comes along. (One by one: for
+G_MoverPush the first who can't move is the end of it, for all of them)
+*/
+static void MoveIsle( const vec3_t to ) {
+	gentity_t	*hull = ships[2].hull, *ent;
+	vec3_t		move, was;
+	int			i;
+	qboolean	on;
+
+	VectorSubtract( to, hull->r.currentOrigin, move );
+	if ( VectorLength( move ) < 0.001f ) {
+		return;
+	}
+	VectorCopy( to, hull->r.currentOrigin );
+	trap_LinkEntity( hull );
+	for ( i = 0, ent = g_entities ; i < level.num_entities ; i++, ent++ ) {
+		if ( !ent->inuse || !ent->r.linked || ent->ship ) {
+			continue;		// (what belongs to it is carried)
+		}
+		if ( ent->client ? ent->client->ps.pm_type == PM_SPECTATOR || ent->client->ps.pm_type == PM_NOCLIP : !( ent->flags & FL_DROPPED_ITEM ) && !ent->physicsObject ) {
+			continue;
+		}
+		on = ent->s.groundEntityNum == hull->s.number;
+		if ( !on && ( !BG_OnIsle( ent->r.currentOrigin ) || !G_TestEntityPosition( ent ) ) ) {
+			continue;
+		}
+		VectorCopy( ent->r.currentOrigin, was );
+		if ( ent->client ) {
+			VectorCopy( ent->client->ps.origin, was );
+		}
+		VectorAdd( ent->r.currentOrigin, move, ent->r.currentOrigin );
+		VectorAdd( ent->s.pos.trBase, move, ent->s.pos.trBase );
+		if ( ent->client ) {
+			VectorAdd( ent->client->ps.origin, move, ent->client->ps.origin );
+		}
+		if ( G_TestEntityPosition( ent ) ) {
+			// no room there. Where it was, then?
+			VectorCopy( was, ent->r.currentOrigin );
+			VectorCopy( was, ent->s.pos.trBase );
+			if ( ent->client ) {
+				VectorCopy( was, ent->client->ps.origin );
+			}
+			if ( G_TestEntityPosition( ent ) ) {
+				if ( ent->client ) {
+					G_Damage( ent, hull, hull, NULL, NULL, 1000, 0, MOD_CRUSH );
+				} else {
+					G_FreeEntity( ent );
+					continue;
+				}
+			}
+			ent->s.groundEntityNum = ENTITYNUM_NONE;
+		}
+		trap_LinkEntity( ent );
+	}
+}
 
 static void MoveHull( int ship, const vec3_t to ) {
 	ship_t		*s = &ships[ship];
@@ -1333,15 +1415,15 @@ static void Swallow( int ship ) {
 gentity_t *G_ShipSpawnOn( const vec3_t at, int ship, const char *classname, int eType ) {
 	gentity_t	*ent = G_Spawn();
 
-	if ( ship < 0 ) {
-		ship = BG_ShipAt( at, 60 );
+	if ( ship == -1 ) {
+		ship = BG_OnIsle( at ) ? 2 : BG_ShipAt( at, 60 );
 	}
 	ent->classname = (char *)classname;
 	ent->s.eType = eType;
 	ent->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	G_SetOrigin( ent, (float *)at );
 	VectorCopy( at, ent->s.origin );
-	ent->ship = ship + 1;
+	ent->ship = ship < 0 ? 0 : ship + 1;
 	if ( ship >= 0 ) {
 		VectorSubtract( at, bg_ships[ship].org, ent->shipOffset );
 	}
@@ -1368,8 +1450,7 @@ static void RunShip( int ship ) {
 		if ( t != s->deep && level.time - s->hull->s.pos.trTime >= 200 ) {
 			s->deep = t;
 			VectorSet( base, 0, 0, -s->sunk );
-			speed = ( t - s->sunk ) / SINK_SPEED;
-			msec = speed * 1000 + 1;
+			msec = fabs( t - s->sunk ) * 1000 / SINK_SPEED + 1;
 			VectorSet( delta, 0, 0, ( s->sunk - t ) / ( msec * 0.001f ) );
 			SetHull( s, TR_LINEAR_STOP, base, delta, msec );
 		}
@@ -1405,8 +1486,7 @@ static void RunShip( int ship ) {
 				VectorSet( delta, 0, t < 4 ? 0 : -12 * ( t - 4 ), -( speed > 170 ? 170 : speed ) );
 				SetHull( s, TR_LINEAR, base, delta, 0 );
 			}
-			s->warned = level.time;
-		} else if ( level.time - s->warned > PAUSE ) {
+		} else if ( isle == ISLE_LEFT && level.time - isleSince > 9000 ) {
 			gentity_t	*te;
 
 			// the next one
@@ -1422,7 +1502,7 @@ static void RunShip( int ship ) {
 			te = G_TempEntity( vec3_origin, EV_SHIP_NEW );
 			te->s.generic1 = ship;
 			te->r.svFlags |= SVF_BROADCAST;
-			trap_SendServerCommand( -1, va( "print \"Sail ho! The %s is coming up from behind.\n\"", shipNames[s->name] ) );
+			trap_SendServerCommand( -1, va( "print \"Sail ho! That's the %s ahead.\n\"", shipNames[s->name] ) );
 		}
 		break;
 	case SHIP_COMING:
@@ -1487,6 +1567,188 @@ static void RunShip( int ship ) {
 	}
 }
 
+// ------------------------------------------------------------ the island
+
+/*
+When a ship has gone down the other one looks for land. It lies there for a while, where the lost ship
+was: its piers end at the rail. Then the ship sails on, the island stays behind, and so does whoever
+is still on it. Nothing of that moves the ship. The sea stops (cgame/cg_ships.c), and the island comes.
+*/
+static void Course( float from, float to, int msec ) {
+	vec3_t			at;
+	trajectory_t	*tr = &sea->s.apos;
+
+	BG_EvaluateTrajectory( tr, level.time, at );
+	VectorCopy( at, tr->trBase );
+	tr->trTime = level.time;
+	tr->trDuration = msec;
+	VectorSet( tr->trDelta, to, from, 0 );
+	if ( isle != ISLE_NONE ) {
+		// (it stays where it is in the sea)
+		tr = &ships[2].hull->s.pos;
+		BG_EvaluateTrajectory( tr, level.time, at );
+		VectorCopy( at, tr->trBase );
+		tr->trType = TR_COURSE;
+		tr->trTime = level.time;
+		tr->trDuration = msec;
+		VectorSet( tr->trDelta, -to, -from, 0 );
+	}
+}
+
+static void IsleState( int phase, int state ) {
+	gentity_t	*ent = ships[2].hull;
+
+	isle = phase;
+	isleSince = level.time;
+	bg_ships[2].state = state;
+	ent->s.weapon = phase;
+	ent->r.contents = phase == ISLE_NONE ? 0 : ships[2].contents;
+	if ( phase == ISLE_NONE ) {
+		ent->r.svFlags |= SVF_NOCLIENT;
+	} else {
+		ent->r.svFlags &= ~SVF_NOCLIENT;
+	}
+	trap_LinkEntity( ent );
+}
+
+// (after the first moments, when its things have found their places)
+static void HideIsle( void ) {
+	IsleState( ISLE_NONE, SHIP_LOST );
+	HideThings( 2, qtrue );
+	SetHull( &ships[2], TR_STATIONARY, vec3_origin, vec3_origin, 0 );
+	VectorClear( ships[2].hull->r.currentOrigin );
+	VectorClear( bg_ships[2].org );
+	trap_LinkEntity( ships[2].hull );
+}
+
+static void RunIsle( void ) {
+	static qboolean	things;
+	ship_t			*s = &ships[2];
+	gentity_t		*ent;
+	vec3_t			at;
+	int				i, alone, age = level.time - isleSince;
+	float			y;
+
+	if ( !s->hull || !sea ) {
+		return;
+	}
+	BG_EvaluateTrajectoryDelta( &sea->s.apos, level.time, at );
+	bg_sailing = at[1] / SAIL_SPEED;
+	alone = bg_ships[0].state == SHIP_LOST ? 1 : bg_ships[1].state == SHIP_LOST ? 0 : -1;
+
+	switch ( isle ) {
+	case ISLE_NONE:
+		if ( !s->since ) {
+			// the map has just begun: find out what lies on it
+			if ( age < 1500 ) {
+				for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
+					if ( ent->inuse && !ent->ship && ent->item && ent->s.eType == ET_ITEM && !( ent->flags & FL_DROPPED_ITEM ) && ent->r.currentOrigin[1] < ISLE_Y + ISLE_LONG
+						&& !ent->nextthink ) {
+						ent->ship = 3;
+						VectorCopy( ent->r.currentOrigin, ent->shipOffset );
+					}
+				}
+				return;
+			}
+			s->since = 1;
+			things = qfalse;
+			HideIsle();
+			return;
+		}
+		if ( alone < 0 || bg_ships[alone].state != SHIP_AFLOAT ) {
+			return;
+		}
+		// under full sail, until it's time to slow down
+		VectorSet( at, alone ? -ISLE_X : ISLE_X, ISLE_FROM - ISLE_Y, 0 );
+		SetHull( s, TR_STATIONARY, at, vec3_origin, 0 );
+		VectorCopy( at, s->hull->r.currentOrigin );
+		VectorCopy( at, bg_ships[2].org );
+		IsleState( ISLE_NEAR, SHIP_COMING );
+		Course( SAIL_SPEED, ISLE_SPEED, 3000 );
+		s->warned = 0;
+		s->hull->s.time2 = 0;
+		G_ShipSay( va( "Land ho!\nThe %s heads for an island", shipNames[ships[alone].name] ) );
+		G_LogPrintf( "Island: ahead of %i after %i\n", alone, level.time );
+		break;
+	case ISLE_NEAR:
+		BG_EvaluateTrajectory( &s->hull->s.pos, level.time, at );
+		y = at[1] + ISLE_Y;
+		if ( !s->warned && y <= ISLE_SPEED * ISLE_SLOWS * 0.0005f ) {
+			s->warned = 1;
+			// (exactly there in the end, however long a frame was)
+			Course( y * 2000 / ISLE_SLOWS, 0, ISLE_SLOWS );
+			isleSince = level.time;
+		} else if ( s->warned && age > ISLE_SLOWS ) {
+			i = ( g_ashore.integer < 20 ? 20 : g_ashore.integer ) * 1000;
+			IsleState( ISLE_HERE, SHIP_AFLOAT );
+			VectorSet( at, bg_ships[2].org[0], -ISLE_Y, 0 );
+			SetHull( s, TR_STATIONARY, at, vec3_origin, 0 );
+			s->hull->s.time2 = level.time + i;
+			G_ShipSay( va( "The anchor drops!\nThe %s stays for %i seconds", alone < 0 ? "ship" : shipNames[ships[alone].name], i / 1000 ) );
+			G_LogPrintf( "Island: there after %i\n", level.time );
+		}
+		break;
+	case ISLE_HERE:
+		if ( bg_ships[2].state == SHIP_AFLOAT && level.time > s->hull->s.time2 - ISLE_WARNS ) {
+			bg_ships[2].state = SHIP_GOING;
+			G_ShipSay( va( "All aboard!\nWe sail in %i seconds", ISLE_WARNS / 1000 ) );
+			G_AddEvent( s->hull, EV_SHIP_NEW, 0 );
+		}
+		if ( level.time > s->hull->s.time2 ) {
+			IsleState( ISLE_LEFT, SHIP_COMING );
+			Course( 0, ISLE_SPEED, 10000 );
+			G_ShipSay( "Anchor up!" );
+			G_LogPrintf( "Island: left after %i\n", level.time );
+		}
+		break;
+	case ISLE_LEFT:
+		if ( bg_ships[2].org[1] + ISLE_Y < -3300 ) {
+			for ( i = 0, ent = g_entities ; i < level.maxclients ; i++, ent++ ) {
+				if ( ent->inuse && ent->client && ent->health > 0 && ent->client->sess.sessionTeam != TEAM_SPECTATOR && BG_OnIsle( ent->client->ps.origin ) ) {
+					G_Damage( ent, NULL, NULL, NULL, NULL, 100000, DAMAGE_NO_PROTECTION, MOD_MAROONED );
+				}
+			}
+		}
+		if ( bg_ships[2].org[1] + ISLE_Y < -6200 && alone < 0 ) {
+			HideIsle();
+			things = qfalse;
+			Course( ISLE_SPEED, SAIL_SPEED, 5000 );
+			return;
+		}
+		break;
+	}
+	if ( isle == ISLE_NONE ) {
+		return;
+	}
+	BG_EvaluateTrajectory( &s->hull->s.pos, level.time, at );
+	MoveIsle( at );
+	VectorCopy( at, bg_ships[2].org );
+	bg_ships[2].flood = -9999;
+	y = fabs( at[1] + ISLE_Y );
+	if ( things != ( y < ISLE_FAR ) ) {
+		things = y < ISLE_FAR;
+		HideThings( 2, !things );
+	}
+	for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
+		if ( ent->inuse && ent->ship == 3 && ent != s->hull ) {
+			Carry( ent, s );
+		}
+	}
+	// they patch the ship up meanwhile
+	if ( alone >= 0 && ships[alone].broken > 0 && bg_ships[alone].state == SHIP_AFLOAT && isle != ISLE_LEFT ) {
+		s = &ships[alone];
+		s->broken -= ( level.time - level.previousTime ) * 0.001f / PATCH_TIME;
+		if ( s->broken < 0 ) {
+			s->broken = 0;
+			s->warned = 0;
+			memset( s->by, 0, sizeof( s->by ) );
+			for ( i = 0 ; i < 4 ; i++ ) {
+				Panel( s, i, qtrue );
+			}
+		}
+	}
+}
+
 void G_ShipsFrame( void ) {
 	int			i;
 	gentity_t	*spot = NULL;
@@ -1506,6 +1768,7 @@ void G_ShipsFrame( void ) {
 		VectorAdd( spot->shipOffset, bg_ships[spot->ship - 1].org, v );
 		VectorCopy( v, spot->s.origin );
 	}
+	RunIsle();
 	RunGuns();
 }
 
@@ -1574,6 +1837,7 @@ qboolean G_ShipsCommand( const char *cmd ) {
 		return qtrue;
 	}
 	if ( !Q_stricmp( cmd, "ships" ) ) {
+		G_Printf( "ISLE phase %i since %i at %i %i\n", isle, level.time - isleSince, (int)bg_ships[2].org[0], (int)( bg_ships[2].org[1] + ISLE_Y ) );
 		for ( i = 0 ; i < 2 ; i++ ) {
 			G_Printf( "SHIP %i %s state %i broken %i%% at %i %i flood %i t %i\n", i, shipNames[ships[i].name], bg_ships[i].state, (int)( ships[i].broken * 100 ),
 				(int)bg_ships[i].org[1], (int)bg_ships[i].org[2], (int)ships[i].flood->r.currentOrigin[2], level.time );

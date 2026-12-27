@@ -327,7 +327,8 @@ char	*modNames[] = {
 	"MOD_AXE",
 	"MOD_FLYING",
 	"MOD_KRAKEN",
-	"MOD_POWDER"
+	"MOD_POWDER",
+	"MOD_MAROONED"
 };
 
 #ifdef MISSIONPACK

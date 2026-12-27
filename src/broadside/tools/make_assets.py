@@ -578,6 +578,16 @@ def island(name, seed, r, h, peaks):
 island("isle1", 1, 900, 520, ((0, 0, 1, .34), (.45, .3, .5, .3), (-.4, -.35, .45, .3)))
 island("isle2", 2, 620, 240, ((.1, .1, 1, .5), (-.45, .2, .7, .35)))
 island("isle3", 5, 700, 820, ((0, 0, 1, .24), (.3, -.25, .55, .22), (-.3, .4, .38, .3)))
+# a palm to walk under (maps/broadside.py)
+bend = [np.array((26 * t * t, 5 * np.sin(3 * t), 290 * t)) for t in np.linspace(0, 1, 7)]
+trunk = [rod(a, b, 11 - 1.0 * i, 9.6 - 1.0 * i, 8) for i, (a, b) in enumerate(zip(bend, bend[1:]))]
+nuts = [blob(bend[-1] + (9 * np.cos(w), 9 * np.sin(w), -8), (6, 6, 7), 8) for w in (0, 2.1, 4.2)]
+leaves = []
+for q in range(10):
+    w, l, h = q * np.pi / 5 + .2 * np.sin(q * 5), 140 + 22 * np.sin(q * 3), 26 + 20 * (q % 2)
+    c, s = np.cos(w), np.sin(w)
+    leaves.append(sheet([[bend[-1] + (c * l * u_ - s * o * 34, s * l * u_ + c * o * 34, h * 2 * u_ - (92 + h) * u_ * u_ - abs(o) * 10 * u_) for u_ in (0, .2, .4, .6, .8, 1)] for o in (-1, 0, 1)]))
+md3("palm", [(S("beam"), join(*trunk, *nuts)), (S("isle_palm"), join(*leaves))])
 # a lonely needle of rock
 st_ = [rod((0, 0, -10), (3, 2, 50), 26, 15, 7), rod((3, 2, 50), (-2, 5, 86), 15, 2, 7), rod((22, 6, -10), (26, 8, 34), 13, 3, 6)]
 md3("needle", [(S("isle_rock"), join(*st_))])

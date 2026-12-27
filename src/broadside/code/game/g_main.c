@@ -39,6 +39,7 @@ gentity_t		g_entities[MAX_GENTITIES];
 gclient_t		g_clients[MAX_CLIENTS];
 
 vmCvar_t	g_shipCrew;			// broadside: the guns nobody mans fire now and then
+vmCvar_t	g_ashore;				// broadside: seconds at an island
 vmCvar_t	g_kraken;				// broadside: seconds between two visits, 0 = never
 vmCvar_t	g_gametype;
 vmCvar_t	g_dmflags;
@@ -117,6 +118,7 @@ static cvarTable_t		gameCvarTable[] = {
 	{ &g_dmflags, "dmflags", "0", CVAR_SERVERINFO | CVAR_ARCHIVE, 0, qtrue  },
 	{ &g_shipCrew, "g_shipCrew", "1", CVAR_ARCHIVE, 0, qfalse },	// broadside
 	{ &g_kraken, "g_kraken", "270", CVAR_ARCHIVE, 0, qfalse },
+	{ &g_ashore, "g_ashore", "75", CVAR_ARCHIVE, 0, qfalse },
 	{ &g_fraglimit, "fraglimit", "20", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
 	{ &g_timelimit, "timelimit", "0", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
 	{ &g_capturelimit, "capturelimit", "8", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },

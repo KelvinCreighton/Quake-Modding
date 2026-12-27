@@ -513,7 +513,7 @@ static void PM_WaterMove( void ) {
 		wishvel[2] += scale * pm->cmd.upmove;
 	}
 	if ( BG_ShipAt( pm->ps->origin, 0 ) < 0 ) {
-		wishvel[1] -= 55;		// broadside: the ships sail on without you
+		wishvel[1] -= 55 * ( bg_sailing > 1.6f ? 1.6f : bg_sailing );		// broadside: the ships sail on without you
 	}
 
 	VectorCopy (wishvel, wishdir);

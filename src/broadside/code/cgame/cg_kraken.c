@@ -213,8 +213,8 @@ void CG_KrakenMouth( centity_t *cent ) {
 	VectorCopy( cent->lerpOrigin, re.lightingOrigin );
 	re.lightingOrigin[2] = 160;
 	re.renderfx = RF_NOSHADOW | RF_LIGHTING_ORIGIN;
-	VectorSet( re.axis[0], 4 * wide, 0, 0 );
-	VectorSet( re.axis[1], 0, 4 * wide, 0 );
+	VectorSet( re.axis[0], 3 * wide, 0, 0 );
+	VectorSet( re.axis[1], 0, 3 * wide, 0 );
 	VectorSet( re.axis[2], 0, 0, 4 );
 	re.nonNormalizedAxes = qtrue;
 	Colour( re.shaderRGBA, 1, 1, 1, 1 );
@@ -226,7 +226,7 @@ void CG_KrakenMouth( centity_t *cent ) {
 		float	w = random() * M_PI * 2;
 
 		cent->trailTime = cg.time;
-		VectorSet( p, cent->lerpOrigin[0] + cos( w ) * 740 * wide, sin( w ) * 1640 * wide, 4 );
+		VectorSet( p, cent->lerpOrigin[0] + cos( w ) * 555 * wide, sin( w ) * 1230 * wide, 4 );
 		VectorSet( v, crandom() * 50, crandom() * 50 - 40, 90 + rand() % 160 );
 		Puff( kk.splash, p, v, 26 + rand() % 34, 0.85f, 0.9f, 0.95f, 0.75f, 1100 );
 	}
@@ -330,16 +330,16 @@ void CG_AddKraken( void ) {
 		// dark, on both sides of the hull (the inside of the ship stays as it is)
 		Colour( c, 1, 1, 1, 0.9f * f );
 		for ( i = -1 ; i < 2 ; i += 2 ) {
-			VectorSet( p[0], mid + i * 392, -1900, 1.6f );
-			VectorSet( p[1], mid + i * 392, 1900, 1.6f );
-			VectorSet( p[2], mid + i * 980, 1900, 1.6f );
-			VectorSet( p[3], mid + i * 980, -1900, 1.6f );
+			VectorSet( p[0], mid + i * 294, -1900, 1.6f );
+			VectorSet( p[1], mid + i * 294, 1900, 1.6f );
+			VectorSet( p[2], mid + i * 780, 1900, 1.6f );
+			VectorSet( p[3], mid + i * 780, -1900, 1.6f );
 			Quad( kk.dark, p[0], p[1], p[2], p[3], 0, 1, c, c );
 			// an eye looks up at you, now and then
 			k = sin( cg.time * 0.0007f + i + ship );
 			if ( k > -0.4f && !eats[ship] ) {
 				k = Ease( ( k + 0.4f ) * 2.2f ) * f;
-				w = mid + i * 590;
+				w = mid + i * 440;
 				Colour( c, k, k, k, 1 );
 				VectorSet( p[0], w - 110, 180 - 110, 2.2f );
 				VectorSet( p[1], w + 110, 180 - 110, 2.2f );

@@ -1287,6 +1287,18 @@ void BG_EvaluateTrajectory( const trajectory_t *tr, int atTime, vec3_t result ) 
 		}
 		VectorMA( tr->trBase, deltaTime * deltaTime * deltaTime, tr->trDelta, result );
 		break;
+	case TR_COURSE:		// broadside
+		deltaTime = ( atTime - tr->trTime ) * 0.001f;
+		phase = tr->trDuration * 0.001f;
+		VectorCopy( tr->trBase, result );
+		if ( deltaTime <= 0 ) {
+			result[1] += tr->trDelta[1] * deltaTime;
+		} else if ( deltaTime < phase ) {
+			result[1] += tr->trDelta[1] * deltaTime + ( tr->trDelta[0] - tr->trDelta[1] ) * deltaTime * deltaTime / ( 2 * phase );
+		} else {
+			result[1] += ( tr->trDelta[0] + tr->trDelta[1] ) * 0.5f * phase + tr->trDelta[0] * ( deltaTime - phase );
+		}
+		break;
 	default:
 		Com_Error( ERR_DROP, "BG_EvaluateTrajectory: unknown trType: %i", tr->trType );
 		break;
@@ -1336,6 +1348,11 @@ void BG_EvaluateTrajectoryDelta( const trajectory_t *tr, int atTime, vec3_t resu
 			deltaTime = 0;
 		}
 		VectorScale( tr->trDelta, -3000 * deltaTime * deltaTime / tr->trDuration, result );
+		break;
+	case TR_COURSE:		// broadside
+		deltaTime = tr->trDuration ? ( atTime - tr->trTime ) / (float)tr->trDuration : 1;
+		deltaTime = deltaTime < 0 ? 0 : deltaTime > 1 ? 1 : deltaTime;
+		VectorSet( result, 0, tr->trDelta[1] + ( tr->trDelta[0] - tr->trDelta[1] ) * deltaTime, 0 );
 		break;
 	default:
 		Com_Error( ERR_DROP, "BG_EvaluateTrajectoryDelta: unknown trType: %i", tr->trType );

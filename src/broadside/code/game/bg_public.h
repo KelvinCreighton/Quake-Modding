@@ -192,18 +192,17 @@ typedef struct {
 } pmove_t;
 
 // broadside: the ships (bg_ships.c, g_ships.c). The heights are those of maps/broadside.py
-#define SHIP_GAP			600		// the middle of each ship from x = 0
+#define SHIP_GAP			500		// the middle of each ship from x = 0
 #define SHIP_KEEL			-228
-#define SHIP_HOLD			-180
 #define SHIP_GUN			36
 #define SHIP_MAIN			252
 #define SHIP_QUARTER		456
 #define SHIP_FORE			396
 #define SHIP_NEST			972
-#define SHIP_STERN			-1400	// y of its two ends
-#define SHIP_BOW			1540
-#define SHIP_SIDE			360		// half the width inside, in the middle
-#define SHIP_WALL			40
+#define SHIP_STERN			-1050	// y of its two ends
+#define SHIP_BOW			1155
+#define SHIP_SIDE			270		// half the width inside, in the middle
+#define SHIP_WALL			30
 
 #define SHIP_AFLOAT			0
 #define SHIP_GOING			1		// too much: down it goes
@@ -216,7 +215,21 @@ typedef struct {
 	int		state;
 } bgShip_t;
 
-extern	bgShip_t	bg_ships[2];
+extern	bgShip_t	bg_ships[3];	// the third is the island (g_ships.c): SHIP_COMING, SHIP_AFLOAT = it lies there, SHIP_GOING = the ship leaves soon
+extern	float		bg_sailing;		// how fast the ships go, 1 = as usual, 0 = at anchor
+
+// the island
+#define ISLE_Y				-5200	// where it is in the map (maps/broadside.py)
+#define ISLE_X				822		// how far from x = 0 when it's there: its piers end at the rail of the ship
+#define ISLE_WIDE			1010
+#define ISLE_LONG			1520
+#define ISLE_NONE			0		// s.weapon of it
+#define ISLE_NEAR			1
+#define ISLE_HERE			2		// s.time2 = when the ship sails
+#define ISLE_LEFT			3
+#define SAIL_SPEED			160.0f
+
+qboolean BG_OnIsle( const vec3_t p );
 
 float BG_ShipWidth( float y );
 void BG_ToShip( int ship, const vec3_t p, vec3_t out );
@@ -230,8 +243,11 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define PART_PANEL			3
 #define PART_GATE			4
 #define PART_LEVER			5
+#define PART_SEA			7		// what you see of the sea. s.apos = how far the ships have come (along y)
+#define PART_ISLE			8
 #define PART_SAIL			6		// s.time = when it came down
 
+#define TR_COURSE			7		// along y, trDelta[1] a second at first, trDelta[0] a second after trDuration
 #define TR_SAIL				6		// a trajectory: comes from trBase + trDelta, slower and slower, and stops at trBase
 
 // the guns of the ships
@@ -248,7 +264,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 
 // the ropes
 #define ROPE_LENGTH			462
-#define ROPE_HOME_X			340		// where the free end waits, in the numbers of its ship
+#define ROPE_HOME_X			250		// where the free end waits, in the numbers of its ship
 #define ROPE_HOME_Z			( SHIP_MAIN + 60 )
 #define ROPE_GRAB			76
 #define ROPE_BACK			2600	// ms until it's home again after somebody let go
@@ -291,8 +307,8 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define SAIL_FALLS			700		// ms
 #define SAIL_LIES			4200	// until it's gone
 #define SAIL_BACK			40000	// until there's a new one
-#define SAIL_REACH_X		350
-#define SAIL_REACH_Y		170
+#define SAIL_REACH_X		265
+#define SAIL_REACH_Y		135
 
 // broadside: the guns (g_pirateguns.c)
 #define HOOK_FIRE_TIME		500
@@ -781,7 +797,8 @@ typedef enum {
 	MOD_AXE,
 	MOD_FLYING,				// hit by a player from a cannon
 	MOD_KRAKEN,
-	MOD_POWDER
+	MOD_POWDER,
+	MOD_MAROONED
 } meansOfDeath_t;
 
 

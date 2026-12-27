@@ -1,7 +1,8 @@
 # Broadside
 
 Two pirate ships side by side at sunset, shooting each other to pieces while you fight on both of
-them. The ships stand still: the sea, the islands and the sky go by.
+them. The ships stand still: the sea, the islands and the sky go by. Each ship has two levels: the
+open deck with its raised ends, and the gun deck below.
 
 To play: `./play.sh broadside +map broadside`
 
@@ -9,11 +10,21 @@ To play: `./play.sh broadside +map broadside`
 
 - The two bars at the top are the two ships. **Cannonballs, kegs and rockets that hit a hull
   damage it.** The crew fires a gun now and then too, so it always goes on.
-- The more damage, the deeper a ship lies and the higher the water stands inside: first the hold,
-  then the gun deck. It burns and smokes more and more.
+- The more damage, the deeper a ship lies and the higher the water stands inside: first the gun
+  deck, then the main deck. It burns and smokes more and more.
 - At nothing left it goes down, and you have about 15 seconds to get off. Whoever did most of the
-  damage gets 2 points. Soon a **new ship** with another name sails in from behind. In a busy match
-  a ship lasts about 3 to 5 minutes.
+  damage gets 2 points. In a busy match a ship lasts about 3 to 5 minutes.
+
+## Land ho!
+
+- The ship that's left looks for land. About 40 seconds later it **ties up at an island** and stays for
+  75 seconds, while the crew repairs it. A clock at the top counts down.
+- Two piers lead from the rail to the beach. The best things lie on land: mega health on the big hill, body armor in
+  the hut, and nearly every gun.
+- **"All aboard!"** comes 15 seconds before it sails. If you're still ashore then, run or jump: whoever
+  stays on the island is left behind and dies.
+- Out at sea a **new ship** with another name turns up ahead, and the fight goes on, until one
+  sinks again.
 
 ## Getting around
 
@@ -23,7 +34,7 @@ To play: `./play.sh broadside +map broadside`
 | **Cannons** (below deck, and on the upper decks) | Stand behind one, look where it should shoot, press attack. 3.5 seconds to load |
 | **Cannon yourself** | At a cannon, press **jump** to climb in. The dots show where you'll fly. Attack fires you. Whoever you hit bursts; otherwise you land there. Jump climbs out again |
 | **Nets** | Walk against them to climb: up from the sea, up the mast. Look down to climb down |
-| **The brig**, deep below | Body armor is in there. Whoever stands at the lever outside shuts the door for 7 seconds |
+| **The brig**, at the back of the gun deck | Body armor is in there. Whoever stands at the lever outside shuts the door for 7 seconds |
 | **The sea** | It carries you back past the ships. After 5 seconds the sharks come |
 | **Barrels and boxes** | They break. About one in three has health or ammo in it. The red ones blow up. They're back after 40 seconds |
 
@@ -40,7 +51,7 @@ To play: `./play.sh broadside +map broadside`
 | **Brass Musket** | 7 | One very strong shot, straight, that leaves a streak of smoke | crow's nest |
 | **Treasure Map** | 8 | See below | |
 | **Harpoon** | H | On a line. Hits a player: hold attack to reel them in. Hits wood: it pulls you there | front deck |
-| **Powder Kegs** | J | Rolls along the deck and blows up. Look down or crouch to put it there as a trap: it stays until it's shot. They leave a trail of powder that burns, and one keg sets off the next | hold |
+| **Powder Kegs** | J | Rolls along the deck and blows up. Look down or crouch to put it there as a trap: it stays until it's shot. They leave a trail of powder that burns, and one keg sets off the next | gun deck, at the front |
 
 The keys are in **Setup → Controls → Shoot**, if you want others.
 
@@ -58,4 +69,5 @@ onto the deck and grab people. **Cut off four within about 40 seconds** (the axe
 leaves; those who did it get points. If not, a giant mouth pulls the whole ship under.
 
 For trying things out, in the console (key `~`): `g_shipCrew 0` = the crew doesn't shoot,
-`g_kraken 0` = no kraken (or the seconds between two visits).
+`g_kraken 0` = no kraken (or the seconds between two visits),
+`g_ashore 75` = how many seconds a ship stays at the island (20 or more).

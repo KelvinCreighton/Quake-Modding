@@ -2,15 +2,15 @@
 broadside: everything you see and hear of the ships that isn't in the map: the guns and ropes,
 what sails past, foam, smoke, holes in the wood, and the three guns of the pirates.
 
-The ships don't sail. The sea slides past them at SAIL_SPEED (its texture does: broadside.shader),
-and the islands, birds and driftwood here go just as fast.
+The ships don't sail. The sea slides past them (its texture does: broadside.shader, at SAIL_SPEED),
+and the islands, birds and driftwood here go just as fast. How far they've come is in the entity
+"sea" (g_ships.c); it stops when a ship lies at an island.
 
 What the server does: game/g_ships.c and g_pirateguns.c
 */
 #include "cg_ships.h"
 
-#define SAIL_SPEED		160.0f
-#define SHIP_WAKE		1424.0f
+#define SHIP_WAKE		1068.0f
 #define MAX_SHIP_MARKS	96
 
 static const char	*shipNames[] = { "Black Marlin", "Rusty Mermaid", "Widow's Grin", "Salty Kraken", "Gilded Rat", "Drowned Duke", "Crimson Gull", "Leaky Lady",
@@ -34,7 +34,8 @@ typedef struct {
 
 static shipMark_t	marks[MAX_SHIP_MARKS];
 static int			nextMark;
-static int			hullNum[2], floodNum[2];
+static int			hullNum[2], floodNum[2], seaNum, isleNum;
+static float		sailed = 0;			// so far
 static float		hullTilt[2];
 
 void CG_ShipsRegister( void ) {
@@ -92,7 +93,8 @@ void CG_ShipsRegister( void ) {
 		marks[i].ship = -1;
 	}
 	memset( bg_ships, 0, sizeof( bg_ships ) );
-	hullNum[0] = hullNum[1] = floodNum[0] = floodNum[1] = 0;
+	hullNum[0] = hullNum[1] = floodNum[0] = floodNum[1] = seaNum = isleNum = 0;
+	bg_ships[2].state = SHIP_LOST;
 }
 
 void CG_PirateGunRegister( weaponInfo_t *w, int weaponNum ) {
@@ -178,6 +180,14 @@ qboolean CG_ShipPartSolid( const entityState_t *es ) {
 	if ( es->eType != ET_MOVER || !es->generic1 ) {
 		return qtrue;
 	}
+	if ( part == PART_SEA ) {
+		seaNum = es->number;
+		return qfalse;
+	}
+	if ( part == PART_ISLE ) {
+		isleNum = es->number;
+		return es->weapon != ISLE_NONE;
+	}
 	if ( part == PART_HULL ) {
 		hullNum[ship] = es->number;
 	} else if ( part == PART_FLOOD ) {
@@ -203,6 +213,17 @@ void CG_ShipsNewFrame( void ) {
 		cg.weaponSelect = cg.snap->ps.weapon;
 	}
 
+	if ( seaNum ) {
+		BG_EvaluateTrajectory( &cg_entities[seaNum].currentState.apos, cg.time, at );
+		sailed = at[1];
+		BG_EvaluateTrajectoryDelta( &cg_entities[seaNum].currentState.apos, cg.time, at );
+		bg_sailing = at[1] / SAIL_SPEED;
+	}
+	bg_ships[2].state = SHIP_LOST;
+	if ( isleNum && cg_entities[isleNum].currentValid && cg_entities[isleNum].currentState.weapon != ISLE_NONE ) {
+		bg_ships[2].state = cg_entities[isleNum].currentState.weapon == ISLE_HERE ? SHIP_AFLOAT : SHIP_COMING;
+		BG_EvaluateTrajectory( &cg_entities[isleNum].currentState.pos, cg.time, bg_ships[2].org );
+	}
 	for ( i = 0 ; i < 2 ; i++ ) {
 		if ( !hullNum[i] || !floodNum[i] ) {
 			continue;
@@ -660,6 +681,30 @@ void CG_ShipRope( centity_t *cent ) {
 	}
 }
 
+// a sea that can stand still, and an island that comes up over the horizon
+void CG_ShipPartDraw( const entityState_t *es, refEntity_t *re ) {
+	int		part = es->generic1 & 15, i;
+	float	f;
+	vec3_t	mid;
+
+	if ( part == PART_SEA || part == PART_FLOOD ) {
+		re->shaderTime = cg.time * 0.001f - sailed / SAIL_SPEED;
+		AxisClear( re->axis );		// (apos isn't an angle here)
+	} else if ( part == PART_ISLE && es->generic1 ) {
+		f = ( 7000 - fabs( re->origin[1] + ISLE_Y ) ) / 2400;
+		f = f < 0.02f ? 0.02f : f > 1 ? 1 : f;
+		f *= 2 - f;
+		if ( f < 1 ) {
+			VectorSet( mid, 0, ISLE_Y, 0 );
+			VectorMA( re->origin, 1 - f, mid, re->origin );
+			for ( i = 0 ; i < 3 ; i++ ) {
+				VectorScale( re->axis[i], f, re->axis[i] );
+			}
+			re->nonNormalizedAxes = qtrue;
+		}
+	}
+}
+
 // qtrue = it isn't up there. It comes down, lies on everybody, and somebody drags it away
 qboolean CG_ShipSail( centity_t *cent ) {
 	entityState_t	*es = &cent->currentState;
@@ -683,7 +728,7 @@ qboolean CG_ShipSail( centity_t *cent ) {
 	f = age / (float)SAIL_FALLS;
 	f = f > 1 ? 1 : f * f;
 	g = age > SAIL_LIES - 700 ? ( age - SAIL_LIES + 700 ) / 700.0f : 0;		// off with it
-	wide = 340;
+	wide = 255;
 	for ( x = 0 ; x < 9 ; x++ ) {
 		for ( y = 0 ; y < 7 ; y++ ) {
 			w = ( x - 4 ) / 4.0f;
@@ -691,7 +736,7 @@ qboolean CG_ShipSail( centity_t *cent ) {
 			h = 7 + 9 * sin( x * 2.3f + y * 1.4f + es->number ) * cos( y * 2.1f - x );
 			z1 = SHIP_MAIN + 10 + h;							// how it lies
 			// over whoever is below it
-			VectorSet( v, w * wide * ( 1 - g ) + g * wide, mast + ( y - 3 ) / 3.0f * 160 * f + 80 * f + ( 1 - f ) * 12, z0 + ( z1 - z0 ) * f );
+			VectorSet( v, w * wide * ( 1 - g ) + g * wide, mast + ( y - 3 ) / 3.0f * 130 * f + 60 * f + ( 1 - f ) * 12, z0 + ( z1 - z0 ) * f );
 			v[2] += sin( f * M_PI ) * 34 * ( 1 - w * w );
 			OnShip( ship, v[0], v[1], v[2], grid[x][y] );
 			for ( i = 0 ; i < MAX_CLIENTS ; i++ ) {
@@ -1177,7 +1222,7 @@ qboolean CG_ShipEvent( centity_t *cent, int event, vec3_t position ) {
 
 static float Slide( float offset, float length ) {
 	// (+ length / 2 .. - length / 2, at the speed of the sea)
-	float	y = offset + ( cg.time % 3600000 ) * 0.001f * SAIL_SPEED;
+	float	y = offset + sailed;
 
 	return length * 0.5f - ( y - length * floor( y / length ) );
 }
@@ -1214,7 +1259,7 @@ static void Driftwood( void ) {
 	static const struct {
 		float	x, y;
 		int		model;
-	} drift[] = { { 20, 0, 0 }, { -30, 1700, 1 }, { 1260, 900, 1 }, { -1320, 2600, 0 }, { 60, 3400, 1 }, { -1700, 4300, 1 }, { 1800, 5000, 0 }, { 10, 5600, 0 } };
+	} drift[] = { { 20, 0, 0 }, { -30, 1700, 1 }, { 960, 900, 1 }, { -1020, 2600, 0 }, { 60, 3400, 1 }, { -1700, 4300, 1 }, { 1800, 5000, 0 }, { 10, 5600, 0 } };
 	int		i;
 	vec3_t	at, angles;
 	float	f;
@@ -1269,13 +1314,13 @@ static void Gulls( void ) {
 
 // the white water along a hull, and what it leaves behind
 static void Foam( int ship ) {
-	static const float	ys[] = { -1424, -1120, -800, -260, 260, 760, 1040, 1240, 1380, 1472 };
+	static const float	ys[] = { -1068, -840, -600, -195, 195, 570, 780, 930, 1035, 1104 };
 	vec3_t	a, b, c, d;
 	byte	near[4], far[4], none[4];
 	int		i, s;
 	float	w1, w2, y, strong, mid = ship ? SHIP_GAP : -SHIP_GAP, along;
 
-	strong = bg_ships[ship].org[2] < -SHIP_MAIN ? 1 - ( -SHIP_MAIN - bg_ships[ship].org[2] ) / 210 : 1;
+	strong = ( bg_sailing > 1 ? 1 : bg_sailing ) * ( bg_ships[ship].org[2] < -SHIP_MAIN ? 1 - ( -SHIP_MAIN - bg_ships[ship].org[2] ) / 210 : 1 );
 	if ( bg_ships[ship].state == SHIP_LOST || strong <= 0 ) {
 		return;
 	}
@@ -1284,8 +1329,8 @@ static void Foam( int ship ) {
 	Colour( none, 0.9f, 0.97f, 1, 0 );
 	for ( s = -1 ; s < 2 ; s += 2 ) {
 		for ( i = 0 ; i < ARRAY_LEN( ys ) - 1 ; i++ ) {
-			w1 = i == ARRAY_LEN( ys ) - 1 ? 8 : BG_ShipWidth( ys[i] ) + 38;
-			w2 = i == ARRAY_LEN( ys ) - 2 ? 8 : BG_ShipWidth( ys[i + 1] ) + 38;
+			w1 = i == ARRAY_LEN( ys ) - 1 ? 8 : BG_ShipWidth( ys[i] ) + 28;
+			w2 = i == ARRAY_LEN( ys ) - 2 ? 8 : BG_ShipWidth( ys[i + 1] ) + 28;
 			along = 0.62f + 0.38f * i / ARRAY_LEN( ys );
 			Colour( near, 0.95f, 1, 1, strong * along );
 			VectorSet( a, mid + s * w1, y + ys[i], 1.2f );
@@ -1296,8 +1341,8 @@ static void Foam( int ship ) {
 		}
 		// astern
 		for ( i = 0 ; i < 4 ; i++ ) {
-			w1 = 300 + i * 80;
-			w2 = 300 + ( i + 1 ) * 80;
+			w1 = 225 + i * 70;
+			w2 = 225 + ( i + 1 ) * 70;
 			Colour( near, 0.95f, 1, 1, strong * 0.6f * ( 1 - i / 4.0f ) );
 			VectorSet( a, mid + s * w1, y - SHIP_WAKE - i * 420, 1.2f );
 			VectorSet( b, mid + s * w2, y - SHIP_WAKE - ( i + 1 ) * 420, 1.2f );
@@ -1318,7 +1363,7 @@ void OnShip( int ship, float x, float y, float z, vec3_t out ) {
 
 static void ShipSmoke( int ship ) {
 	static int			next[2], spray[2];
-	static const float	spots[5][3] = { { 180, 660, SHIP_GUN + 90 }, { 120, -200, SHIP_MAIN }, { -160, 500, SHIP_MAIN }, { 80, -960, SHIP_QUARTER }, { 0, 1120, SHIP_FORE } };
+	static const float	spots[5][3] = { { 135, 495, SHIP_GUN + 90 }, { 90, -150, SHIP_MAIN }, { -120, 375, SHIP_MAIN }, { 60, -720, SHIP_QUARTER }, { 0, 840, SHIP_FORE } };
 	vec3_t	at, v;
 	int		whole, i, n;
 
@@ -1326,7 +1371,7 @@ static void ShipSmoke( int ship ) {
 		// bubbles, where it went
 		if ( bg_ships[ship].state == SHIP_LOST && bg_ships[ship].org[2] > -1300 && cg.time > spray[ship] ) {
 			spray[ship] = cg.time + 45;
-			OnShip( ship, crandom() * 340, crandom() * 1300, 0, at );
+			OnShip( ship, crandom() * 255, crandom() * 975, 0, at );
 			at[2] = 3;
 			VectorSet( v, crandom() * 30, -40, 25 + rand() % 50 );
 			Puff( rand() & 1 ? sh.splash : sh.puff, at, v, 14 + rand() % 22, 0.92f, 0.97f, 1, 0.7f, 900 );
@@ -1335,15 +1380,15 @@ static void ShipSmoke( int ship ) {
 	}
 	whole = cg_entities[hullNum[ship]].currentState.frame;
 	// the bow in the waves
-	if ( cg.time > spray[ship] && bg_ships[ship].org[2] > -SHIP_MAIN ) {
+	if ( cg.time > spray[ship] && bg_ships[ship].org[2] > -SHIP_MAIN && bg_sailing > 0.3f ) {
 		spray[ship] = cg.time + 70 + rand() % 60;
 		n = rand() & 1 ? 1 : -1;
-		OnShip( ship, n * ( 40 + rand() % 110 ), 1490 - rand() % 100, 0, at );
+		OnShip( ship, n * ( 30 + rand() % 80 ), 1117 - rand() % 75, 0, at );
 		at[2] = 3;
 		VectorSet( v, ( ship ? -n : n ) * ( 40 + rand() % 50 ), -90, 60 + rand() % 60 );
 		Puff( rand() & 1 ? sh.splash : sh.puff, at, v, 13 + rand() % 14, 0.94f, 0.98f, 1, 0.6f, 800 );
 		if ( bg_ships[ship].state == SHIP_GOING ) {
-			OnShip( ship, crandom() * 400, crandom() * 1400, 0, at );
+			OnShip( ship, crandom() * 300, crandom() * 1050, 0, at );
 			at[2] = 3;
 			VectorSet( v, crandom() * 30, -40, 40 + rand() % 60 );
 			Puff( sh.splash, at, v, 18 + rand() % 20, 0.92f, 0.97f, 1, 0.7f, 900 );
@@ -1435,6 +1480,29 @@ static void Prompt( int y, const char *text, float *colour ) {
 	CG_DrawStringExt( 320 - CG_DrawStrlen( text ) * 4, y, text, colour, qfalse, qtrue, 8, 14, 0 );
 }
 
+// how long the ship stays
+static void DrawIsle( void ) {
+	entityState_t	*es = &cg_entities[isleNum].currentState;
+	static float	gold[4] = { 1, 0.85f, 0.45f, 1 }, red[4] = { 1, 0.35f, 0.25f, 1 };
+	const char		*text;
+	int				left;
+
+	if ( !isleNum || bg_ships[2].state == SHIP_LOST ) {
+		return;
+	}
+	if ( es->weapon == ISLE_HERE ) {
+		left = ( es->time2 - cg.time ) / 1000;
+		if ( left < 0 ) {
+			left = 0;
+		}
+		text = va( left < 16 ? "ALL ABOARD! %i:%02i" : "At anchor %i:%02i", left / 60, left % 60 );
+		CG_DrawStringExt( 320 - CG_DrawStrlen( text ) * 5, 28, text, left < 16 ? red : gold, qtrue, qtrue, 10, 15, 0 );
+	} else if ( es->weapon == ISLE_LEFT && BG_OnIsle( cg.snap->ps.origin ) ) {
+		text = "JUMP! You're being left behind";
+		CG_DrawStringExt( 320 - CG_DrawStrlen( text ) * 5, 28, text, red, qtrue, qtrue, 10, 15, 0 );
+	}
+}
+
 void CG_DrawShips( void ) {
 	int			i, whole, w, state;
 	float		x, colour[4], back[4];
@@ -1464,7 +1532,7 @@ void CG_DrawShips( void ) {
 		colour[0] = colour[1] = colour[2] = 1;
 		colour[3] = BG_ShipAt( cg.refdef.vieworg, 0 ) == i ? 1 : 0.6f;
 		if ( state == SHIP_GOING || state == SHIP_LOST ) {
-			name = "SINKING";
+			name = state == SHIP_LOST && bg_ships[2].state != SHIP_LOST ? "SUNK" : "SINKING";
 			colour[1] = colour[2] = 0.35f;
 			colour[3] = 0.6f + 0.4f * sin( cg.time * 0.008f );
 		}
@@ -1474,6 +1542,7 @@ void CG_DrawShips( void ) {
 			CG_DrawStringExt( i ? x : x + 120 - 63, 26, "SAIL HO!", colour, qtrue, qtrue, 7, 9, 0 );
 		}
 	}
+	DrawIsle();
 	CG_DrawDeck();
 	CG_DrawKraken();
 	if ( cg.snap->ps.stats[STAT_HEALTH] <= 0 || cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR ) {

@@ -361,7 +361,7 @@ static void RunTreasure( void ) {
 				}
 			}
 		} else if ( e->s.eType == ET_ITEM && e->item && e->item->giType == IT_WEAPON && e->item->giTag == WP_MAP ) {
-			if ( target < 0 || e->r.currentOrigin[2] < SHIP_HOLD - 60 ) {
+			if ( target < 0 || e->r.currentOrigin[2] < SHIP_KEEL ) {
 				G_FreeEntity( e );		// in the sea
 				continue;
 			}

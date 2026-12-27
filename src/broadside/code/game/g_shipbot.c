@@ -63,6 +63,7 @@ static node_t		nodes[MAX_NODES];
 static int			numNodes;
 static shipBot_t	bots[MAX_CLIENTS];
 static int			from[MAX_NODES], hops[MAX_NODES], queue[MAX_NODES];
+static int			pier[2][2][2];		// ship, number: the place on the ship, and the one on the island
 
 /*QUAKED info_nodes (.3 .3 1) (-8 -8 -8) (8 8 8)
 "nodes"	places for the bots: x y z ship kind, and for kind 1, 2, 3 and 6 also the x y z where it takes you
@@ -81,7 +82,7 @@ void SP_info_nodes( gentity_t *ent ) {
 		}
 		n->p[1] = atof( COM_Parse( &s ) );
 		n->p[2] = atof( COM_Parse( &s ) );
-		n->ship = atoi( COM_Parse( &s ) ) & 1;
+		n->ship = atoi( COM_Parse( &s ) ) & 3;
 		n->kind = atoi( COM_Parse( &s ) );
 		if ( n->kind && n->kind != NODE_GUN ) {
 			for ( i = 0 ; i < 3 ; i++ ) {
@@ -179,6 +180,28 @@ static qboolean CanUse( const node_t *n, int client ) {
 	return n->kind != NODE_ROPE || G_ShipRopeFree( n->p );
 }
 
+// over to the island, or back? (-1 = no)
+static int Ashore( int node ) {
+	int		ship, i;
+
+	if ( bg_ships[2].state != SHIP_AFLOAT && bg_ships[2].state != SHIP_GOING ) {
+		return -1;
+	}
+	ship = bg_ships[2].org[0] < 0;
+	for ( i = 0 ; i < 2 ; i++ ) {
+		if ( pier[ship][i][0] < 0 || pier[ship][i][1] < 0 ) {
+			continue;
+		}
+		if ( pier[ship][i][0] == node ) {
+			return pier[ship][i][1];
+		}
+		if ( pier[ship][i][1] == node ) {
+			return pier[ship][i][0];
+		}
+	}
+	return -1;
+}
+
 static void Flood( int start, int client ) {
 	int		i, j, k, n;
 	node_t	*a;
@@ -193,7 +216,7 @@ static void Flood( int start, int client ) {
 		a = &nodes[queue[i]];
 		n = a->num;
 		for ( j = 0 ; j <= n ; j++ ) {
-			int		to = j < n ? a->link[( j + start ) % n] : ( Special( a ) && CanUse( a, client ) ? a->to : -1 );
+			int		to = j < n ? a->link[( j + start ) % n] : Special( a ) ? ( CanUse( a, client ) ? a->to : -1 ) : Ashore( queue[i] );
 
 			if ( to >= 0 && hops[to] < 0 ) {
 				hops[to] = hops[queue[i]] + 1;
@@ -282,6 +305,17 @@ void G_ShipBotInit( void ) {
 		}
 		if ( !a->num ) {
 			lonely++;
+		}
+	}
+	for ( i = 0 ; i < 4 ; i++ ) {
+		vec3_t	at;
+
+		VectorSet( at, i & 1 ? 251 : -251, i & 2 ? 375 : -105, SHIP_MAIN + 24 );
+		pier[i & 1][i >> 1][0] = NearNode( at, 60, qfalse, 0 );
+		VectorSet( at, i & 1 ? 975 : -975, ISLE_Y + ( i & 2 ? 375 : -105 ), 272 );
+		pier[i & 1][i >> 1][1] = NearNode( at, 60, qfalse, 0 );
+		if ( pier[i & 1][i >> 1][0] < 0 || pier[i & 1][i >> 1][1] < 0 ) {
+			G_Printf( "bots: no pier %i: %i %i\n", i, pier[i & 1][i >> 1][0], pier[i & 1][i >> 1][1] );
 		}
 	}
 	// can you get everywhere, from the main deck?
@@ -668,7 +702,7 @@ static qboolean Outside( const vec3_t at, vec3_t out ) {
 		return qfalse;
 	}
 	BG_ToShip( ship, at, v );
-	if ( v[2] > SHIP_MAIN || v[1] > 1400 || v[1] < -1400 || fabs( v[0] ) < BG_ShipWidth( v[1] ) + 30 ) {
+	if ( v[2] > SHIP_MAIN || v[1] > 1050 || v[1] < -1050 || fabs( v[0] ) < BG_ShipWidth( v[1] ) + 30 ) {
 		return qfalse;
 	}
 	VectorSet( out, at[0] > ( ship ? SHIP_GAP : -SHIP_GAP ) ? 1 : -1, 0, 0 );

@@ -812,6 +812,7 @@ extern	gentity_t		g_entities[MAX_GENTITIES];
 #define	FOFS(x) ((size_t)&(((gentity_t *)0)->x))
 
 extern	vmCvar_t	g_kraken;
+extern	vmCvar_t	g_ashore;
 extern	vmCvar_t	g_gametype;
 extern	vmCvar_t	g_shipCrew;
 extern	vmCvar_t	g_dedicated;

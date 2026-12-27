@@ -170,7 +170,7 @@ static void HarpoonHit( gentity_t *h, trace_t *tr ) {
 		return;
 	}
 	// in the wood
-	h->ship = BG_ShipAt( tr->endpos, 60 ) + 1;
+	h->ship = BG_OnIsle( tr->endpos ) ? 3 : BG_ShipAt( tr->endpos, 60 ) + 1;
 	if ( h->ship ) {
 		VectorSubtract( tr->endpos, bg_ships[h->ship - 1].org, h->shipOffset );
 	}
@@ -500,10 +500,10 @@ void Weapon_Keg_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad ) {
 		VectorCopy( v, to );
 		to[2] -= 80;
 		trap_Trace( &tr, v, k->r.mins, k->r.maxs, to, ent->s.number, MASK_SHOT );
-		stand = tr.fraction < 1 && !tr.startsolid && tr.plane.normal[2] > 0.7f && BG_ShipAt( tr.endpos, 0 ) >= 0;
+		stand = tr.fraction < 1 && !tr.startsolid && tr.plane.normal[2] > 0.7f && ( BG_ShipAt( tr.endpos, 0 ) >= 0 || BG_OnIsle( tr.endpos ) );
 	}
 	if ( stand ) {
-		k->ship = BG_ShipAt( tr.endpos, 0 ) + 1;
+		k->ship = BG_OnIsle( tr.endpos ) ? 3 : BG_ShipAt( tr.endpos, 0 ) + 1;
 		VectorSubtract( tr.endpos, bg_ships[k->ship - 1].org, k->shipOffset );
 		G_SetOrigin( k, tr.endpos );
 		k->s.time2 = 1;

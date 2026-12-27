@@ -24,7 +24,7 @@ static struct {
 	float		by[MAX_CLIENTS];
 } kr;
 
-static const float	armY[KRAKEN_TENTACLES] = { -720, 60, 860, -640, 160, 700 };		// the first three between the ships
+static const float	armY[KRAKEN_TENTACLES] = { -540, 45, 645, -480, 120, 525 };		// the first three between the ships
 
 static void Tell( int what ) {
 	gentity_t	*te;
