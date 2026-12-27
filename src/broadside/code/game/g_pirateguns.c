@@ -616,6 +616,9 @@ void G_HarpoonFrame( gentity_t *ent ) {
 	vec3_t		d;
 	float		dist;
 
+	if ( cl->ps.stats[STAT_WEAPONS] & ( 1 << WP_HARPOON ) ) {
+		cl->ps.ammo[WP_HARPOON] = -1;		// it comes back on its line: it never runs out
+	}
 	if ( !h ) {
 		cl->ps.stats[STAT_LINE] = 0;
 		return;
@@ -697,6 +700,29 @@ void G_OneBigGun( gentity_t *ent, int got ) {
 		cl->ps.weapon = got;
 		cl->ps.weaponstate = WEAPON_RAISING;
 		cl->ps.weaponTime = 250;
+	}
+}
+
+/*
+(from TossClientItems) whoever dies leaves theirs to the next one, in their hands or not: there's only one of each. When
+the ship has left the land it's gone with them
+*/
+void G_DropBigGuns( gentity_t *ent ) {
+	gclient_t	*cl = ent->client;
+	gentity_t	*drop;
+	int			i, angle = 90;
+
+	for ( i = WP_MACHINEGUN ; i < WP_NUM_WEAPONS ; i++ ) {
+		if ( !G_BigGun( i ) || !( cl->ps.stats[STAT_WEAPONS] & ( 1 << i ) ) ) {
+			continue;
+		}
+		if ( G_IslePhase() == ISLE_HERE ) {
+			drop = Drop_Item( ent, BG_FindItemForWeapon( i ), angle );
+			drop->count = cl->ps.ammo[i] > BIG_GUN_LEFT ? cl->ps.ammo[i] : BIG_GUN_LEFT;
+			angle += 90;
+		}
+		cl->ps.stats[STAT_WEAPONS] &= ~( 1 << i );
+		cl->ps.ammo[i] = 0;
 	}
 }
 

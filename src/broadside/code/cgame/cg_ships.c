@@ -25,6 +25,19 @@ static struct {
 	sfxHandle_t	bell, bite, cannonShot, cannonFar, coin, crash, creak, flood, fuse, groan, gullCry, horn, kegBounce, reel, sea, splashSound, stab, rip, whoosh, steal;
 } sh;
 
+// guns that a hook took (Stolen)
+#define MAX_THEFTS		6
+#define THEFT_FLIES		480
+#define THEFT_SHOWS		2000
+typedef struct {
+	int		start, weapon, thief, victim, trail;		// start 0 = none
+	vec3_t	from;
+} theft_t;
+static theft_t	thefts[MAX_THEFTS];
+static int		nextTheft;
+
+static void Stolen( const entityState_t *es, const vec3_t at );
+
 typedef struct {
 	int			ship;		// -1 = none
 	vec3_t		at, axis[2];
@@ -122,6 +135,7 @@ void CG_ShipsRegister( void ) {
 	memset( bg_ships, 0, sizeof( bg_ships ) );
 	memset( seen, 0, sizeof( seen ) );
 	memset( flying, 0, sizeof( flying ) );
+	memset( thefts, 0, sizeof( thefts ) );
 	sh.snap = SOUND( "mastsnap" );
 	hullNum[0] = hullNum[1] = floodNum[0] = floodNum[1] = seaNum = isleNum = 0;
 	bg_ships[2].state = SHIP_LOST;
@@ -1305,6 +1319,9 @@ qboolean CG_ShipEvent( centity_t *cent, int event, vec3_t position ) {
 			}
 		}
 		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, sh.steal );
+		if ( es->eventParm > 0 && es->eventParm < WP_NUM_WEAPONS ) {
+			Stolen( es, position );
+		}
 		return qtrue;
 	case EV_FLYING:
 		trap_S_StartSound( NULL, es->number, CHAN_AUTO, sh.whoosh );
@@ -1583,6 +1600,191 @@ static void ShipSmoke( int ship ) {
 }
 
 // the whole scene around you, every frame
+// ------------------------------------------------------------ a hook took somebody's gun
+
+/*
+Everybody sees it: the gun itself flies out of their hands, on a rope, to whoever took it, and turns over
+their head for a moment. Those two get its picture on their screens as well: it comes, or it's torn away
+*/
+static void Stolen( const entityState_t *es, const vec3_t at ) {
+	theft_t	*t = &thefts[nextTheft];
+	int		i;
+	vec3_t	v;
+
+	nextTheft = ( nextTheft + 1 ) % MAX_THEFTS;
+	memset( t, 0, sizeof( *t ) );
+	t->start = cg.time;
+	t->weapon = es->eventParm;
+	t->thief = es->otherEntityNum & ( MAX_CLIENTS - 1 );
+	t->victim = es->otherEntityNum2 & ( MAX_CLIENTS - 1 );
+	VectorCopy( at, t->from );
+	t->from[2] += 12;
+	CG_RegisterWeapon( t->weapon );
+	if ( t->victim == cg.snap->ps.clientNum && !cg.renderingThirdPerson ) {
+		// (not in your own face)
+		VectorMA( cg.refdef.vieworg, 46, cg.refdef.viewaxis[0], t->from );
+		VectorMA( t->from, -16, cg.refdef.viewaxis[2], t->from );
+	} else for ( i = 0 ; i < 12 ; i++ ) {
+		VectorSet( v, crandom() * 170, crandom() * 170, 40 + random() * 150 );
+		Puff( sh.glow, t->from, v, 5 + rand() % 7, 1, 0.75f, 0.25f, 1, 500 + rand() % 400 );
+	}
+	trap_S_StartSound( t->from, ENTITYNUM_WORLD, CHAN_AUTO, sh.reel );
+	if ( t->thief == cg.snap->ps.clientNum || t->victim == cg.snap->ps.clientNum ) {
+		trap_S_StartLocalSound( sh.steal, CHAN_LOCAL_SOUND );
+		trap_S_StartLocalSound( t->thief == cg.snap->ps.clientNum ? sh.coin : sh.rip, CHAN_LOCAL_SOUND );
+	}
+}
+
+static void Thefts( void ) {
+	int				i, k, age;
+	theft_t			*t;
+	vec3_t			to, at, hand, v, angles;
+	float			f, scale;
+	qboolean		mine;
+	refEntity_t		re;
+	weaponInfo_t	*wi;
+
+	for ( i = 0, t = thefts ; i < MAX_THEFTS ; i++, t++ ) {
+		age = cg.time - t->start;
+		if ( !t->start || age < 0 || age > THEFT_SHOWS || ( !cg_entities[t->thief].currentValid && t->thief != cg.snap->ps.clientNum ) ) {
+			t->start = 0;
+			continue;
+		}
+		wi = &cg_weapons[t->weapon];
+		mine = t->thief == cg.snap->ps.clientNum && !cg.renderingThirdPerson;
+		if ( mine ) {
+			if ( age > THEFT_FLIES ) {
+				continue;			// (it's in your hands: the picture, below)
+			}
+			VectorMA( cg.refdef.vieworg, 34, cg.refdef.viewaxis[0], to );
+			VectorMA( to, -15, cg.refdef.viewaxis[2], to );
+			VectorCopy( to, hand );
+		} else {
+			if ( t->thief == cg.snap->ps.clientNum ) {
+				VectorCopy( cg.predictedPlayerState.origin, to );
+			} else {
+				VectorCopy( cg_entities[t->thief].lerpOrigin, to );
+			}
+			VectorCopy( to, hand );
+			hand[2] += 10;
+			to[2] += 58 + 3 * sin( cg.time * 0.006f );
+		}
+		scale = t->victim == cg.snap->ps.clientNum ? 1.2f : 1.5f;
+		if ( age < THEFT_FLIES ) {
+			f = age / (float)THEFT_FLIES;
+			f = f * f * ( 3 - 2 * f );
+			for ( k = 0 ; k < 3 ; k++ ) {
+				at[k] = t->from[k] + ( to[k] - t->from[k] ) * f;
+			}
+			at[2] += ( mine ? 16 : 34 ) * sin( f * M_PI );
+			if ( mine ) {
+				scale = 1.5f - 0.8f * f;
+			} else if ( t->victim == cg.snap->ps.clientNum ) {
+				scale = 0.5f + 0.7f * f;
+			}
+			Rope( hand, at, 2, 1.2f );
+			if ( cg.time - t->trail > 16 && ( f > 0.4f || t->victim != cg.snap->ps.clientNum ) ) {
+				t->trail = cg.time;
+				VectorSet( v, crandom() * 25, crandom() * 25, crandom() * 25 );
+				Puff( sh.glow, at, v, 6 + rand() % 5, 1, 0.75f, 0.25f, 0.9f, 450 );
+			}
+		} else {
+			VectorCopy( to, at );
+			f = ( THEFT_SHOWS - age ) / 300.0f;
+			if ( f < 1 ) {
+				scale *= f;
+				at[2] -= 30 * ( 1 - f );			// down to its new owner
+			}
+		}
+		Sprite( sh.glow, at, 38 * scale, cg.time * 0.05f, 0.9f, 0.6f, 0.15f, 1 );
+		if ( !wi->weaponModel ) {
+			continue;
+		}
+		memset( &re, 0, sizeof( re ) );
+		VectorSet( angles, age < THEFT_FLIES ? age * 0.9f : 0, cg.time * 0.32f, 0 );
+		AnglesToAxis( angles, re.axis );
+		VectorCopy( at, re.origin );
+		for ( k = 0 ; k < 3 ; k++ ) {
+			VectorScale( re.axis[k], scale, re.axis[k] );
+			VectorMA( re.origin, -wi->weaponMidpoint[k], re.axis[k], re.origin );
+		}
+		VectorCopy( re.origin, re.oldorigin );
+		VectorCopy( at, re.lightingOrigin );
+		re.nonNormalizedAxes = qtrue;
+		re.hModel = wi->weaponModel;
+		re.renderfx = RF_MINLIGHT | RF_NOSHADOW | RF_LIGHTING_ORIGIN;
+		Colour( re.shaderRGBA, 1, 1, 1, 1 );
+		trap_R_AddRefEntityToScene( &re );
+	}
+}
+
+static void TheftPicture( qhandle_t shader, float x, float y, float size, float r, float g, float b, float a ) {
+	vec4_t	colour;
+
+	colour[0] = r;
+	colour[1] = g;
+	colour[2] = b;
+	colour[3] = a;
+	trap_R_SetColor( colour );
+	CG_DrawPic( x - size / 2, y - size / 2, size, size, shader );
+	trap_R_SetColor( NULL );
+}
+
+// (from CG_DrawShips)
+static void DrawThefts( void ) {
+	int			i, age;
+	theft_t		*t;
+	float		f, x, y, size, a;
+	vec4_t		red;
+	qhandle_t	icon;
+
+	for ( i = 0, t = thefts ; i < MAX_THEFTS ; i++, t++ ) {
+		age = cg.time - t->start;
+		if ( !t->start || age < 0 ) {
+			continue;
+		}
+		icon = cg_weapons[t->weapon].weaponIcon;
+		if ( t->thief == cg.snap->ps.clientNum && age > THEFT_FLIES - 120 ) {
+			// it lands in your hands: big, then down to where your ammo is
+			age -= THEFT_FLIES - 120;
+			f = age / 160.0f;
+			size = f < 1 ? 40 + 60 * f : f < 2 ? 100 - 24 * ( f - 1 ) : 76;
+			x = 320;
+			y = 330;
+			a = 1;
+			if ( age > 1000 ) {
+				f = ( age - 1000 ) / 350.0f;
+				if ( f > 1 ) {
+					continue;
+				}
+				size *= 1 - 0.7f * f;
+				y += 115 * f * f;
+				a = 1 - f * f;
+			}
+			TheftPicture( sh.glow, x, y, size * 2.7f, 0.8f * a, 0.5f * a, 0.12f * a, a );
+			TheftPicture( icon, x, y, size, 1, 1, 1, a );
+			TheftPicture( cg_weapons[WP_GAUNTLET].weaponIcon, x - size * 0.62f, y - size * 0.42f, size * 0.5f, 1, 0.9f, 0.6f, a );
+		} else if ( t->victim == cg.snap->ps.clientNum && age < 1100 ) {
+			// torn out of yours
+			f = age / 1100.0f;
+			a = 1 - f * f;
+			if ( age < 550 ) {
+				VectorSet( red, 0.8f, 0.05f, 0 );
+				red[3] = 0.5f * ( 1 - age / 550.0f );
+				CG_FillRect( 0, 0, 640, 18, red );
+				CG_FillRect( 0, 462, 640, 18, red );
+				CG_FillRect( 0, 18, 18, 444, red );
+				CG_FillRect( 622, 18, 18, 444, red );
+			}
+			x = 320 + ( age < 300 ? 7 * sin( age * 0.09f ) : 0 );
+			y = 340 - ( age > 300 ? 190 * ( f - 0.27f ) : 0 );
+			size = 84 * ( age > 300 ? 1 - 0.7f * ( f - 0.27f ) : 1 );
+			TheftPicture( icon, x, y, size, 1, 0.35f, 0.3f, a );
+			TheftPicture( cg_weapons[WP_GAUNTLET].weaponIcon, x, y - size * 0.6f, size * 0.55f, 1, 1, 1, a );
+		}
+	}
+}
+
 void CG_AddShips( void ) {
 	static int	nextGull, nextCreak;
 	int			i;
@@ -1596,6 +1798,7 @@ void CG_AddShips( void ) {
 	}
 	Bits();
 	Marks();
+	Thefts();
 	CG_AddSkeletons();
 	CG_AddKraken();
 	CG_AddBoarders();
@@ -1701,6 +1904,7 @@ void CG_DrawShips( void ) {
 	}
 	DrawIsle();
 	CG_DrawDeck();
+	DrawThefts();
 	if ( cg.snap->ps.stats[STAT_HEALTH] <= 0 || cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR ) {
 		return;
 	}

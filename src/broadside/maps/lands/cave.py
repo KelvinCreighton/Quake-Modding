@@ -350,8 +350,7 @@ def put(name, x, y, where, h=0, **keys):
     lying.append((x, y, name, where))
 
 
-put("weapon_conch", 0, -770, high, wait=30)
-put("weapon_geode", 0, 135, low, 16, wait=30)
+# (the conch and the geode gun come out of the ground: the treasure maps, g_deck.c)
 for name, spots in (("ammo_conch", ((75, -690, high), (260, 420, high), (-620, -760, low), (330, -240, low))),
                     ("ammo_geode", ((75, 185, low), (-300, -130, high), (330, 480, low), (640, -780, low)))):
     for x, y, where in spots:

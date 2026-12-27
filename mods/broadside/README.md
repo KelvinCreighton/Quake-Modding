@@ -23,7 +23,7 @@ To play: `./play.sh broadside +map broadside`
 - The ship that's left looks for land. About 45 seconds later it **ties up somewhere** and stays for
   90 seconds, with its damage: it is **not** repaired. A clock at the top counts down.
 - There are two places, and they take turns: **Skull Grotto** and **the island**. Each has **two very strong guns of its own**
-  that you find nowhere else, with a little ammo for both, spread over the place, and the quad damage (see the treasure map).
+  that you have to dig up (see the treasure map), with a little ammo for both, spread over the place.
 - Two piers lead from the rail to the land.
 - While the ship lies there you can also start on land after you die, until 10 seconds before it sails.
 - The clock turns red 15 seconds before it sails. Nothing else tells you. If you're still ashore then, run or jump: whoever
@@ -58,29 +58,30 @@ comes down on whoever stands below. New ones are there after about 40 seconds.
 
 | Gun | Key | What it does | Where |
 |---|---|---|---|
-| **Hook Hand** | 1 | You always have it. It reaches about two steps, and also gets somebody you just miss. A hit steals the gun the other one holds (not the machinegun) | |
+| **Hook Hand** | 1 | You always have it. It reaches about two steps, and also gets somebody you just miss. A hit steals the gun the other one holds (not the machinegun): you see it fly over to you on a rope, and everybody sees it over your head for a moment | |
 | **Machinegun** | 2 | As ever | |
 | **Blunderbuss** | 3 | A bucket of scrap: strong close by. The pellets bounce off wood once. It kicks you back | main deck, galley |
 | **Hand Cannon** | 5 | Fast, heavy cannonballs that blow up. They fall: aim a bit higher at the other ship | captain's cabin |
 | **Brass Musket** | 7 | One very strong shot, straight, that leaves a streak of smoke | crow's nest |
 | **Treasure Map** | 8 | See below | |
-| **Davy Jones' Cannon** | 9 | Shoots burning skulls, five a second, that blow up in green fire. 15 shots | on the island only, by the idol; back 30 seconds after somebody takes it |
-| **Neptune's Trident** | 6 | Three bolts of lightning at once, two shots a second. They jump from whoever they hit to up to three others close by, twice as far if both stand in water. 15 shots | on the island only, at the standing stones at the other end; back 30 seconds after somebody takes it |
-| **Siren's Conch** | 6 or 9 | A ring of sound that goes through everybody. It comes back from every wall, up to 6 times, and **hits harder each time**. Off a wall it leans to whoever it can reach, so you can sing round corners. Best in the tunnels. After the first wall it hurts you too, a little. 15 breaths | in Skull Grotto only, on top by the giant shell; back after 30 seconds |
-| **Geode Gun** | 6 or 9 | Its stone bursts into a bush of crystals where it hits: on the ground, on walls, on roofs. They run through whoever is close, and cut whoever touches them. **Shoot them and they burst**, and set off the ones next to them. By themselves they do that after 7 seconds. 12 shots | in Skull Grotto only, in the hall; back after 30 seconds |
-| **Harpoon** | H | On a line. Fast, and it reaches far, to the other ship too. Hits a player: hold attack to reel them in. Hits wood: it pulls you there | front deck |
+| **Davy Jones' Cannon** | 9 | Shoots burning skulls, five a second, that blow up in green fire. 15 shots | a treasure of the island |
+| **Neptune's Trident** | 6 | Three bolts of lightning at once, two shots a second. They jump from whoever they hit to up to three others close by, twice as far if both stand in water. 15 shots | a treasure of the island |
+| **Siren's Conch** | 6 or 9 | A ring of sound that goes through everybody. It comes back from every wall, up to 6 times, and **hits harder each time**. Off a wall it leans to whoever it can reach, so you can sing round corners. Best in the tunnels. After the first wall it hurts you too, a little. 15 breaths | a treasure of Skull Grotto |
+| **Geode Gun** | 6 or 9 | Its stone bursts into a bush of crystals where it hits: on the ground, on walls, on roofs. They run through whoever is close, and cut whoever touches them. **Shoot them and they burst**, and set off the ones next to them. By themselves they do that after 7 seconds. 12 shots | a treasure of Skull Grotto |
+| **Harpoon** | H | On a line. Fast, it reaches far, to the other ship too, and it never runs out. Hits a player: hold attack to reel them in. Hits wood: it pulls you there | front deck |
 | **Powder Kegs** | J | Blows up on whatever it hits. Look down or crouch to put it there as a trap: it stays until it's shot. One keg sets off the next. **Hold the right mouse button and walk to pour a trail of powder**: a full keg is enough for about 2 seconds of running, and the bar above your ammo shows what is left in it. You start with 10, a box has 5 more, and you can carry 20. For the powder: only a keg that blows up lights it. It lies there for 5 minutes. It burns for 4 seconds, and it sets off the kegs that stand in it | gun deck, at the front |
 
 You can carry only one of the four big guns (trident, Davy Jones' Cannon, conch, geode gun): pick up another one, and the one you had
-falls behind you, with what's left in it. Keys 6 and 9 both take the one you have.
+falls behind you, with what's left in it. There is only one of each: whoever dies drops theirs, in their hands or not, and it
+lies there until somebody takes it. Once the ship has left the land, a gun is gone when its owner dies. Keys 6 and 9 both take the one you have.
 
 The keys are in **Setup → Controls → Shoot**, if you want others.
 
 ## The treasure map
 
-It's the only way to get the **quad damage**. When land is in sight, **two maps** turn up on the ship that goes
-there, anywhere on the open decks, each under a golden beam. Nothing tells you: look for them. Each shows its own red X on a drawing of the island or the cave, so there are **two treasures**. Hold the map near its X and the
-quad damage (25 seconds) and a mega health come up out of the ground. You can
+It's the only way to get the **two special guns** of a place. When land is in sight, **two maps** turn up on the ship that goes
+there, anywhere on the open decks, each under a golden beam. Nothing tells you: look for them. Each shows its own red X on a drawing of the island or the cave, so there are **two treasures**. Hold the map near its X, and
+one of the two guns and a mega health come up out of the ground. You can
 switch to another gun and fight whenever you like. If you die, you drop it, and nobody can carry both. When the ship
 sails, the treasure stays behind and the maps are gone.
 

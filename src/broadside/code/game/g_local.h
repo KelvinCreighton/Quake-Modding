@@ -648,6 +648,7 @@ void G_HarpoonFrame( gentity_t *ent );
 void G_HarpoonFree( gentity_t *ent );
 int G_OtherBigGun( gentity_t *ent, int weapon );
 void G_OneBigGun( gentity_t *ent, int got );
+void G_DropBigGuns( gentity_t *ent );
 qboolean G_HookSteal( gentity_t *ent, gentity_t *from );
 void G_KegLight( gentity_t *keg, gentity_t *by, int msec );
 void G_KegBlast( gentity_t *keg );

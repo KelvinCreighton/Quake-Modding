@@ -2278,6 +2278,9 @@ qboolean G_ShipsCommand( const char *cmd ) {
 		for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
 			if ( ent->inuse && ( ( ent->s.eType == ET_ITEM && ent->item ) || ent->s.eType == ET_BREAKABLE ) ) {
 				G_StateHome( ent, v );
+				if ( ent->flags & FL_DROPPED_ITEM ) {
+					VectorCopy( ent->r.currentOrigin, v );
+				}
 				G_Printf( "THING %s %s ship %i land %i home %i %i %i over %i there %i back %i\n", ent->classname, ( ent->flags & FL_DROPPED_ITEM ) ? "dropped" : "", ent->ship, ent->land,
 					(int)v[0], (int)v[1], (int)v[2], ent->ship ? (int)( ent->r.currentOrigin[2] - bg_ships[ent->ship - 1].org[2] ) : 0,
 					ent->r.contents != 0, ent->nextthink > 0 ? ( ent->nextthink - level.time ) / 1000 : -1 );

@@ -96,7 +96,7 @@ void TossClientItems( gentity_t *self ) {
 		}
 	}
 
-	if ( weapon > WP_MACHINEGUN && weapon != WP_GRAPPLING_HOOK && weapon != WP_MAP &&
+	if ( weapon > WP_MACHINEGUN && weapon != WP_GRAPPLING_HOOK && weapon != WP_MAP && !G_BigGun( weapon ) &&
 		self->client->ps.ammo[ weapon ] ) {
 		// find the item type for this weapon
 		item = BG_FindItemForWeapon( weapon );
@@ -106,6 +106,7 @@ void TossClientItems( gentity_t *self ) {
 	}
 
 	G_TreasureDrop( self );		// broadside
+	G_DropBigGuns( self );
 
 	// drop all the powerups if not in teamplay
 	if ( g_gametype.integer != GT_TEAM ) {

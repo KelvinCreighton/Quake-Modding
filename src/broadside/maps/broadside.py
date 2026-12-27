@@ -771,7 +771,7 @@ def things():
     item("weapon_railgun", -36, -20, NEST); item("ammo_slugs", 36, -20, NEST); item("ammo_slugs", 80, 160, GUN)
     item("weapon_rocketlauncher", -20, -570, MAIN); item("ammo_rockets", 20, -570, MAIN); item("ammo_rockets", -80, 160, GUN); item("item_armor_combat", 84, -480, MAIN)
     item("ammo_rockets", 60, -450, QUARTER); item("item_health_large", -80, -600, QUARTER)
-    item("weapon_harpoon", 0, 600, FORE); item("ammo_harpoon", -40, 520, FORE); item("ammo_harpoon", 90, -420, GUN)
+    item("weapon_harpoon", 0, 600, FORE)
     for y in (480, 498, 516):
         item("item_armor_shard", 60, y, FORE)
     item("weapon_blunderbuss", -110, 60, MAIN); item("ammo_blunderbuss", -60, 330, GUN); item("ammo_blunderbuss", 135, -180, MAIN)
@@ -1191,15 +1191,13 @@ def stuff(name, x, y, h=0):
         lying.append((x, y, name))
 
 
-ent("weapon_bfg", origin="%d %d %d" % (ix, iy - 864, up(0, -864) + 24), wait=30)      # Davy Jones' cannon, in front of the idol
 # what the two big guns shoot: a little, far apart
 for name, spots in (("ammo_bfg", ((-60, -960), (440, -790), (-560, -350), (-150, 300))),
                     ("ammo_trident", ((-210, 1240), (480, 860), (190, 340), (-600, 180)))):
     for x, y in spots:
         stuff(name, x, y, 36)        # (they fall to the ground: some of it is steep)
-# Neptune's trident, between the standing stones
+# (the guns themselves come out of the ground: the treasure maps, g_deck.c)
 light(ix + sx, iy + sy, up(sx, sy) + 60, 200, "0.35 0.65 1")
-ent("weapon_trident", origin="%d %d %d" % (ix + sx, iy + sy, up(sx, sy) + 24), wait=30)
 for x, y in ((250, -400), (-440, -730), (510, 520), (-500, 700), (190, 1190), (-560, 70), (400, -1040), (-200, 860)):       # where the X of a treasure map can be
     ent("info_treasure", origin="%d %d %d" % (ix + x, iy + y, up(x, y)), ship=2); claim(x, y, 40, "an X")
 stuff("item_armor_body", 0, 170, 40)                            # in the hut

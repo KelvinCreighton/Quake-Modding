@@ -4,7 +4,7 @@ there), powder that burns along, and the treasure map.
 
 There are two treasure maps for each island, and each has its own X. When somebody has seen land they turn up on
 the ship that goes there. Whoever has one in their hands sees its X on the island. Close to that X, with the map in
-their hands, the quad damage comes up. What you see of all
+their hands, one of the two big guns of that place comes up. What you see of all
 this: cgame/cg_deck.c
 */
 #include "g_local.h"
@@ -52,7 +52,7 @@ static void Break_Back( gentity_t *ent ) {
 // what was in there, one time out of three
 static void Loot( gentity_t *ent ) {
 	static const char	*what[] = { "item_health", "item_health", "item_health_large", "item_armor_shard", "item_armor_shard", "ammo_bullets",
-		"ammo_blunderbuss", "ammo_blunderbuss", "ammo_rockets", "ammo_kegs", "ammo_harpoon" };
+		"ammo_blunderbuss", "ammo_blunderbuss", "ammo_rockets", "ammo_kegs", "ammo_bullets" };
 	vec3_t		at, v;
 	gitem_t		*item;
 	int			i;
@@ -430,6 +430,33 @@ static void MapGone( gclient_t *cl ) {
 	cl->ps.weaponTime = 250;
 }
 
+// what lies under the X of map k: each has one of the two big guns of this place
+static const int	buried[2][MAPS] = { { WP_BFG, WP_TRIDENT }, { WP_CONCH, WP_GEODE } };
+
+/*
+There's only one of each. While the ship is there they lie where they are until somebody takes them, and one that
+fell into the sea comes up again on land. After that they're gone in half a minute, like everything else
+*/
+static void KeepGun( gentity_t *e ) {
+	vec3_t		at, v;
+	int			i;
+
+	if ( G_IslePhase() != ISLE_HERE ) {
+		return;
+	}
+	e->nextthink = level.time + 30000;
+	if ( e->r.currentOrigin[2] < SHIP_KEEL || ( e->s.pos.trType == TR_STATIONARY && ( G_ShipsPointContents( e->r.currentOrigin, -1 ) & CONTENTS_WATER ) ) ) {
+		i = PickCross( 0 );
+		if ( i >= 0 ) {
+			SpotAt( i, at );
+			at[2] += 20;
+			VectorSet( v, 0, 0, 200 );
+			LaunchItem( e->item, at, v )->count = e->count;
+			G_FreeEntity( e );
+		}
+	}
+}
+
 static void DigUp( gentity_t *who ) {
 	vec3_t		at, v;
 	gentity_t	*te;
@@ -440,7 +467,7 @@ static void DigUp( gentity_t *who ) {
 	te->r.svFlags |= SVF_BROADCAST;
 	at[2] += 20;
 	VectorSet( v, 60, 0, 330 );
-	LaunchItem( BG_FindItemForPowerup( PW_QUAD ), at, v );
+	LaunchItem( BG_FindItemForWeapon( buried[bg_land == 1][k] ), at, v );
 	// ... and a mega health, that jumps out on the other side
 	v[0] = -60;
 	LaunchItem( BG_FindItem( "Mega Health" ), at, v );
@@ -490,6 +517,8 @@ static void RunTreasure( void ) {
 				continue;
 			}
 			lies[k] = qtrue;
+		} else if ( e->s.eType == ET_ITEM && e->item && e->item->giType == IT_WEAPON && G_BigGun( e->item->giTag ) && ( e->flags & FL_DROPPED_ITEM ) ) {
+			KeepGun( e );
 		}
 	}
 	for ( k = 0 ; k < MAPS ; k++ ) {
@@ -663,6 +692,13 @@ qboolean G_DeckCommand( const char *cmd ) {
 				G_Printf( "MAPSPOT %i %i %i %i\n", i & 1, (int)( at[0] - bg_ships[i & 1].org[0] ), (int)( at[1] - bg_ships[i & 1].org[1] ), (int)( at[2] - bg_ships[i & 1].org[2] ) );
 			}
 		}
+		return qtrue;
+	}
+	if ( !Q_stricmp( cmd, "shipsteal" ) ) {		// thief victim: as if their hook had hit
+		trap_Argv( 1, s, sizeof( s ) );
+		i = atoi( s ) & ( MAX_CLIENTS - 1 );
+		trap_Argv( 2, s, sizeof( s ) );
+		G_Printf( "STEAL %i\n", G_HookSteal( &g_entities[i], &g_entities[atoi( s ) & ( MAX_CLIENTS - 1 )] ) );
 		return qtrue;
 	}
 	if ( !Q_stricmp( cmd, "shipmap" ) ) {
