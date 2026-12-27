@@ -1,0 +1,839 @@
+// Broadside. The pictures are made by src/broadside/tools/make_assets.py
+
+textures/broadside/sky
+{
+	qer_editorimage env/broadside_ft.jpg
+	surfaceparm noimpact
+	surfaceparm nolightmap
+	surfaceparm sky
+	q3map_lightRGB .62 .56 .72
+	q3map_skyLight 105 3
+	q3map_sun 1 .72 .44 165 64 27
+	skyparms env/broadside 768 -
+	{
+		map textures/broadside/clouds.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		tcMod scale 2 2
+		tcMod scroll 0 -.035
+	}
+	{
+		map textures/broadside/clouds.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		tcMod scale 3.4 3.4
+		tcMod scroll .004 -.06
+	}
+}
+
+textures/broadside/sea
+{
+	q3map_bounceScale 0
+	qer_editorimage textures/broadside/sea.tga
+	qer_trans .6
+	surfaceparm trans
+	surfaceparm water
+	surfaceparm nolightmap
+	surfaceparm nomarks
+	surfaceparm nonsolid
+	cull none
+	tesssize 384
+	{
+		map textures/broadside/sea.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		alphaGen const .80
+		rgbGen identity
+		tcMod scroll 0 .625
+	}
+	{
+		map textures/broadside/sea.tga
+		blendFunc GL_DST_COLOR GL_SRC_COLOR
+		rgbGen const ( .92 .92 .92 )
+		tcMod scale .43 .43
+		tcMod scroll .012 .27
+	}
+	{
+		map textures/broadside/glint.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen wave sin .55 .15 0 .3
+		tcMod scale .8 .8
+		tcMod scroll -.02 .5
+	}
+	{
+		map textures/broadside/foam.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen identity
+		tcMod scale .52 .52
+		tcMod scroll 0 .325
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .86 .60 .46 )
+		alphaGen portal 5200
+	}
+}
+
+textures/broadside/seavol
+{
+	q3map_bounceScale 0
+	qer_trans .4
+	surfaceparm trans
+	surfaceparm water
+	surfaceparm nodraw
+	surfaceparm nolightmap
+	surfaceparm nomarks
+	surfaceparm nonsolid
+}
+
+textures/broadside/deep
+{
+	q3map_bounceScale 0
+	surfaceparm nolightmap
+	surfaceparm nomarks
+	{
+		map textures/broadside/deep.tga
+		rgbGen identity
+	}
+}
+
+textures/broadside/climb
+{
+	qer_trans .4
+	surfaceparm nodraw
+	surfaceparm playerclip
+	surfaceparm ladder
+	surfaceparm nomarks
+	surfaceparm nolightmap
+	surfaceparm trans
+	surfaceparm noimpact
+}
+
+textures/broadside/clip
+{
+	qer_trans .4
+	surfaceparm nodraw
+	surfaceparm playerclip
+	surfaceparm nomarks
+	surfaceparm nolightmap
+	surfaceparm trans
+	surfaceparm noimpact
+}
+
+textures/broadside/net
+{
+	surfaceparm nonsolid
+	surfaceparm trans
+	surfaceparm nomarks
+	cull none
+	q3map_alphashadow
+	nopicmip
+	{
+		map textures/broadside/net.tga
+		alphaFunc GE128
+		depthWrite
+		rgbGen identity
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+		depthFunc equal
+		rgbGen identity
+	}
+}
+
+textures/broadside/grate
+{
+	surfaceparm trans
+	surfaceparm nomarks
+	cull none
+	q3map_alphashadow
+	nopicmip
+	{
+		map textures/broadside/grate.tga
+		alphaFunc GE128
+		depthWrite
+		rgbGen identity
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+		depthFunc equal
+		rgbGen identity
+	}
+}
+
+textures/broadside/sail_a
+{
+	surfaceparm nonsolid
+	surfaceparm trans
+	surfaceparm nomarks
+	cull none
+	q3map_alphashadow
+	nopicmip
+	q3map_lightmapSampleOffset 4
+	deformVertexes wave 160 sin 0 4 0 .35
+	{
+		map textures/broadside/sail_a.tga
+		alphaFunc GE128
+		depthWrite
+		rgbGen identity
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+		depthFunc equal
+		rgbGen identity
+	}
+}
+
+textures/broadside/sail_b
+{
+	surfaceparm nonsolid
+	surfaceparm trans
+	surfaceparm nomarks
+	cull none
+	q3map_alphashadow
+	nopicmip
+	q3map_lightmapSampleOffset 4
+	deformVertexes wave 160 sin 0 4 0 .35
+	{
+		map textures/broadside/sail_b.tga
+		alphaFunc GE128
+		depthWrite
+		rgbGen identity
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+		depthFunc equal
+		rgbGen identity
+	}
+}
+
+textures/broadside/sailskull_a
+{
+	surfaceparm nonsolid
+	surfaceparm trans
+	surfaceparm nomarks
+	cull none
+	q3map_alphashadow
+	nopicmip
+	q3map_lightmapSampleOffset 4
+	deformVertexes wave 160 sin 0 4 0 .35
+	{
+		map textures/broadside/sailskull_a.tga
+		alphaFunc GE128
+		depthWrite
+		rgbGen identity
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+		depthFunc equal
+		rgbGen identity
+	}
+}
+
+textures/broadside/sailskull_b
+{
+	surfaceparm nonsolid
+	surfaceparm trans
+	surfaceparm nomarks
+	cull none
+	q3map_alphashadow
+	nopicmip
+	q3map_lightmapSampleOffset 4
+	deformVertexes wave 160 sin 0 4 0 .35
+	{
+		map textures/broadside/sailskull_b.tga
+		alphaFunc GE128
+		depthWrite
+		rgbGen identity
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+		depthFunc equal
+		rgbGen identity
+	}
+}
+
+textures/broadside/flag_a
+{
+	surfaceparm nonsolid
+	surfaceparm trans
+	surfaceparm nomarks
+	surfaceparm nolightmap
+	cull none
+	deformVertexes wave 90 sin 0 7 0 1.1
+	deformVertexes wave 210 sin 0 4 .3 .7
+	{
+		map textures/broadside/flag_a.tga
+		rgbGen const ( .85 .80 .78 )
+	}
+}
+
+textures/broadside/flag_b
+{
+	surfaceparm nonsolid
+	surfaceparm trans
+	surfaceparm nomarks
+	surfaceparm nolightmap
+	cull none
+	deformVertexes wave 90 sin 0 7 0 1.1
+	deformVertexes wave 210 sin 0 4 .3 .7
+	{
+		map textures/broadside/flag_b.tga
+		rgbGen const ( .85 .80 .78 )
+	}
+}
+
+textures/broadside/window
+{
+	surfaceparm trans
+	surfaceparm nomarks
+	q3map_lightimage textures/broadside/window.tga
+	q3map_surfacelight 260
+	surfaceparm nolightmap
+	{
+		map textures/broadside/window.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		depthWrite
+		rgbGen identity
+	}
+}
+
+textures/broadside/ropes
+{
+	surfaceparm nonsolid
+	surfaceparm nomarks
+	{
+		map textures/broadside/rope.tga
+		rgbGen identity
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+
+broadside/carriage
+{
+	{
+		map textures/broadside/trim_a.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/cannon
+{
+	{
+		map textures/broadside/iron.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/gunwood
+{
+	{
+		map textures/broadside/mast.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/brassgun
+{
+	{
+		map textures/broadside/brass.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/steel
+{
+	{
+		map textures/broadside/iron.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/rust
+{
+	{
+		map textures/broadside/rust.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/kegwood
+{
+	{
+		map textures/broadside/trim_a.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/beam
+{
+	{
+		map textures/broadside/beam.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/ironv
+{
+	{
+		map textures/broadside/iron.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/ropev
+{
+	{
+		map textures/broadside/rope.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/shark
+{
+	{
+		map textures/broadside/shark.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/cratev
+{
+	{
+		map textures/broadside/crate.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/sharkfin
+{
+	cull none
+	{
+		map textures/broadside/shark.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/black
+{
+	{
+		map textures/broadside/black.tga
+	}
+}
+
+broadside/barrelwood
+{
+	{
+		map textures/broadside/wall.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/goldheap
+{
+	{
+		map textures/broadside/gold.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/gold
+{
+	{
+		map textures/broadside/brass.tga
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/bone
+{
+	{
+		map textures/broadside/bone.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/iron
+{
+	{
+		map textures/broadside/iron.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/rope
+{
+	{
+		map textures/broadside/rope.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/crate
+{
+	{
+		map textures/broadside/crate.tga
+		rgbGen lightingDiffuse
+	}
+}
+
+broadside/map_barrelwood
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	{
+		map textures/broadside/wall.tga
+		rgbGen exactVertex
+	}
+}
+
+broadside/map_iron
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	{
+		map textures/broadside/iron.tga
+		rgbGen exactVertex
+	}
+}
+
+broadside/map_rope
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	{
+		map textures/broadside/rope.tga
+		rgbGen exactVertex
+	}
+}
+
+broadside/map_beam
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	{
+		map textures/broadside/beam.tga
+		rgbGen exactVertex
+	}
+}
+
+broadside/map_bone
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	{
+		map textures/broadside/bone.tga
+		rgbGen exactVertex
+	}
+}
+
+broadside/map_goldheap
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	{
+		map textures/broadside/gold.tga
+		rgbGen exactVertex
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen exactVertex
+	}
+}
+
+broadside/map_gold
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	{
+		map textures/broadside/brass.tga
+		rgbGen exactVertex
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen exactVertex
+	}
+}
+
+broadside/map_gunwood
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	{
+		map textures/broadside/mast.tga
+		rgbGen exactVertex
+	}
+}
+
+broadside/map_brassgun
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	{
+		map textures/broadside/brass.tga
+		rgbGen exactVertex
+	}
+	{
+		map textures/broadside/shine.tga
+		blendFunc GL_ONE GL_ONE
+		tcGen environment
+		rgbGen exactVertex
+	}
+}
+
+broadside/map_crate
+{
+	q3map_nolightmap
+	surfaceparm pointlight
+	{
+		map textures/broadside/crate.tga
+		rgbGen exactVertex
+	}
+}
+
+broadside/candle
+{
+	{
+		map textures/broadside/white.tga
+		rgbGen const ( 1 .8 .45 )
+	}
+}
+
+broadside/ember
+{
+	{
+		map textures/broadside/white.tga
+		rgbGen const ( 1 .35 .1 )
+	}
+}
+
+broadside/isle_jungle
+{
+	{
+		map textures/broadside/jungle.tga
+		rgbGen lightingDiffuse
+		tcMod scale 5 5
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .86 .60 .46 )
+		alphaGen portal 5600
+	}
+}
+
+broadside/isle_sand
+{
+	{
+		map textures/broadside/sand.tga
+		rgbGen lightingDiffuse
+		tcMod scale 5 5
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .86 .60 .46 )
+		alphaGen portal 5600
+	}
+}
+
+broadside/isle_trunk
+{
+	{
+		map textures/broadside/beam.tga
+		rgbGen lightingDiffuse
+		tcMod scale 5 5
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .86 .60 .46 )
+		alphaGen portal 5600
+	}
+}
+
+broadside/isle_rock
+{
+	{
+		map textures/broadside/rock.tga
+		rgbGen lightingDiffuse
+		tcMod scale 5 5
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen const ( .86 .60 .46 )
+		alphaGen portal 5600
+	}
+}
+
+broadside/isle_palm
+{
+	cull none
+	{
+		map textures/broadside/palm.tga
+		alphaFunc GE128
+		depthWrite
+		rgbGen lightingDiffuse
+	}
+	{
+		map textures/broadside/palm.tga
+		alphaFunc GE128
+		blendFunc GL_ONE GL_ONE
+		depthFunc equal
+		rgbGen const ( .22 .13 .10 )
+	}
+}
+
+broadside/glow
+{
+	cull none
+	{
+		map textures/broadside/glow.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen vertex
+		
+	}
+}
+
+broadside/puff
+{
+	cull none
+	{
+		map textures/broadside/puff.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+broadside/splash
+{
+	cull none
+	{
+		map textures/broadside/splash.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+broadside/gull
+{
+	cull none
+	{
+		map textures/broadside/gull.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+broadside/wake
+{
+	cull none
+	polygonOffset
+	{
+		map textures/broadside/wake.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+		tcMod scroll .9 0
+	}
+}
+
+broadside/ballhole
+{
+	cull none
+	polygonOffset
+	{
+		map textures/broadside/ballhole.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+broadside/line
+{
+	cull none
+	{
+		map textures/broadside/rope.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+broadside/white
+{
+	cull none
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+broadside/feather
+{
+	cull none
+	{
+		map textures/broadside/feather.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+textures/broadside/nodrawns
+{
+	surfaceparm nodraw
+	surfaceparm nonsolid
+	surfaceparm trans
+	surfaceparm nomarks
+	surfaceparm nolightmap
+}

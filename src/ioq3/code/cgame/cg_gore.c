@@ -3617,6 +3617,68 @@ static void CG_GoreFootprint( centity_t *cent ) {
 	sh->steps--;
 }
 
+#ifdef GORE_SHIPS
+// (Broadside, see cg_local.h there) what it lies on moves: it goes along. gone = it's under water now
+static qboolean CG_GoreMove( vec3_t p, int ship, const vec3_t move ) {
+	if ( BG_ShipAt( p, 40 ) != ship ) {
+		return qfalse;
+	}
+	VectorAdd( p, move, p );
+	return qtrue;
+}
+
+void CG_GoreCarry( int ship, const vec3_t move, qboolean gone ) {
+	int				i, j;
+	localEntity_t	*le;
+
+	for ( i = 0 ; i < MAX_DECALS ; i++ ) {
+		if ( decals[i].endTime && CG_GoreMove( decals[i].xyz[0], ship, move ) ) {
+			for ( j = 1 ; j < decals[i].numVerts ; j++ ) {
+				VectorAdd( decals[i].xyz[j], move, decals[i].xyz[j] );
+			}
+			if ( gone ) {
+				decals[i].endTime = 0;
+			}
+		}
+	}
+	for ( i = 0 ; i < MAX_DRIPS ; i++ ) {
+		if ( drips[i].endTime > cg.time && CG_GoreMove( drips[i].start, ship, move ) && gone ) {
+			drips[i].endTime = 0;
+		}
+	}
+	for ( i = 0 ; i < MAX_POOLS ; i++ ) {
+		if ( pools[i].endTime > cg.time && CG_GoreMove( pools[i].org, ship, move ) && gone ) {
+			pools[i].endTime = 0;
+		}
+	}
+	for ( i = 0 ; i < MAX_STANDERS ; i++ ) {
+		if ( standers[i].startTime && CG_GoreMove( standers[i].org, ship, move ) && gone ) {
+			standers[i].startTime = 0;
+		}
+	}
+	for ( i = 0 ; i < MAX_ROPES ; i++ ) {
+		if ( ropes[i].endTime && ropes[i].still ) {
+			for ( j = 0 ; j < ROPE_POINTS ; j++ ) {
+				CG_GoreMove( ropes[i].p[j], ship, move );
+			}
+			if ( gone ) {
+				ropes[i].still = qfalse;
+			}
+		}
+	}
+	// the pieces that came to rest
+	for ( le = cg_activeLocalEntities.next ; le != &cg_activeLocalEntities ; le = le->next ) {
+		if ( le->leType == LE_FRAGMENT && ( le->pos.trType == TR_STATIONARY || ( ( le->leFlags & LEF_GORE ) && le->fadeInTime ) )
+			&& CG_GoreMove( le->refEntity.origin, ship, move ) ) {
+			VectorAdd( le->pos.trBase, move, le->pos.trBase );
+			if ( gone ) {
+				le->endTime = cg.time;
+			}
+		}
+	}
+}
+#endif
+
 /*
 =================
 CG_AddGore

@@ -93,6 +93,7 @@ build_mod slagworks "cg_gore cg_smoke cg_slagguns" "g_foundry g_slagguns g_live"
 build_mod zerohour "cg_gore cg_clock" "g_clock g_clockguns g_live" cg_gore.c
 build_mod zerog "cg_gore cg_zerog bg_gravity" "g_zerog g_gravguns g_gravbot g_live bg_gravity" cg_gore.c
 build_mod gravemoon "cg_gore cg_undead" "g_zombie g_witchguns g_live" cg_gore.c
+build_mod broadside "cg_gore cg_ships bg_ships" "g_ships g_pirateguns g_shipbot g_live bg_ships" cg_gore.c
 
 # Maps: each src/maps/NAME.py writes NAME.map, which q3map2 compiles to
 # maps/NAME.bsp (+ NAME.aas so bots can play it). Only rebuilt when the
@@ -103,7 +104,7 @@ LOCAL_STAGE="$SRC/build/local-stage"
 LOCAL_MAPS="shattered_void"
 rm -rf "$LOCAL_STAGE"
 mkdir -p "$MAPS" "$STAGE/maps" "$STAGE/levelshots" "$LOCAL_STAGE/maps" "$LOCAL_STAGE/levelshots"
-for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py "$PWD"/zerog/maps/*.py "$PWD"/gravemoon/maps/*.py; do
+for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py "$PWD"/zerog/maps/*.py "$PWD"/gravemoon/maps/*.py "$PWD"/broadside/maps/*.py; do
     [ -e "$py" ] || continue
     name=$(basename "$py" .py)
     [ "$name" = breakable ] && continue         # not a map: used by shattered_void.py
@@ -113,6 +114,7 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py 
     */zerohour/*) mod=zerohour; assets="$PWD/zerohour/mod" ;;
     */zerog/*) mod=zerog; assets="$PWD/zerog/mod" ;;
     */gravemoon/*) mod=gravemoon; assets="$PWD/gravemoon/mod" ;;
+    */broadside/*) mod=broadside; assets="$PWD/broadside/mod" ;;
     esac
     case " $LOCAL_MAPS " in *" $name "*)
         shot=jpg; dest="$LOCAL_STAGE"
@@ -130,10 +132,10 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py 
         # q3map2 looks for textures in baseq3 and in the mod's source folder
         # (fs/shatteredvoid is a real folder: map scripts can write files there)
         [ -L "$MAPS/fs/shatteredvoid" ] && rm "$MAPS/fs/shatteredvoid"
-        mkdir -p "$MAPS/fs/shatteredvoid" "$MAPS/fs/slagworks" "$MAPS/fs/zerohour" "$MAPS/fs/zerog" "$MAPS/fs/gravemoon"
+        mkdir -p "$MAPS/fs/shatteredvoid" "$MAPS/fs/slagworks" "$MAPS/fs/zerohour" "$MAPS/fs/zerog" "$MAPS/fs/gravemoon" "$MAPS/fs/broadside"
         ln -sfn "$PWD/../game/baseq3" "$MAPS/fs/baseq3"
         for d in scripts textures env; do [ ! -d "$assets/$d" ] || ln -sfn "$assets/$d" "$MAPS/fs/$mod/$d"; done
-        [ $mod != gravemoon ] || ln -sfn "$assets/models" "$MAPS/fs/$mod/models"     # skulls and toads that stand in the map
+        case $mod in gravemoon|broadside) ln -sfn "$assets/models" "$MAPS/fs/$mod/models" ;; esac     # skulls and toads that stand in the map
         Q=("$BIN/q3map2.x86_64" -game quake3 -fs_basepath "$MAPS/fs" -fs_game $mod)
         Q3MAP2="$BIN/q3map2.x86_64" Q3FS="$MAPS/fs" \
             python3 -I "$py" "$MAPS/$name.map" "$MAPS/$name.$shot" > "$MAPS/$name.log"
@@ -162,6 +164,7 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py 
         }
         # If only items/spawn points etc. changed (not brushes or lights), just
         # swap the entity list into the old .bsp instead of a full compile.
+        bounce=2; [ $mod != broadside ] || bounce=0     # (so many small faces: hours)
         geo=$(python3 -I "$PWD/tools/geometry_hash.py" "$MAPS/$name.map")
         # (the lamps and so on are in .obj files that the map script writes)
         [ ! -d "$MAPS/fs/shatteredvoid/models/$name" ] || geo="$geo $(cat "$MAPS/fs/shatteredvoid/models/$name"/*.obj | sha256sum | cut -c1-16)"
@@ -183,7 +186,7 @@ for py in "$PWD"/maps/*.py "$PWD"/slagworks/maps/*.py "$PWD"/zerohour/maps/*.py 
             "${Q[@]}" -meta -flares "$MAPS/$name.map" &&
             { python3 -I "$PWD/tools/reuse_vis.py" "$MAPS/$name.old.bsp" "$MAPS/$name.old.prt" "$MAPS/$name.bsp" "$MAPS/$name.prt" ||
               "${Q[@]}" -vis -saveprt "$MAPS/$name.map"; } &&
-            "${Q[@]}" -light -fast -patchshadows -samples 2 -bounce 2 "$MAPS/$name.map" &&
+            "${Q[@]}" -light -fast -patchshadows -samples 2 -bounce $bounce "$MAPS/$name.map" &&
             navigation && pieces
         } >> "$MAPS/$name.log" 2>&1 || { echo "MAP BUILD FAILED, see the log"; exit 1; }
         if grep -q 'leaked' "$MAPS/$name.log"; then echo "MAP $name LEAKS, see the log"; exit 1; fi
@@ -227,17 +230,17 @@ fi
 # switches to that mod (q3_ui/ui_modswitch.c). (shattered_void isn't in the public
 # files, so play.sh gives the other mods a copy of shattered_void.pk3.)
 mkdir -p "$STAGE/scripts"
-for mod in slagworks zerohour zerog gravemoon; do
+for mod in slagworks zerohour zerog gravemoon broadside; do
     for arena in "$PWD"/$mod/maps/*.arena; do
         name=$(basename "$arena" .arena)
-        for other in shatteredvoid slagworks zerohour zerog gravemoon; do
+        for other in shatteredvoid slagworks zerohour zerog gravemoon broadside; do
             [ $other = $mod ] && continue
             cp "$arena" "$SRC/build/$other-stage/scripts/"
             cp "$SRC/build/$mod-stage/levelshots/$name.tga" "$SRC/build/$other-stage/levelshots/"
         done
     done
 done
-for mod in slagworks zerohour zerog gravemoon; do
+for mod in slagworks zerohour zerog gravemoon broadside; do
     # The gore of these is the one of shatteredvoid
     cp -r "$PWD/shatteredvoid/models/gore" "$SRC/build/$mod-stage/models/"
     cp "$PWD/shatteredvoid/scripts/shatteredvoid.shader" "$SRC/build/$mod-stage/scripts/"

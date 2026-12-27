@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Puts a mod as it's built right now (in mods/) on the shared server,
 # and switches to it during the match.
-#   ./src/server/update.sh HOST [slagworks|zerohour|zerog|gravemoon] "WHAT'S NEW" ["MORE" ...]
+#   ./src/server/update.sh HOST [slagworks|zerohour|zerog|gravemoon|broadside] "WHAT'S NEW" ["MORE" ...]
 #                                          HOST is an ssh name, for example u1.
 #                                          Without a mod it's shatteredvoid.
 #                                          Players see each of these as a line in the chat
@@ -12,7 +12,7 @@ cd "$(dirname "$(readlink -f "$0")")/../.."
 HOST="${1:-u1}"
 [ $# = 0 ] || shift
 MOD=shatteredvoid
-case "${1:-}" in shatteredvoid|slagworks|zerohour|zerog|gravemoon) MOD="$1"; shift ;; esac
+case "${1:-}" in shatteredvoid|slagworks|zerohour|zerog|gravemoon|broadside) MOD="$1"; shift ;; esac
 run() {                 # run MOD COMMAND...
     local config=config.json
     [ "$1" = shatteredvoid ] || config="$1.json"
@@ -20,7 +20,7 @@ run() {                 # run MOD COMMAND...
     ssh "$HOST" QUAKE_CONFIG=/etc/quake-server/$config python3 -B /srv/quake/bin/quake_server.py "$@"
 }
 if [ "${1:-}" = status ]; then
-    for m in shatteredvoid slagworks zerohour zerog gravemoon; do echo "== $m"; run $m status || true; done
+    for m in shatteredvoid slagworks zerohour zerog gravemoon broadside; do echo "== $m"; run $m status || true; done
     exit 0
 fi
 

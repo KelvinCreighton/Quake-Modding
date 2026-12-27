@@ -1,0 +1,8 @@
+{
+map "broadside"
+longname "Broadside"
+mod "broadside"
+bots "sarge visor anarki hunter"
+fraglimit 20
+type "ffa tourney team"
+}
