@@ -29,6 +29,7 @@ CG_MachineGunEjectBrass
 ==========================
 */
 static void CG_MachineGunEjectBrass( centity_t *cent ) {
+	vec3_t	frame[3];
 	localEntity_t	*le;
 	refEntity_t		*re;
 	vec3_t			velocity, xvelocity;
@@ -55,7 +56,8 @@ static void CG_MachineGunEjectBrass( centity_t *cent ) {
 	le->pos.trTime = cg.time - (rand()&15);
 
 	AnglesToAxis( cent->lerpAngles, v );
-	BG_AxisToWorld( cent->currentState.time2 % GRAV_NUM, v );		// zerog
+	CG_PlayerFrame( cent, frame );		// zerog
+	BG_FrameAxis( frame, v );
 
 	offset[0] = 8;
 	offset[1] = -4;
@@ -102,6 +104,7 @@ CG_ShotgunEjectBrass
 ==========================
 */
 static void CG_ShotgunEjectBrass( centity_t *cent ) {
+	vec3_t	frame[3];
 	localEntity_t	*le;
 	refEntity_t		*re;
 	vec3_t			velocity, xvelocity;
@@ -135,7 +138,8 @@ static void CG_ShotgunEjectBrass( centity_t *cent ) {
 		le->pos.trTime = cg.time;
 
 		AnglesToAxis( cent->lerpAngles, v );
-	BG_AxisToWorld( cent->currentState.time2 % GRAV_NUM, v );		// zerog
+	CG_PlayerFrame( cent, frame );		// zerog
+	BG_FrameAxis( frame, v );
 
 		offset[0] = 8;
 		offset[1] = 0;
@@ -182,6 +186,7 @@ CG_NailgunEjectBrass
 ==========================
 */
 static void CG_NailgunEjectBrass( centity_t *cent ) {
+	vec3_t	frame[3];
 	localEntity_t	*smoke;
 	vec3_t			origin;
 	vec3_t			v[3];
@@ -190,7 +195,8 @@ static void CG_NailgunEjectBrass( centity_t *cent ) {
 	vec3_t			up;
 
 	AnglesToAxis( cent->lerpAngles, v );
-	BG_AxisToWorld( cent->currentState.time2 % GRAV_NUM, v );		// zerog
+	CG_PlayerFrame( cent, frame );		// zerog
+	BG_FrameAxis( frame, v );
 
 	offset[0] = 0;
 	offset[1] = -12;
@@ -467,6 +473,7 @@ CG_PlasmaTrail
 ==========================
 */
 static void CG_PlasmaTrail( centity_t *cent, const weaponInfo_t *wi ) {
+	vec3_t	frame[3];
 	localEntity_t	*le;
 	refEntity_t		*re;
 	entityState_t	*es;
@@ -503,7 +510,8 @@ static void CG_PlasmaTrail( centity_t *cent, const weaponInfo_t *wi ) {
 	le->pos.trTime = cg.time;
 
 	AnglesToAxis( cent->lerpAngles, v );
-	BG_AxisToWorld( cent->currentState.time2 % GRAV_NUM, v );		// zerog
+	CG_PlayerFrame( cent, frame );		// zerog
+	BG_FrameAxis( frame, v );
 
 	offset[0] = 2;
 	offset[1] = 2;
@@ -975,6 +983,7 @@ angle)
 ===============
 */
 static void CG_LightningBolt( centity_t *cent, vec3_t origin ) {
+	vec3_t	frame[3];
 	trace_t  trace;
 	refEntity_t  beam;
 	vec3_t   forward;
@@ -1010,20 +1019,22 @@ static void CG_LightningBolt( centity_t *cent, vec3_t origin ) {
 			}
 		}
 
-		BG_AngleVectors( cg.predictedPlayerState.stats[STAT_DOWN] % GRAV_NUM, angle, forward, NULL, NULL );		// zerog
+		BG_PlayerFrame( &cg.predictedPlayerState, frame );		// zerog
+		BG_FrameVectors( frame, angle, forward, NULL, NULL );
 		VectorCopy(cent->lerpOrigin, muzzlePoint );
 //		VectorCopy(cg.refdef.vieworg, muzzlePoint );
 	} else {
 		// !CPMA
-		BG_AngleVectors( cent->currentState.time2 % GRAV_NUM, cent->lerpAngles, forward, NULL, NULL );
+		CG_PlayerFrame( cent, frame );
+		BG_FrameVectors( frame, cent->lerpAngles, forward, NULL, NULL );
 		VectorCopy(cent->lerpOrigin, muzzlePoint );
 	}
 
 	anim = cent->currentState.legsAnim & ~ANIM_TOGGLEBIT;
 	if ( anim == LEGS_WALKCR || anim == LEGS_IDLECR ) {
-		BG_Rise( cent->currentState.time2 % GRAV_NUM, muzzlePoint, CROUCH_VIEWHEIGHT );
+		VectorMA( muzzlePoint, CROUCH_VIEWHEIGHT, frame[2], muzzlePoint );
 	} else {
-		BG_Rise( cent->currentState.time2 % GRAV_NUM, muzzlePoint, DEFAULT_VIEWHEIGHT );
+		VectorMA( muzzlePoint, DEFAULT_VIEWHEIGHT, frame[2], muzzlePoint );
 	}
 
 	VectorMA( muzzlePoint, 14, forward, muzzlePoint );
@@ -2196,14 +2207,16 @@ CG_CalcMuzzlePoint
 ======================
 */
 static qboolean	CG_CalcMuzzlePoint( int entityNum, vec3_t muzzle ) {
+	vec3_t	frame[3];
 	vec3_t		forward;
 	centity_t	*cent;
 	int			anim;
 
 	if ( entityNum == cg.snap->ps.clientNum ) {
 		VectorCopy( cg.snap->ps.origin, muzzle );
-		BG_Rise( cg.snap->ps.stats[STAT_DOWN] % GRAV_NUM, muzzle, BG_ViewHeight( &cg.snap->ps ) );		// zerog
-		BG_AngleVectors( cg.snap->ps.stats[STAT_DOWN] % GRAV_NUM, cg.snap->ps.viewangles, forward, NULL, NULL );
+		BG_PlayerFrame( &cg.snap->ps, frame );		// zerog
+		VectorMA( muzzle, BG_ViewHeight( &cg.snap->ps ), frame[2], muzzle );
+		BG_FrameVectors( frame, cg.snap->ps.viewangles, forward, NULL, NULL );
 		VectorMA( muzzle, 14, forward, muzzle );
 		return qtrue;
 	}
@@ -2215,12 +2228,13 @@ static qboolean	CG_CalcMuzzlePoint( int entityNum, vec3_t muzzle ) {
 
 	VectorCopy( cent->currentState.pos.trBase, muzzle );
 
-	BG_AngleVectors( cent->currentState.time2 % GRAV_NUM, cent->currentState.apos.trBase, forward, NULL, NULL );
+	BG_Frame( muzzle, cg.time, cent->currentState.time2 % GRAV_NUM, frame );
+	BG_FrameVectors( frame, cent->currentState.apos.trBase, forward, NULL, NULL );
 	anim = cent->currentState.legsAnim & ~ANIM_TOGGLEBIT;
 	if ( anim == LEGS_WALKCR || anim == LEGS_IDLECR ) {
-		BG_Rise( cent->currentState.time2 % GRAV_NUM, muzzle, CROUCH_VIEWHEIGHT );
+		VectorMA( muzzle, CROUCH_VIEWHEIGHT, frame[2], muzzle );
 	} else {
-		BG_Rise( cent->currentState.time2 % GRAV_NUM, muzzle, DEFAULT_VIEWHEIGHT );
+		VectorMA( muzzle, DEFAULT_VIEWHEIGHT, frame[2], muzzle );
 	}
 
 	VectorMA( muzzle, 14, forward, muzzle );

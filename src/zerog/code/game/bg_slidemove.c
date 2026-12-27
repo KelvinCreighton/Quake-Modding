@@ -263,7 +263,7 @@ void PM_StepSlideMove( qboolean gravity ) {
 	VectorSet(up, 0, 0, 1);
 	// never step up when you still have up velocity
 	if ( pm->ps->velocity[2] > 0 && (trace.fraction == 1.0 ||
-										DotProduct(trace.plane.normal, up) < 0.7)) {
+										DotProduct(trace.plane.normal, up) < MIN_WALK_NORMAL)) {
 		return;
 	}
 

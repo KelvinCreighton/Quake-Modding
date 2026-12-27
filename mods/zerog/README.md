@@ -10,8 +10,8 @@ itself. (Or `./play.sh zerog +map zero_g`.)
 ## Which way is down
 
 - **Follow the arrows.** Where glowing arrows run up a curve, keep walking: the wall becomes the
-  floor. Your view rolls and turns along with it, but looking up is yours: move the mouse up
-  as you walk up the wall.
+  floor. Your view leans over bit by bit along with the curve, but looking up is yours: move the
+  mouse up as you walk up the wall.
 - **Every direction has its own colour**, on lines, arrows and lamps. The rim of your screen
   has the colour of your own floor.
 - **Gravity belongs to the place.** Jump far enough and you land on another floor. Rockets fly
@@ -45,7 +45,7 @@ and remove them: Esc > Add Bots, Remove Bots (or `addbot sarge 3` in the console
 
 ## Settings
 
-- `zg_roll 350` = how long your view takes to roll over, in milliseconds. If it makes you
+- `zg_roll 350` = how long your view takes to roll over when you fall into another gravity, in milliseconds. If it makes you
   dizzy, try `0` (at once) or `700` (slow).
 - `mm_gore 0` = normal Quake 3 blood. Otherwise blood falls to the floor of whoever loses it, and
   where nothing has weight it floats.
@@ -58,6 +58,8 @@ and remove them: Esc > Add Bots, Remove Bots (or `addbot sarge 3` in the console
   (Quake's bots can't walk on walls): `game/g_gravbot.c`. What it looks like: `cgame/cg_zerog.c`.
   `cg_gore.c`, `g_live.c` and `ui_modswitch.c` come from `src/ioq3/code/`.
 - Map: `src/zerog/maps/zero_g.py`. Pictures, sounds and models: `src/zerog/tools/make_assets.py`.
-- For testing, in the console of the server: `gravput PLAYER X Y Z YAW PITCH` (puts somebody there),
+- What's up for a player leans over along a curve (`BG_Frame`); the direction they fall is always one
+  of six (`STAT_DOWN`). Aim, view, guns and bodies all use the first, boxes and steps the second.
+- For testing, `zg_watch 1` prints every picture (eye, view, speed). In the console of the server: `gravput PLAYER X Y Z YAW PITCH` (puts somebody there),
   `gravturn 0` to `5` (turns the core), `gravplayers` (where is everybody, and which way is down).
 - `./src/build.sh` builds all the mods. Our server: `./src/server/update.sh u1 zerog "what's new"`.

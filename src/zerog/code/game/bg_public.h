@@ -232,7 +232,12 @@ typedef struct {
 #define TURN_TIME			15000	// and how long it lasts
 #define TURN_REST			35000	// after that nobody can do it for a while
 #define ADRIFT_TIME			5000	// ms you live out there
-#define NEAR_FLOOR			110		// this close to the new floor you walk onto it, else you fall
+#define FLOAT_PUSH			2.6f	// how hard you push yourself along where nothing has weight
+#define FLOAT_STEER			1.8f
+#define WALL_KEEP			18		// another wall only pulls you once it's this much closer than your own
+#define CURVE_RADIUS		128		// of the edges between two floors (R in zero_g.py)
+#define HULL_LEAN			40		// this close to an edge of the hull you begin to lean over it
+#define NEAR_FLOOR			110		// this close to a floor you're on it, and not past the edge of the hull
 
 // zerog: the guns (g_gravguns.c)
 #define FLIP_FIRE_TIME		900
@@ -273,6 +278,14 @@ void BG_GravityTurnParse( const char *text );
 int BG_ShaftDown( int time );
 void BG_GravityAt( const vec3_t p, int time, int current, gravity_t *out );
 int BG_ViewHeight( const playerState_t *ps );
+void BG_Frame( const vec3_t p, int time, int down, vec3_t axis[3] );
+void BG_PlayerFrame( const playerState_t *ps, vec3_t axis[3] );
+void BG_FrameToWorld( vec3_t axis[3], const vec3_t in, vec3_t out );
+void BG_FrameAxis( vec3_t axis[3], vec3_t v[3] );
+void BG_FrameToLocal( vec3_t axis[3], const vec3_t in, vec3_t out );
+void BG_FrameVectors( vec3_t axis[3], const vec3_t angles, vec3_t forward, vec3_t right, vec3_t up );
+void BG_TurnAlong( const vec3_t a, const vec3_t b, vec3_t v );
+void BG_FollowFrame( vec3_t from[3], vec3_t to[3], vec3_t angles );
 int BG_DownAt( const vec3_t p, int time );
 void BG_Fall( trajectory_t *tr, const vec3_t from, const vec3_t velocity, int time );
 qboolean BG_FallTurn( trajectory_t *tr, const vec3_t at, int time );

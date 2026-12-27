@@ -154,6 +154,7 @@ vmCvar_t	cg_paused;
 vmCvar_t	cg_blood;
 vmCvar_t	mm_gore;
 vmCvar_t	zg_roll;
+vmCvar_t	zg_watch;
 vmCvar_t	cg_predictItems;
 vmCvar_t	cg_deferPlayers;
 vmCvar_t	cg_drawTeamOverlay;
@@ -287,6 +288,7 @@ static cvarTable_t cvarTable[] = {
 	{ &cg_buildScript, "com_buildScript", "0", 0 },	// force loading of all possible data amd error on failures
 	{ &cg_paused, "cl_paused", "0", CVAR_ROM },
 	{ &cg_blood, "com_blood", "1", CVAR_ARCHIVE },
+	{ &zg_watch, "zg_watch", "0", 0 },		// zerog: for tests, prints every picture
 	{ &zg_roll, "zg_roll", "350", CVAR_ARCHIVE },	// zerog: ms your view takes to turn, 0 = at once
 	{ &mm_gore, "mm_gore", "1", CVAR_ARCHIVE },		// zerog: 0 = normal Quake 3 blood
 	{ &cg_synchronousClients, "g_synchronousClients", "0", CVAR_SYSTEMINFO },

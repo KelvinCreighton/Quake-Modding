@@ -217,8 +217,14 @@ def around(x, y, half, half2=None):
     return x - half, y - (half2 or half), x + half, y + (half2 or half)
 
 
+def strip(tex):
+    """The same picture, but you walk right through: a line may not be a step to trip over"""
+    return tex.replace("/line_", "/strip_").replace("/hatch", "/striphatch")
+
+
 def frame(x1, y1, x2, y2, z, tex, t=6, h=2):
     """A line round a hole in a floor, a bit higher than that"""
+    tex = strip(tex)
     for a in ((x1 - t, y1 - t, x1, y2 + t), (x2, y1 - t, x2 + t, y2 + t), (x1, y1 - t, x2, y1), (x1, y2, x2, y2 + t)):
         add(box(a[0], a[1], z - 1, a[2], a[3], z + h, tex))
 
@@ -382,7 +388,7 @@ for g in range(4):
         # airlocks: at -448 out, at 448 in
         for x, y in hatches:
             frame(*around(x, y, 40), -FLOOR, HATCH if x < 0 else T + "line_" + c, 7, 2)
-            add(*(box(a[0], a[1], -HULL - 2, a[2], a[3], -HULL + 1, HATCH) for a in
+            add(*(box(a[0], a[1], -HULL - 2, a[2], a[3], -HULL + 1, strip(HATCH)) for a in
                   cut(around(x, y, 48), [around(x, y, 40)])))
         x, y = hatches[0]
         throw(x - 38, y - 38, -HULL + 2, x + 38, y + 38, -FLOOR - 6, (150, 0, -330))
@@ -429,7 +435,7 @@ for s in (-1, 1):
                 add(box(x1, y1, z1, x2, y2, z2, WHITE, detail=False))
             # a line in the colour of the floor
             for x1, x2 in ((-w, -DOOR), (DOOR, w)) if door else ((-w, w),):
-                add(box(x1, y1, -FLOOR + 14, x2, y1 - s * 2, -FLOOR + 20, T + "line_" + NAMES[g]))
+                add(box(x1, y1, -FLOOR + 14, x2, y1 - s * 2, -FLOOR + 20, T + "strip_" + NAMES[g]))
 
 # --------------------------------------------------------------------------
 # The corridors to the halls
@@ -439,7 +445,7 @@ for g in range(4):
     with on(g):
         for x1, x2 in ((-DOOR - 32, -DOOR), (DOOR, DOOR + 32)):
             add(box(x1, s * (WIDE + 32), -FLOOR, x2, s * 512, -SLAB, WHITE, detail=False))
-            add(box((x1 if x1 > 0 else x2) - 2 * (x1 > 0), s * (WIDE + 32), -FLOOR + 14, (x1 if x1 > 0 else x2) + 2 * (x1 < 0), s * 512, -FLOOR + 20, T + "line_" + NAMES[g]))
+            add(box((x1 if x1 > 0 else x2) - 2 * (x1 > 0), s * (WIDE + 32), -FLOOR + 14, (x1 if x1 > 0 else x2) + 2 * (x1 < 0), s * 512, -FLOOR + 20, T + "strip_" + NAMES[g]))
         add(box(-DOOR - 32, s * SLAB, -SLAB, DOOR + 32, s * (WIDE + 32), -SLAB + 32, CAULK, bottom=CEIL, detail=False))
         light(0, s * 320, -SLAB - 60, 160)
         lamp(1, 0, -SLAB - 3, min(s * 200, s * 440), max(s * 200, s * 440))
@@ -558,7 +564,7 @@ for g in range(6):
             out(-s * 420 - 80, s * long * .55 - 60, -s * 420 + 80, s * long * .55 + 60, 40, HULLTEX, SOLAR)
             out(-s * 420 - 40, s * long * .55 - 30, -s * 420 + 40, s * long * .55 + 30, 72, HULLTEX, SOLAR)
             # a line along the edges, in the colour of that side
-            out(s * (HULL - 26), -long + 20, s * (HULL - 18), long - 20, 3, T + "line_" + NAMES[g ^ 1])
+            out(s * (HULL - 26), -long + 20, s * (HULL - 18), long - 20, 3, T + "strip_" + NAMES[g ^ 1])
         for x, y in ((300, .6), (-300, -.6), (-300, .6), (300, -.6), (0, 0)):
             light(x, long * y, -deep - 200, 300)
 

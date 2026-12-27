@@ -716,3 +716,98 @@ icons/iconw_anchor
 		alphaGen vertex
 	}
 }
+
+// the lines on floors and walls: the same as line_ and hatch, but nothing to trip over
+textures/zerog/strip_cyan
+{
+	qer_editorimage textures/zerog/line_cyan.tga
+	q3map_lightRGB 0.15 0.85 1.00
+	q3map_surfacelight 700
+	surfaceparm nomarks
+	surfaceparm nonsolid
+	surfaceparm nolightmap
+	{
+		map textures/zerog/line_cyan.tga
+	}
+}
+
+textures/zerog/strip_orange
+{
+	qer_editorimage textures/zerog/line_orange.tga
+	q3map_lightRGB 1.00 0.45 0.10
+	q3map_surfacelight 700
+	surfaceparm nomarks
+	surfaceparm nonsolid
+	surfaceparm nolightmap
+	{
+		map textures/zerog/line_orange.tga
+	}
+}
+
+textures/zerog/strip_green
+{
+	qer_editorimage textures/zerog/line_green.tga
+	q3map_lightRGB 0.25 1.00 0.40
+	q3map_surfacelight 700
+	surfaceparm nomarks
+	surfaceparm nonsolid
+	surfaceparm nolightmap
+	{
+		map textures/zerog/line_green.tga
+	}
+}
+
+textures/zerog/strip_pink
+{
+	qer_editorimage textures/zerog/line_pink.tga
+	q3map_lightRGB 1.00 0.20 0.65
+	q3map_surfacelight 700
+	surfaceparm nomarks
+	surfaceparm nonsolid
+	surfaceparm nolightmap
+	{
+		map textures/zerog/line_pink.tga
+	}
+}
+
+textures/zerog/strip_yellow
+{
+	qer_editorimage textures/zerog/line_yellow.tga
+	q3map_lightRGB 1.00 0.85 0.20
+	q3map_surfacelight 700
+	surfaceparm nomarks
+	surfaceparm nonsolid
+	surfaceparm nolightmap
+	{
+		map textures/zerog/line_yellow.tga
+	}
+}
+
+textures/zerog/strip_violet
+{
+	qer_editorimage textures/zerog/line_violet.tga
+	q3map_lightRGB 0.55 0.40 1.00
+	q3map_surfacelight 700
+	surfaceparm nomarks
+	surfaceparm nonsolid
+	surfaceparm nolightmap
+	{
+		map textures/zerog/line_violet.tga
+	}
+}
+
+textures/zerog/striphatch
+{
+	qer_editorimage textures/zerog/hatch.tga
+	surfaceparm nomarks
+	surfaceparm nonsolid
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/zerog/hatch.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}

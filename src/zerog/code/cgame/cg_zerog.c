@@ -44,16 +44,21 @@ int CG_ViewDown( void ) {
 
 // ------------------------------------------------------------ rolling over
 /*
-When down changes, everything that belongs to a player turns at once in the code. What you see
+On a curve what's up for a player leans over bit by bit, with where they are (BG_Frame), so there's
+nothing to do here. But falling into another zone it's somewhere else at once. Then what you see
 follows: "from" is the rotation between the last picture and the new one, and it fades to none.
 */
 typedef struct {
 	int		down;
+	vec3_t	up;				// of the frame (BG_Frame) last time
 	int		start;			// 0 = isn't turning
+	int		time;			// ms it takes
+	qboolean	going;		// was turning already when this one began
 	vec3_t	pivot;			// axis of the rotation...
 	float	angle;			// ...and how much, degrees
 	vec3_t	last[3];		// as it was drawn
 	vec3_t	at, shift;		// the same for the place of the eye
+	int		shiftStart, shiftTime;
 	int		seen;			// cg.time
 } roll_t;
 
@@ -102,17 +107,21 @@ static void Roll_Between( vec3_t from[3], vec3_t to[3], vec3_t pivot, float *ang
 	}
 }
 
-static float Roll_Left( const roll_t *r ) {
+static float Fade( int start, int time, qboolean going ) {
 	float	f;
 
-	if ( !r->start || zg_roll.integer <= 0 ) {
+	if ( !start || time <= 0 ) {
 		return 0;
 	}
-	f = (float)( cg.time - r->start ) / zg_roll.integer;
+	f = (float)( cg.time - start ) / time;
 	if ( f >= 1 || f < 0 ) {
 		return 0;
 	}
-	return 1 - f * f * ( 3 - 2 * f );
+	return going ? ( 1 - f ) * ( 1 - f ) : 1 - f * f * ( 3 - 2 * f );
+}
+
+static float Roll_Left( const roll_t *r ) {
+	return Fade( r->start, r->time, r->going );
 }
 
 static void Roll_Apply( const roll_t *r, vec3_t axis[3] ) {
@@ -129,48 +138,67 @@ static void Roll_Apply( const roll_t *r, vec3_t axis[3] ) {
 	}
 }
 
-static void Roll_Run( roll_t *r, int down, vec3_t axis[3], qboolean jump ) {
+static qboolean Roll_Run( roll_t *r, const vec3_t up, vec3_t axis[3], qboolean jump ) {
+	qboolean	began = qfalse;
+
 	if ( jump || r->seen < cg.time - 300 || r->seen > cg.time ) {
 		r->start = 0;
-	} else if ( down != r->down ) {
+	} else if ( DotProduct( up, r->up ) < 0.96f && zg_roll.integer > 0 ) {
+		r->going = Roll_Left( r ) > 0.02f;
 		Roll_Between( r->last, axis, r->pivot, &r->angle );
 		r->start = cg.time;
+		// right over takes a bit longer than a quarter
+		r->time = zg_roll.integer * ( 0.7f + fabs( r->angle ) / 300 );
+		began = qtrue;
 	}
-	r->down = down;
+	VectorCopy( up, r->up );
 	r->seen = cg.time;
 	Roll_Apply( r, axis );
 	VectorCopy( axis[0], r->last[0] );
 	VectorCopy( axis[1], r->last[1] );
 	VectorCopy( axis[2], r->last[2] );
+	return began;
+}
+
+vec3_t	cg_gravFrame[3];		// of the player whose eyes we have
+
+void CG_GravFrame( void ) {
+	BG_PlayerFrame( &cg.predictedPlayerState, cg_gravFrame );
 }
 
 // cg.refdef was in the frame of the player until here
-void CG_GravView( int down ) {
+void CG_GravView( void ) {
 	static int	spawned, client;
-	qboolean	jump, turned;
+	qboolean	jump, began;
+	int			down = CG_ViewDown();
 	float		f;
 	trace_t		tr;
 	vec3_t		eye;
 	static vec3_t	mins = { -3, -3, -3 }, maxs = { 3, 3, 3 };
 
-	BG_ToWorld( down, cg.refdef.vieworg, cg.refdef.vieworg );
-	BG_AxisToWorld( down, cg.refdef.viewaxis );
+	BG_FrameToWorld( cg_gravFrame, cg.refdef.vieworg, cg.refdef.vieworg );
+	BG_FrameAxis( cg_gravFrame, cg.refdef.viewaxis );
 
 	jump = cg.predictedPlayerState.persistant[PERS_SPAWN_COUNT] != spawned || cg.thisFrameTeleport
 		|| cg.predictedPlayerState.clientNum != client || cg.predictedPlayerState.pm_type == PM_SPECTATOR;
 	spawned = cg.predictedPlayerState.persistant[PERS_SPAWN_COUNT];
 	client = cg.predictedPlayerState.clientNum;
-	turned = down != viewRoll.down;
 	VectorCopy( cg.refdef.vieworg, eye );
-	Roll_Run( &viewRoll, down, cg.refdef.viewaxis, jump );
-	if ( turned && viewRoll.start == cg.time ) {
-		VectorSubtract( viewRoll.at, eye, viewRoll.shift );
-		if ( VectorLength( viewRoll.shift ) > 120 ) {
-			VectorClear( viewRoll.shift );
-		}
+	began = Roll_Run( &viewRoll, cg_gravFrame[2], cg.refdef.viewaxis, jump );
+	if ( jump ) {
+		viewRoll.shiftStart = 0;
+	} else if ( zg_roll.integer > 0 && ( began || down != viewRoll.down ) ) {
+		// the eyes aren't where they'd have been: go there bit by bit
+		VectorMA( viewRoll.at, cg.frametime * 0.001f, cg.predictedPlayerState.velocity, viewRoll.shift );
+		VectorSubtract( viewRoll.shift, eye, viewRoll.shift );
+		viewRoll.shiftStart = VectorLength( viewRoll.shift ) > 120 ? 0 : cg.time;
+		viewRoll.shiftTime = began ? viewRoll.time : 150;
+	}
+	if ( began ) {
 		trap_S_StartLocalSound( rollSound, CHAN_LOCAL_SOUND );
 	}
-	f = Roll_Left( &viewRoll );
+	viewRoll.down = down;
+	f = Fade( viewRoll.shiftStart, viewRoll.shiftTime, qfalse );
 	if ( f > 0 ) {
 		VectorMA( eye, f, viewRoll.shift, cg.refdef.vieworg );
 		// (the way between the two can go round a corner)
@@ -180,43 +208,74 @@ void CG_GravView( int down ) {
 		}
 	}
 	VectorCopy( cg.refdef.vieworg, viewRoll.at );
+	if ( zg_watch.integer ) {		// for tests: every picture
+		CG_Printf( "VIEW %i %i %i %f %f %f %f %f %f %f %f %f %i %i %i %f %f %f\n", cg.time, down, cg.predictedPlayerState.groundEntityNum != ENTITYNUM_NONE,
+			cg.refdef.vieworg[0], cg.refdef.vieworg[1], cg.refdef.vieworg[2],
+			cg.refdef.viewaxis[0][0], cg.refdef.viewaxis[0][1], cg.refdef.viewaxis[0][2],
+			cg.refdef.viewaxis[2][0], cg.refdef.viewaxis[2][1], cg.refdef.viewaxis[2][2],
+			(int)cg.predictedPlayerState.velocity[0], (int)cg.predictedPlayerState.velocity[1], (int)cg.predictedPlayerState.velocity[2],
+			cg.predictedPlayerState.origin[0], cg.predictedPlayerState.origin[1], cg.predictedPlayerState.origin[2] );
+	}
 }
 
 // the gun in your hands
 void CG_GravWeapon( vec3_t axis[3] ) {
-	BG_AxisToWorld( CG_ViewDown(), axis );
+	BG_FrameAxis( cg_gravFrame, axis );
 	Roll_Apply( &viewRoll, axis );
 }
 
-// the legs of a player; the rest hangs on those
-void CG_GravPlayer( centity_t *cent, vec3_t axis[3] ) {
-	int		num = cent->currentState.number, down = cent->currentState.time2 % GRAV_NUM;
-	roll_t	*r;
+void CG_PlayerFrame( const centity_t *cent, vec3_t axis[3] ) {
+	BG_Frame( cent->lerpOrigin, cg.time, cent->currentState.time2 % GRAV_NUM, axis );
+}
 
-	BG_AxisToWorld( down, axis );
-	if ( num >= MAX_CLIENTS ) {
+// before their angles are worked out: these count from another side now
+void CG_GravPlayerTurn( centity_t *cent ) {
+	int		num = cent->currentState.number, down = cent->currentState.time2 % GRAV_NUM;
+	vec3_t	from[3], to[3];
+	float	d;
+
+	if ( num >= MAX_CLIENTS || playerRoll[num].down == down ) {
 		return;
 	}
-	r = &playerRoll[num];
-	if ( r->down != down ) {
+	BG_Frame( cent->lerpOrigin, cg.time, playerRoll[num].down, from );
+	BG_Frame( cent->lerpOrigin, cg.time, down, to );
+	playerRoll[num].down = down;
+	if ( DotProduct( from[2], to[2] ) > 0.86f ) {
+		d = atan2( DotProduct( from[0], to[1] ), DotProduct( from[0], to[0] ) ) * 180 / M_PI;
+		cent->pe.legs.yawAngle = AngleMod( cent->pe.legs.yawAngle + d );
+		cent->pe.torso.yawAngle = AngleMod( cent->pe.torso.yawAngle + d );
+	} else {
 		// don't let the body turn round to the new yaw too
 		cent->pe.legs.yawAngle = cent->pe.torso.yawAngle = cent->lerpAngles[YAW];
 		cent->pe.legs.yawing = cent->pe.torso.yawing = qfalse;
 	}
-	Roll_Run( r, down, axis, qfalse );
+}
+
+// the legs of a player; the rest hangs on those
+void CG_GravPlayer( centity_t *cent, vec3_t axis[3] ) {
+	vec3_t	frame[3];
+
+	CG_PlayerFrame( cent, frame );
+	BG_FrameAxis( frame, axis );
+	if ( cent->currentState.number < MAX_CLIENTS ) {
+		Roll_Run( &playerRoll[cent->currentState.number], frame[2], axis, qfalse );
+		if ( zg_watch.integer > 1 ) {
+			CG_Printf( "BODY %i %i %f %f %f %f %f %f %f %f %f\n", cent->currentState.number, cg.time, cent->lerpOrigin[0], cent->lerpOrigin[1], cent->lerpOrigin[2],
+				axis[0][0], axis[0][1], axis[0][2], axis[2][0], axis[2][1], axis[2][2] );
+		}
+	}
 }
 
 // CG_Trace for the code that thinks up is +Z
+// (the box doesn't turn: only for ones that are the same on all sides)
 void CG_TraceTurned( trace_t *result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, int mask ) {
-	int		down = CG_ViewDown();
-	vec3_t	s, e, lo, hi;
+	vec3_t	s, e;
 
-	BG_ToWorld( down, start, s );
-	BG_ToWorld( down, end, e );
-	BG_BoxToWorld( down, mins, maxs, lo, hi );
-	CG_Trace( result, s, lo, hi, e, skipNumber, mask );
-	BG_ToLocal( down, result->endpos, result->endpos );
-	BG_ToLocal( down, result->plane.normal, result->plane.normal );
+	BG_FrameToWorld( cg_gravFrame, start, s );
+	BG_FrameToWorld( cg_gravFrame, end, e );
+	CG_Trace( result, s, mins, maxs, e, skipNumber, mask );
+	BG_FrameToLocal( cg_gravFrame, result->endpos, result->endpos );
+	BG_FrameToLocal( cg_gravFrame, result->plane.normal, result->plane.normal );
 }
 
 // ------------------------------------------------------------ drawing

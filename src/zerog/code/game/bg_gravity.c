@@ -25,6 +25,8 @@ static gravZone_t	zones[MAX_GRAV_ZONES];
 static int			numZones;
 static int			turnStart, turnEnd, turnTo;		// CS_GRAVTURN: the core goes one way
 
+static gravZone_t	*hereZone;							// where the last BG_GravityAt was, NULL = the core that turns, or none
+
 bg_well_t	bg_wells[MAX_WELLS];
 
 void BG_ToWorld( int g, const vec3_t in, vec3_t out ) {
@@ -135,6 +137,18 @@ int BG_ShaftDown( int time ) {
 	return ( time / SHAFT_TIME ) & 1;
 }
 
+// how far to the wall on that side
+static float WallDistance( const gravZone_t *z, int g, const vec3_t p ) {
+	return g == GRAV_DOWN ? p[2] - z->wmins[2] : g == GRAV_UP ? z->wmaxs[2] - p[2] : g == GRAV_EAST ? z->wmaxs[0] - p[0]
+		: g == GRAV_WEST ? p[0] - z->wmins[0] : g == GRAV_NORTH ? z->wmaxs[1] - p[1] : p[1] - z->wmins[1];
+}
+
+// how far outside; it pulls back
+static float HullDistance( const gravZone_t *z, int g, const vec3_t p ) {
+	return g == GRAV_DOWN ? p[2] - z->wmaxs[2] : g == GRAV_UP ? z->wmins[2] - p[2] : g == GRAV_EAST ? z->wmins[0] - p[0]
+		: g == GRAV_WEST ? p[0] - z->wmaxs[0] : g == GRAV_NORTH ? z->wmins[1] - p[1] : p[1] - z->wmaxs[1];
+}
+
 /*
 current: the way it was until now. That's still down where there's no gravity, and it gets a bit
 extra on the line between two walls so that nobody flickers there.
@@ -148,6 +162,7 @@ void BG_GravityAt( const vec3_t p, int time, int current, gravity_t *out ) {
 	out->power = 0;
 	out->flags = GZF_THRUST;
 	out->kind = GZ_FLOAT;
+	hereZone = NULL;
 	for ( i = 0, z = zones ; i < numZones ; i++, z++ ) {
 		if ( p[0] < z->mins[0] || p[0] > z->maxs[0] || p[1] < z->mins[1] || p[1] > z->maxs[1] || p[2] < z->mins[2] || p[2] > z->maxs[2] ) {
 			continue;
@@ -162,6 +177,7 @@ void BG_GravityAt( const vec3_t p, int time, int current, gravity_t *out ) {
 			out->kind = GZ_FIXED;
 			return;
 		}
+		hereZone = z;
 		switch ( z->kind ) {
 		case GZ_FIXED:
 			out->down = z->arg;
@@ -178,11 +194,9 @@ void BG_GravityAt( const vec3_t p, int time, int current, gravity_t *out ) {
 				if ( !( z->arg & ( 1 << g ) ) ) {
 					continue;
 				}
-				// how far to the wall on that side
-				d = g == GRAV_DOWN ? p[2] - z->wmins[2] : g == GRAV_UP ? z->wmaxs[2] - p[2] : g == GRAV_EAST ? z->wmaxs[0] - p[0]
-					: g == GRAV_WEST ? p[0] - z->wmins[0] : g == GRAV_NORTH ? z->wmaxs[1] - p[1] : p[1] - z->wmins[1];
+				d = WallDistance( z, g, p );
 				if ( g == current ) {
-					d -= 2;
+					d -= WALL_KEEP;
 				}
 				if ( d < bestDist ) {
 					bestDist = d;
@@ -194,9 +208,7 @@ void BG_GravityAt( const vec3_t p, int time, int current, gravity_t *out ) {
 			bestDist = -99999;
 			best = 0;
 			for ( g = 0 ; g < GRAV_NUM ; g++ ) {
-				// how far outside; it pulls back
-				d = g == GRAV_DOWN ? p[2] - z->wmaxs[2] : g == GRAV_UP ? z->wmins[2] - p[2] : g == GRAV_EAST ? z->wmins[0] - p[0]
-					: g == GRAV_WEST ? p[0] - z->wmaxs[0] : g == GRAV_NORTH ? z->wmins[1] - p[1] : p[1] - z->wmaxs[1];
+				d = HullDistance( z, g, p );
 				if ( g == current ) {
 					d += 2;
 				}
@@ -205,15 +217,182 @@ void BG_GravityAt( const vec3_t p, int time, int current, gravity_t *out ) {
 					best = g;
 				}
 			}
+			out->down = best;
 			if ( bestDist > z->arg ) {
 				out->power = 0;
 				out->flags |= GZF_SPACE | GZF_THRUST;
 				out->kind = GZ_FLOAT;
 				return;
 			}
-			out->down = best;
 			return;
 		}
+	}
+}
+
+// ------------------------------------------------------------ upright
+/*
+Down is one of six, but what you see as up isn't: on the curve between two floors, and close to an edge
+of the hull, it leans over from the one to the other along with where you are. So when down changes
+there, nothing happens on your screen, and going back and forth over the line does nothing either.
+
+A player's viewangles are in this frame (BG_Frame), for aiming, looking and drawing alike. PmoveSingle
+keeps them right while they move (BG_FollowFrame). Only their box and their steps stay in the
+frame of down itself.
+*/
+static void BG_Upright( const vec3_t p, int time, int down, vec3_t up ) {
+	gravity_t	grav;
+	vec3_t		sum;
+	int			g;
+	float		k, len;
+
+	VectorCopy( bg_gravAxis[down][2], up );
+	BG_GravityAt( p, time, down, &grav );
+	if ( !hereZone || ( hereZone->kind != GZ_WALLS && hereZone->kind != GZ_HULL ) ) {
+		return;
+	}
+	VectorClear( sum );
+	for ( g = 0 ; g < GRAV_NUM ; g++ ) {
+		if ( hereZone->kind == GZ_HULL ) {
+			k = HullDistance( hereZone, g, p ) + HULL_LEAN;
+		} else if ( hereZone->arg & ( 1 << g ) ) {
+			k = CURVE_RADIUS - WallDistance( hereZone, g, p );
+		} else {
+			continue;
+		}
+		if ( k > 0 ) {
+			VectorMA( sum, k, bg_gravAxis[g][2], sum );
+		}
+	}
+	len = VectorLength( sum );
+	if ( len < 40 ) {
+		// right in the middle of the curve's circle: it has no say there
+		VectorMA( sum, 40 - len, up, sum );
+		len = VectorLength( sum );
+	}
+	// on your head (the flip gun): then the floor over there isn't yours
+	if ( len < 1 || DotProduct( sum, up ) < len * 0.3f ) {
+		return;
+	}
+	VectorScale( sum, 1 / len, up );
+}
+
+// turns v the way that takes the direction a to b
+void BG_TurnAlong( const vec3_t a, const vec3_t b, vec3_t v ) {
+	float	c = 1 + DotProduct( a, b ), d, e;
+
+	if ( c < 0.01f ) {
+		return;
+	}
+	d = DotProduct( v, a );
+	e = ( d + DotProduct( v, b ) ) / c;
+	VectorMA( v, -e, a, v );
+	VectorMA( v, 2 * d - e, b, v );
+}
+
+void BG_Frame( const vec3_t p, int time, int down, vec3_t axis[3] ) {
+	vec3_t	up;
+	int		i;
+
+	BG_Upright( p, time, down, up );
+	for ( i = 0 ; i < 3 ; i++ ) {
+		VectorCopy( bg_gravAxis[down][i], axis[i] );
+		if ( !VectorCompare( up, bg_gravAxis[down][2] ) ) {
+			BG_TurnAlong( bg_gravAxis[down][2], up, axis[i] );
+		}
+	}
+}
+
+void BG_PlayerFrame( const playerState_t *ps, vec3_t axis[3] ) {
+	int		down = ps->stats[STAT_DOWN] % GRAV_NUM;
+
+	if ( ps->pm_type == PM_NORMAL || ps->pm_type == PM_DEAD ) {
+		BG_Frame( ps->origin, ps->commandTime, down, axis );
+	} else {
+		VectorCopy( bg_gravAxis[down][0], axis[0] );
+		VectorCopy( bg_gravAxis[down][1], axis[1] );
+		VectorCopy( bg_gravAxis[down][2], axis[2] );
+	}
+}
+
+void BG_FrameToWorld( vec3_t axis[3], const vec3_t in, vec3_t out ) {
+	vec3_t	v;
+
+	VectorScale( axis[0], in[0], v );
+	VectorMA( v, in[1], axis[1], v );
+	VectorMA( v, in[2], axis[2], out );
+}
+
+void BG_FrameAxis( vec3_t axis[3], vec3_t v[3] ) {
+	int		i;
+
+	for ( i = 0 ; i < 3 ; i++ ) {
+		BG_FrameToWorld( axis, v[i], v[i] );
+	}
+}
+
+void BG_FrameToLocal( vec3_t axis[3], const vec3_t in, vec3_t out ) {
+	vec3_t	v;
+
+	v[0] = DotProduct( in, axis[0] );
+	v[1] = DotProduct( in, axis[1] );
+	v[2] = DotProduct( in, axis[2] );
+	VectorCopy( v, out );
+}
+
+// AngleVectors for angles in a frame
+void BG_FrameVectors( vec3_t axis[3], const vec3_t angles, vec3_t forward, vec3_t right, vec3_t up ) {
+	vec3_t	f, r, u;
+
+	AngleVectors( angles, f, r, u );
+	if ( forward ) {
+		BG_FrameToWorld( axis, f, forward );
+	}
+	if ( right ) {
+		BG_FrameToWorld( axis, r, right );
+	}
+	if ( up ) {
+		BG_FrameToWorld( axis, u, up );
+	}
+}
+
+/*
+Their frame turned: what are their angles now? Two ways:
+leaning over, on a curve: you go on walking the way you walked, so your heading follows the floor.
+	Looking up or down is left to you: you keep looking where you looked, as far as that goes with that
+	heading. So walking up a wall you look at the wall, your new floor, until you move the mouse up
+all at once, falling into another zone: you keep looking at the same thing, and only roll. (The client
+	smooths that, CG_GravView)
+*/
+#define TURN_PITCH	87.8f		// as far as PM_UpdateViewAngles lets you look up and down, almost
+
+void BG_FollowFrame( vec3_t from[3], vec3_t to[3], vec3_t angles ) {
+	vec3_t	look, head, v;
+	float	k;
+
+	if ( VectorCompare( from[0], to[0] ) && VectorCompare( from[2], to[2] ) ) {
+		return;
+	}
+	BG_FrameVectors( from, angles, look, NULL, NULL );
+	k = DotProduct( look, to[2] );
+	if ( DotProduct( from[2], to[2] ) > 0.86f ) {
+		VectorSet( v, 0, angles[YAW], 0 );
+		BG_FrameVectors( from, v, head, NULL, NULL );
+		BG_TurnAlong( from[2], to[2], head );
+		angles[PITCH] = -atan2( k, DotProduct( look, head ) ) * 180 / M_PI;
+	} else {
+		VectorMA( look, -k, to[2], head );
+		if ( VectorLength( head ) < 0.05f ) {
+			BG_FrameVectors( from, angles, NULL, NULL, head );
+			VectorScale( head, k < 0 ? 1 : -1, head );
+		}
+		k = k > 1 ? 1 : k < -1 ? -1 : k;
+		angles[PITCH] = -atan2( k, sqrt( 1 - k * k ) ) * 180 / M_PI;
+	}
+	angles[YAW] = atan2( DotProduct( head, to[1] ), DotProduct( head, to[0] ) ) * 180 / M_PI;
+	if ( angles[PITCH] > TURN_PITCH ) {
+		angles[PITCH] = TURN_PITCH;
+	} else if ( angles[PITCH] < -TURN_PITCH ) {
+		angles[PITCH] = -TURN_PITCH;
 	}
 }
 

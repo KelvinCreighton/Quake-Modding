@@ -72,9 +72,11 @@ qboolean CheckGauntletAttack( gentity_t *ent ) {
 	gentity_t	*tent;
 	gentity_t	*traceEnt;
 	int			damage;
+	vec3_t		frame[3];
 
 	// set aiming directions
-	BG_AngleVectors( ent->client->ps.stats[STAT_DOWN], ent->client->ps.viewangles, forward, right, up );	// zerog
+	BG_PlayerFrame( &ent->client->ps, frame );		// zerog
+	BG_FrameVectors( frame, ent->client->ps.viewangles, forward, right, up );
 
 	CalcMuzzlePoint ( ent, forward, right, up, muzzle );
 
@@ -770,8 +772,11 @@ set muzzle location relative to pivoting eye
 ===============
 */
 void CalcMuzzlePoint ( gentity_t *ent, vec3_t forward, vec3_t right, vec3_t up, vec3_t muzzlePoint ) {
+	vec3_t	frame[3];
+
 	VectorCopy( ent->s.pos.trBase, muzzlePoint );
-	BG_Rise( ent->client->ps.stats[STAT_DOWN], muzzlePoint, BG_ViewHeight( &ent->client->ps ) );	// zerog
+	BG_PlayerFrame( &ent->client->ps, frame );		// zerog
+	VectorMA( muzzlePoint, BG_ViewHeight( &ent->client->ps ), frame[2], muzzlePoint );
 	VectorMA( muzzlePoint, 14, forward, muzzlePoint );
 	// snap to integer coordinates for more efficient network bandwidth usage
 	SnapVector( muzzlePoint );
@@ -785,8 +790,11 @@ set muzzle location relative to pivoting eye
 ===============
 */
 void CalcMuzzlePointOrigin ( gentity_t *ent, vec3_t origin, vec3_t forward, vec3_t right, vec3_t up, vec3_t muzzlePoint ) {
+	vec3_t	frame[3];
+
 	VectorCopy( ent->s.pos.trBase, muzzlePoint );
-	BG_Rise( ent->client->ps.stats[STAT_DOWN], muzzlePoint, BG_ViewHeight( &ent->client->ps ) );	// zerog
+	BG_PlayerFrame( &ent->client->ps, frame );		// zerog
+	VectorMA( muzzlePoint, BG_ViewHeight( &ent->client->ps ), frame[2], muzzlePoint );
 	VectorMA( muzzlePoint, 14, forward, muzzlePoint );
 	// snap to integer coordinates for more efficient network bandwidth usage
 	SnapVector( muzzlePoint );
@@ -800,6 +808,8 @@ FireWeapon
 ===============
 */
 void FireWeapon( gentity_t *ent ) {
+	vec3_t	frame[3];
+
 	if (ent->client->ps.powerups[PW_QUAD] ) {
 		s_quadFactor = g_quadfactor.value;
 	} else {
@@ -825,7 +835,8 @@ void FireWeapon( gentity_t *ent ) {
 	}
 
 	// set aiming directions
-	BG_AngleVectors( ent->client->ps.stats[STAT_DOWN], ent->client->ps.viewangles, forward, right, up );	// zerog
+	BG_PlayerFrame( &ent->client->ps, frame );		// zerog
+	BG_FrameVectors( frame, ent->client->ps.viewangles, forward, right, up );
 
 	CalcMuzzlePointOrigin ( ent, ent->client->oldOrigin, forward, right, up, muzzle );
 

@@ -45,6 +45,11 @@ float	pm_waterfriction = 1.0f;
 float	pm_flightfriction = 3.0f;
 float	pm_spectatorfriction = 5.0f;
 
+// zerog: see PmoveSingle
+static int			pmDown;			// GRAV_* of this move
+static gravity_t	pmGrav;
+static vec3_t		pmFrame[3];		// BG_PlayerFrame
+
 int		c_pmove = 0;
 
 
@@ -689,6 +694,38 @@ static void PM_GrappleMove( void ) {
 
 /*
 ===================
+PM_StayDown
+
+zerog: a curve falls away under your feet a bit at a time. Go down with it, or you'd be in the
+air for a moment at every one of its bends: no grip and no jumping
+===================
+*/
+static void PM_StayDown( void ) {
+	trace_t	trace;
+	vec3_t	down;
+	float	speed;
+
+	if ( pm->ps->pm_flags & PMF_TIME_KNOCKBACK ) {
+		return;
+	}
+	speed = VectorLength( pm->ps->velocity );
+	VectorCopy( pm->ps->origin, down );
+	down[2] -= 0.5f + speed * pml.frametime * 0.7f;
+	pm->trace( &trace, pm->ps->origin, pm->mins, pm->maxs, down, pm->ps->clientNum, pm->tracemask );
+	if ( trace.fraction == 1 || trace.startsolid || trace.plane.normal[2] < MIN_WALK_NORMAL ) {
+		return;
+	}
+	VectorCopy( trace.endpos, pm->ps->origin );
+	if ( DotProduct( pm->ps->velocity, trace.plane.normal ) > 0 ) {
+		PM_ClipVelocity( pm->ps->velocity, trace.plane.normal, pm->ps->velocity, 1 );
+		if ( VectorNormalize( pm->ps->velocity ) > 1 ) {
+			VectorScale( pm->ps->velocity, speed, pm->ps->velocity );
+		}
+	}
+}
+
+/*
+===================
 PM_WalkMove
 
 ===================
@@ -737,11 +774,12 @@ static void PM_WalkMove( void ) {
 	pml.right[2] = 0;
 
 	// project the forward and right directions onto the ground plane
-	PM_ClipVelocity (pml.forward, pml.groundTrace.plane.normal, pml.forward, OVERCLIP );
-	PM_ClipVelocity (pml.right, pml.groundTrace.plane.normal, pml.right, OVERCLIP );
-	//
-	VectorNormalize (pml.forward);
-	VectorNormalize (pml.right);
+	// (zerog: turned along with it, or you'd go up a curve in a bend)
+	VectorNormalize( pml.forward );
+	VectorNormalize( pml.right );
+	VectorSet( wishvel, 0, 0, 1 );
+	BG_TurnAlong( wishvel, pml.groundTrace.plane.normal, pml.forward );
+	BG_TurnAlong( wishvel, pml.groundTrace.plane.normal, pml.right );
 
 	for ( i = 0 ; i < 3 ; i++ ) {
 		wishvel[i] = pml.forward[i]*fmove + pml.right[i]*smove;
@@ -815,7 +853,20 @@ static void PM_WalkMove( void ) {
 		return;
 	}
 
+	VectorCopy( pm->ps->origin, wishvel );
 	PM_StepSlideMove( qfalse );
+	PM_StayDown();
+	if ( DotProduct( pmFrame[2], bg_gravAxis[pmDown][2] ) < 0.9995f ) {
+		// zerog: every bend of a curve is a little wall for a box. If you got ahead anyway it wasn't
+		// one, so don't let it slow you down
+		VectorSubtract( pm->ps->origin, wishvel, wishvel );
+		scale = VectorLength( wishvel ) / ( vel * pml.frametime );
+		scale = vel * ( scale > 1 ? 1 : scale );
+		wishspeed = VectorLength( pm->ps->velocity );
+		if ( wishspeed > 1 && wishspeed < scale ) {
+			VectorScale( pm->ps->velocity, scale / wishspeed, pm->ps->velocity );
+		}
+	}
 
 	//Com_Printf("velocity2 = %1.1f\n", VectorLength(pm->ps->velocity));
 
@@ -1854,8 +1905,6 @@ All the rest of this file happens in the frame of the player: up is +Z there. Pm
 their place and speed into it and back, and PM_TraceTurned asks the real world.
 ============================================================================
 */
-static int			pmDown;			// GRAV_* of this move
-static gravity_t	pmGrav;
 static void			(*pmTrace)( trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, int contentMask );
 static int			(*pmContents)( const vec3_t point, int passEntityNum );
 
@@ -1890,25 +1939,18 @@ static qboolean PM_Fits( int down, const vec3_t at ) {
 }
 
 /*
-Down is somewhere else now: turn the player round, if they fit. Two ways to do it:
-walk: a step over the edge between two floors. You go on walking ahead: yaw and roll follow the new
-      floor. Looking up or down is left to the player: the view stays where it was, so walking up
-      a wall you look at the wall, your new floor, until you move the mouse up yourself
-fall: you keep looking at the same thing, and only roll
-(the client smooths what does turn, CG_GravView)
+Down is somewhere else now: turn the player's box round, if it fits. Where they look and how that
+feels is up to BG_Frame and BG_FollowFrame. On foot they stay on their feet.
 */
-#define TURN_PITCH	87.5f		// as far as PM_UpdateViewAngles lets you look up and down, almost
-
 static void PM_Turn( int to ) {
 	static const float	try1[] = { 0, 1, 3, 6, 9.5f, 13, 18, -5, -10, -17.5f };
 	static const float	try2[] = { 0, 3, 8, 14 };
 	int			from = pm->ps->stats[STAT_DOWN];
 	const float	*upOld = bg_gravAxis[from][2], *upNew = bg_gravAxis[to][2];
-	vec3_t		at, end, look, head, eyes, v, angles;
+	vec3_t		at, end, mins, maxs;
 	float		h, k;
 	trace_t		tr;
-	qboolean	walk = qfalse;
-	int			i, j;
+	int			i;
 
 	for ( i = 0 ; i < 40 ; i++ ) {
 		VectorMA( pm->ps->origin, try1[i % 10], upNew, at );
@@ -1921,62 +1963,56 @@ static void PM_Turn( int to ) {
 		return;		// maybe a bit further on
 	}
 
-	if ( to != BG_Opposite( from ) ) {
+	if ( pmGrav.kind == GZ_HULL && to != BG_Opposite( from ) ) {
 		VectorMA( at, -NEAR_FLOOR, upNew, end );
 		pmTrace( &tr, at, vec3_origin, vec3_origin, end, pm->ps->clientNum, MASK_SOLID );
-		walk = tr.fraction < 1;
 		h = DotProduct( pm->ps->velocity, upOld );
 		k = DotProduct( pm->ps->velocity, upNew );
-		if ( pmGrav.kind == GZ_HULL && !walk && h <= 0 && k > 0 && k < 420 ) {
+		if ( tr.fraction == 1 && h <= 0 && k > 0 && k < 420 ) {
 			// off an edge of the hull, onto its next side: your speed goes round the corner too
-			walk = qtrue;
 			VectorMA( pm->ps->velocity, -k, upNew, pm->ps->velocity );
 			VectorMA( pm->ps->velocity, -k, upOld, pm->ps->velocity );
 			VectorMA( pm->ps->velocity, -60, upNew, pm->ps->velocity );
 		}
 	}
 
-	VectorCopy( pm->ps->viewangles, angles );
-	if ( walk ) {
-		BG_AngleVectors( from, angles, eyes, NULL, NULL );
-		VectorSet( look, 0, angles[YAW], 0 );
-		BG_AngleVectors( from, look, look, NULL, NULL );
-		// what was up is ahead now, and what was ahead is...
-		h = DotProduct( look, upOld );
-		k = DotProduct( look, upNew );
-		VectorMA( look, -h, upOld, look );
-		VectorMA( look, -k, upNew, look );
-		VectorMA( look, h, upNew, look );
-		VectorMA( look, -k, upOld, look );
-		// with that yaw, the pitch that comes closest to what they were looking at. (Past straight
-		// up or down there's nothing: that's where the view has to give way)
-		angles[PITCH] = -atan2( DotProduct( eyes, upNew ), DotProduct( eyes, look ) ) * 180 / M_PI;
-		BG_ToLocal( to, look, look );
-		angles[YAW] = atan2( look[1], look[0] ) * 180 / M_PI;
-	} else {
-		BG_AngleVectors( from, angles, look, NULL, head );
-		k = DotProduct( look, upNew );
-		VectorMA( look, -k, upNew, v );
-		if ( VectorLength( v ) < 0.05f ) {
-			VectorScale( head, k < 0 ? 1 : -1, v );
+	pm->ps->stats[STAT_DOWN] = to;
+	i = pm->ps->groundEntityNum;
+	pm->ps->groundEntityNum = ENTITYNUM_NONE;
+	if ( i != ENTITYNUM_NONE ) {
+		// still on your feet, or every curve would be a fall and a landing
+		VectorSet( mins, -15, -15, MINS_Z );
+		VectorSet( maxs, 15, 15, ( pm->ps->pm_flags & PMF_DUCKED ) ? 16 : 32 );
+		BG_BoxToWorld( to, mins, maxs, mins, maxs );
+		VectorMA( at, -20, upNew, end );
+		pmTrace( &tr, at, mins, maxs, end, pm->ps->clientNum, pm->tracemask );
+		if ( tr.fraction < 1 && !tr.startsolid && DotProduct( tr.plane.normal, upNew ) >= MIN_WALK_NORMAL ) {
+			VectorCopy( tr.endpos, at );
+			pm->ps->groundEntityNum = tr.entityNum;
+			h = VectorLength( pm->ps->velocity );
+			PM_ClipVelocity( pm->ps->velocity, tr.plane.normal, pm->ps->velocity, 1 );
+			if ( VectorNormalize( pm->ps->velocity ) > 1 ) {
+				VectorScale( pm->ps->velocity, h, pm->ps->velocity );
+			}
 		}
-		BG_ToLocal( to, v, v );
-		angles[YAW] = atan2( v[1], v[0] ) * 180 / M_PI;
-		k = k > 1 ? 1 : k < -1 ? -1 : k;
-		angles[PITCH] = -atan2( k, sqrt( 1 - k * k ) ) * 180 / M_PI;
-	}
-	if ( angles[PITCH] > TURN_PITCH ) {
-		angles[PITCH] = TURN_PITCH;
-	} else if ( angles[PITCH] < -TURN_PITCH ) {
-		angles[PITCH] = -TURN_PITCH;
 	}
 	VectorCopy( at, pm->ps->origin );
-	pm->ps->stats[STAT_DOWN] = to;
-	for ( j = 0 ; j < 3 ; j++ ) {
-		pm->ps->delta_angles[j] = ANGLE2SHORT( angles[j] ) - pm->cmd.angles[j];
-		pm->ps->viewangles[j] = angles[j];
+}
+
+// the player's frame turned: so do their angles
+static void PM_Follow( vec3_t from[3], vec3_t to[3] ) {
+	vec3_t	angles;
+	int		i, d;
+
+	VectorCopy( pm->ps->viewangles, angles );
+	BG_FollowFrame( from, to, angles );
+	for ( i = 0 ; i < 2 ; i++ ) {
+		d = (int)floor( ( angles[i] - pm->ps->viewangles[i] ) * 65536 / 360 + 0.5f );
+		if ( d ) {
+			pm->ps->delta_angles[i] = (short)( pm->ps->delta_angles[i] + d );
+			pm->ps->viewangles[i] = AngleNormalize180( pm->ps->viewangles[i] + d * ( 360.0f / 65536 ) );
+		}
 	}
-	pm->ps->groundEntityNum = ENTITYNUM_NONE;
 }
 
 /*
@@ -1985,10 +2021,14 @@ No weight: push yourself along, where you look. Out in space there's little to p
 static void PM_FloatMove( void ) {
 	int		i;
 	vec3_t	wishvel, wishdir;
-	float	wishspeed, scale, drop;
+	vec3_t	side;
+	float	wishspeed, scale, drop, along;
 
-	drop = 1 - pml.frametime * ( ( pmGrav.flags & GZF_SPACE ) ? 0.05f : 0.25f );
-	VectorScale( pm->ps->velocity, drop, pm->ps->velocity );
+	// here it does matter how you lean
+	BG_FrameVectors( pmFrame, pm->ps->viewangles, pml.forward, pml.right, NULL );
+	BG_ToLocal( pmDown, pml.forward, pml.forward );
+	BG_ToLocal( pmDown, pml.right, pml.right );
+
 	scale = PM_CmdScale( &pm->cmd );
 	for ( i = 0 ; i < 3 ; i++ ) {
 		wishvel[i] = scale * pml.forward[i] * pm->cmd.forwardmove + scale * pml.right[i] * pm->cmd.rightmove;
@@ -1996,14 +2036,30 @@ static void PM_FloatMove( void ) {
 	wishvel[2] += scale * pm->cmd.upmove;
 	VectorCopy( wishvel, wishdir );
 	wishspeed = VectorNormalize( wishdir );
-	PM_Accelerate( wishdir, wishspeed, ( pmGrav.flags & GZF_SPACE ) ? 0.35f : ( pm->ps->pm_flags & PMF_PAD_FLIGHT ) ? 0.1f : 1.1f );
+
+	if ( pmGrav.flags & GZF_SPACE ) {
+		drop = 0.05f;
+	} else if ( pm->ps->pm_flags & PMF_PAD_FLIGHT ) {
+		drop = 0.25f;		// (the cannons count on that)
+	} else {
+		// where you steer to is where you go: what goes sideways to that wears off faster
+		drop = 0.5f;
+		if ( wishspeed > 0 ) {
+			along = DotProduct( pm->ps->velocity, wishdir );
+			VectorMA( pm->ps->velocity, -along, wishdir, side );
+			VectorScale( side, 1 - pml.frametime * FLOAT_STEER, side );
+			VectorMA( side, along, wishdir, pm->ps->velocity );
+		}
+	}
+	VectorScale( pm->ps->velocity, 1 - pml.frametime * drop, pm->ps->velocity );
+	PM_Accelerate( wishdir, wishspeed, ( pmGrav.flags & GZF_SPACE ) ? 0.35f : ( pm->ps->pm_flags & PMF_PAD_FLIGHT ) ? 0.3f : FLOAT_PUSH );
 	PM_StepSlideMove( qfalse );
 }
 
 static void PM_SingleLocal( pmove_t *pmove );
 
 void PmoveSingle( pmove_t *pmove ) {
-	vec3_t	pull;
+	vec3_t	pull, frame[3];
 	int		msec;
 
 	pm = pmove;
@@ -2016,6 +2072,7 @@ void PmoveSingle( pmove_t *pmove ) {
 	pmGrav.power = DEFAULT_GRAVITY;
 	pmGrav.flags = 0;
 	pmGrav.kind = GZ_FIXED;
+	BG_PlayerFrame( pm->ps, pmFrame );
 	if ( pm->ps->pm_type == PM_SPECTATOR || pm->ps->pm_type >= PM_FREEZE ) {
 		pm->ps->stats[STAT_DOWN] = 0;		// (they see the world from the usual side)
 	} else if ( pm->ps->pm_type != PM_NOCLIP ) {
@@ -2028,6 +2085,11 @@ void PmoveSingle( pmove_t *pmove ) {
 		}
 		if ( pmGrav.down != pm->ps->stats[STAT_DOWN] ) {
 			PM_Turn( pmGrav.down );
+		}
+		if ( pm->ps->pm_type == PM_NORMAL ) {
+			BG_Frame( pm->ps->origin, pm->cmd.serverTime, pm->ps->stats[STAT_DOWN], frame );
+			PM_Follow( pmFrame, frame );
+			AxisCopy( frame, pmFrame );
 		}
 		if ( pm->ps->stats[STAT_HEAVY] ) {
 			pmGrav.power *= ANCHOR_POWER;
@@ -2053,6 +2115,10 @@ void PmoveSingle( pmove_t *pmove ) {
 		pm->ps->viewheight = 0;		// see BG_ViewHeight
 		pm->trace = pmTrace;
 		pm->pointcontents = pmContents;
+	}
+	if ( pm->ps->pm_type == PM_NORMAL ) {
+		BG_PlayerFrame( pm->ps, frame );
+		PM_Follow( pmFrame, frame );
 	}
 }
 

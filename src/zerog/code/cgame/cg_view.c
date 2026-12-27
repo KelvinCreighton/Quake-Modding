@@ -613,7 +613,6 @@ Sets cg.refdef view values
 static int CG_CalcViewValues( void ) {
 	playerState_t	*ps;
 	vec3_t			v;
-	int				down;
 
 	memset( &cg.refdef, 0, sizeof( cg.refdef ) );
 
@@ -649,8 +648,8 @@ static int CG_CalcViewValues( void ) {
 
 	cg.bobcycle = ( ps->bobCycle & 128 ) >> 7;
 	cg.bobfracsin = fabs( sin( ( ps->bobCycle & 127 ) / 127.0 * M_PI ) );
-	down = ps->stats[STAT_DOWN] % GRAV_NUM;		// zerog
-	BG_ToLocal( down, ps->velocity, v );
+	CG_GravFrame();
+	BG_FrameToLocal( cg_gravFrame, ps->velocity, v );
 	cg.xyspeed = sqrt( v[0] * v[0] + v[1] * v[1] );
 
 
@@ -677,7 +676,7 @@ static int CG_CalcViewValues( void ) {
 		}
 	}
 
-	BG_ToLocal( down, cg.refdef.vieworg, cg.refdef.vieworg );		// zerog: from here on up is +Z
+	BG_FrameToLocal( cg_gravFrame, cg.refdef.vieworg, cg.refdef.vieworg );		// zerog: from here on up is +Z
 	if ( cg.renderingThirdPerson ) {
 		// back away from character
 		CG_OffsetThirdPersonView();
@@ -687,7 +686,7 @@ static int CG_CalcViewValues( void ) {
 	}
 	// position eye relative to origin
 	AnglesToAxis( cg.refdefViewAngles, cg.refdef.viewaxis );
-	CG_GravView( down );		// zerog: and here it isn't any more
+	CG_GravView();		// zerog: and here it isn't any more
 
 	if ( cg.hyperspace ) {
 		cg.refdef.rdflags |= RDF_NOWORLDMODEL | RDF_HYPERSPACE;

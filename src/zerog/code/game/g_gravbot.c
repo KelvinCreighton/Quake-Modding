@@ -400,10 +400,12 @@ static gentity_t *FindEnemy( gentity_t *self, gravBot_t *b, float skill ) {
 	trace_t		tr;
 	float		dist, bestDist = 99999;
 	gclient_t	*cl = self->client;
+	vec3_t		frame[3];
 
 	VectorCopy( cl->ps.origin, eye );
-	BG_Rise( cl->ps.stats[STAT_DOWN], eye, BG_ViewHeight( &cl->ps ) );
-	BG_AngleVectors( cl->ps.stats[STAT_DOWN], cl->ps.viewangles, view, NULL, NULL );
+	BG_PlayerFrame( &cl->ps, frame );
+	VectorMA( eye, BG_ViewHeight( &cl->ps ), frame[2], eye );
+	BG_FrameVectors( frame, cl->ps.viewangles, view, NULL, NULL );
 	for ( i = 0, e = g_entities ; i < level.maxclients ; i++, e++ ) {
 		if ( e == self || !e->inuse || !e->client || e->client->pers.connected != CON_CONNECTED || e->health <= 0
 			|| e->client->sess.sessionTeam == TEAM_SPECTATOR || OnSameTeam( self, e ) || ( e->flags & FL_NOTARGET )
@@ -456,10 +458,11 @@ static float ShotSpeed( int weapon ) {
 
 // aims at a point of the world: the view angles are in the frame of the bot
 static void AimAt( bot_state_t *bs, const vec3_t eye, const vec3_t at ) {
-	vec3_t	d;
+	vec3_t	d, frame[3];
 
 	VectorSubtract( at, eye, d );
-	BG_ToLocal( bs->cur_ps.stats[STAT_DOWN], d, d );
+	BG_PlayerFrame( &bs->cur_ps, frame );
+	BG_FrameToLocal( frame, d, d );
 	vectoangles( d, bs->ideal_viewangles );
 	bs->ideal_viewangles[2] = 0;
 }
@@ -507,7 +510,7 @@ static int BestGun( bot_state_t *bs, float dist ) {
 }
 
 static void Fight( bot_state_t *bs, gentity_t *self, gravBot_t *b, gentity_t *enemy, const vec3_t eye, float skill ) {
-	vec3_t		at, d, view;
+	vec3_t		at, d, view, frame[3];
 	float		dist, speed, wide;
 	int			i, weapon;
 	trace_t		tr;
@@ -557,7 +560,8 @@ static void Fight( bot_state_t *bs, gentity_t *self, gravBot_t *b, gentity_t *en
 	}
 	VectorSubtract( at, eye, d );
 	VectorNormalize( d );
-	BG_AngleVectors( bs->cur_ps.stats[STAT_DOWN], self->client->ps.viewangles, view, NULL, NULL );
+	BG_PlayerFrame( &self->client->ps, frame );
+	BG_FrameVectors( frame, self->client->ps.viewangles, view, NULL, NULL );
 	if ( DotProduct( d, view ) < ( weapon == WP_RAILGUN || weapon == WP_ANCHOR ? 0.996f : 0.975f ) ) {
 		return;
 	}
@@ -583,7 +587,7 @@ qboolean G_GravBot( bot_state_t *bs, float thinktime ) {
 	gravBot_t	*b = &bots[bs->client];
 	gentity_t	*self = &g_entities[bs->client], *enemy, *it;
 	gclient_t	*cl = self->client;
-	vec3_t		eye, d, dir;
+	vec3_t		eye, d, dir, frame[3];
 	node_t		*n;
 	float		dist, skill;
 	int			down, i;
@@ -604,7 +608,8 @@ qboolean G_GravBot( bot_state_t *bs, float thinktime ) {
 	skill = ( skill + ( bs->settings.skill - 1 ) * 0.25f ) * 0.5f;
 	down = cl->ps.stats[STAT_DOWN];
 	VectorCopy( cl->ps.origin, eye );
-	BG_Rise( down, eye, BG_ViewHeight( &cl->ps ) );
+	BG_PlayerFrame( &cl->ps, frame );
+	VectorMA( eye, BG_ViewHeight( &cl->ps ), frame[2], eye );
 
 	enemy = FindEnemy( self, b, skill );
 	if ( enemy && level.intermissiontime ) {
@@ -666,7 +671,7 @@ qboolean G_GravBot( bot_state_t *bs, float thinktime ) {
 						break;
 					}
 					AimAt( bs, eye, it->r.currentOrigin );
-					BG_AngleVectors( down, cl->ps.viewangles, dir, NULL, NULL );
+					BG_FrameVectors( frame, cl->ps.viewangles, dir, NULL, NULL );
 					VectorSubtract( it->r.currentOrigin, eye, d );
 					VectorNormalize( d );
 					if ( DotProduct( d, dir ) > 0.98f ) {

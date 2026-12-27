@@ -2293,6 +2293,7 @@ void CG_Player( centity_t *cent ) {
 	memset( &head, 0, sizeof(head) );
 
 	// get the rotation information
+	CG_GravPlayerTurn( cent );		// zerog
 	CG_PlayerAngles( cent, legs.axis, torso.axis, head.axis );
 	CG_GravPlayer( cent, legs.axis );		// zerog
 	
