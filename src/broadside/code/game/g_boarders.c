@@ -599,7 +599,7 @@ qboolean G_BoardersFrame( void ) {
 		if ( best >= 0 ) {
 			AddScore( &g_entities[best], level.clients[best].ps.origin, 2 );
 		}
-		G_ShipSay( best >= 0 ? va( "The undead are beaten!\n%s" S_COLOR_WHITE " killed %i of them", level.clients[best].pers.netname, bd.by[best] ) : "The undead are beaten!" );
+		G_ShipSay( best >= 0 ? va( "The undead are beaten! %s" S_COLOR_WHITE " killed %i of them", level.clients[best].pers.netname, bd.by[best] ) : "The undead are beaten!" );
 		BoardersEnd( "beaten" );
 		return qfalse;
 	}

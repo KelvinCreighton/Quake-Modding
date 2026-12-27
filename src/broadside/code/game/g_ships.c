@@ -330,8 +330,8 @@ static void Panel( ship_t *s, int i, qboolean there ) {
 	trap_LinkEntity( ent );
 }
 
+// a small line in the corner. Nothing big across the screen: things just happen
 void G_ShipSay( const char *text ) {
-	trap_SendServerCommand( -1, va( "cp \"%s\n\"", text ) );
 	trap_SendServerCommand( -1, va( "print \"%s\n\"", text ) );
 }
 
@@ -455,9 +455,9 @@ static void GoDown( int ship ) {
 	te->r.svFlags |= SVF_BROADCAST;
 	if ( best ) {
 		AddScore( best, best->client->ps.origin, SHIP_SCORE );
-		G_ShipSay( va( "%s" S_COLOR_WHITE " sank the %s! +%i\nAbandon ship!", best->client->pers.netname, shipNames[s->name], SHIP_SCORE ) );
+		G_ShipSay( va( "%s" S_COLOR_WHITE " sank the %s! +%i", best->client->pers.netname, shipNames[s->name], SHIP_SCORE ) );
 	} else {
-		G_ShipSay( va( "The %s is going down!\nAbandon ship!", shipNames[s->name] ) );
+		G_ShipSay( va( "The %s is going down!", shipNames[s->name] ) );
 	}
 	G_LogPrintf( "ShipDown: %i %s by %i after %i\n", ship, shipNames[s->name], best ? best->s.number : -1, level.time );
 }
@@ -1425,7 +1425,6 @@ static void RunShip( int ship ) {
 			te = G_TempEntity( vec3_origin, EV_SHIP_NEW );
 			te->s.generic1 = ship;
 			te->r.svFlags |= SVF_BROADCAST;
-			trap_SendServerCommand( -1, va( "print \"Sail ho! That's the %s ahead.\n\"", shipNames[s->name] ) );
 		}
 		break;
 	case SHIP_COMING:
@@ -1433,7 +1432,6 @@ static void RunShip( int ship ) {
 			SetHull( s, TR_STATIONARY, vec3_origin, vec3_origin, 0 );
 			SetState( ship, SHIP_AFLOAT );
 			HideThings( ship, qfalse );
-			trap_SendServerCommand( -1, va( "cp \"The %s joins the fight!\n\"", shipNames[s->name] ) );
 		}
 		break;
 	}
@@ -1594,7 +1592,6 @@ static void RunIsle( void ) {
 		Course( SAIL_SPEED, ISLE_SPEED, 3000 );
 		s->warned = 0;
 		s->hull->s.time2 = 0;
-		G_ShipSay( va( "Land ho!\nThe %s heads for an island", shipNames[ships[alone].name] ) );
 		G_LogPrintf( "Island: ahead of %i after %i\n", alone, level.time );
 		break;
 	case ISLE_NEAR:
@@ -1611,21 +1608,17 @@ static void RunIsle( void ) {
 			VectorSet( at, bg_ships[2].org[0], -ISLE_Y, 0 );
 			SetHull( s, TR_STATIONARY, at, vec3_origin, 0 );
 			s->hull->s.time2 = level.time + i;
-			G_ShipSay( va( "The anchor drops!\nThe %s stays for %i seconds", alone < 0 ? "ship" : shipNames[ships[alone].name], i / 1000 ) );
-			trap_SendServerCommand( -1, "print \"^3The two big guns are ashore: ^7Davy Jones' Cannon by the idol, Neptune's Trident at the standing stones\n\"" );
 			G_LogPrintf( "Island: there after %i\n", level.time );
 		}
 		break;
 	case ISLE_HERE:
 		if ( bg_ships[2].state == SHIP_AFLOAT && level.time > s->hull->s.time2 - ISLE_WARNS ) {
 			bg_ships[2].state = SHIP_GOING;
-			G_ShipSay( va( "All aboard!\nWe sail in %i seconds", ISLE_WARNS / 1000 ) );
 			G_AddEvent( s->hull, EV_SHIP_NEW, 0 );
 		}
 		if ( level.time > s->hull->s.time2 ) {
 			IsleState( ISLE_LEFT, SHIP_COMING );
 			Course( 0, ISLE_SPEED, 10000 );
-			G_ShipSay( "Anchor up!" );
 			G_LogPrintf( "Island: left after %i\n", level.time );
 		}
 		break;

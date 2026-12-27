@@ -22,7 +22,7 @@ To play: `./play.sh broadside +map broadside`
 - Two piers lead from the rail to the beach. The best things lie on land: mega health on the big hill, body armor in
   the hut, nearly every gun, the quad damage (see the treasure map), and **the two strongest guns, one at each end**:
   Davy Jones' Cannon by the idol and Neptune's Trident at the standing stones, with ammo for both all over the place.
-- **"All aboard!"** comes 15 seconds before it sails. If you're still ashore then, run or jump: whoever
+- The clock turns red 15 seconds before it sails. Nothing else tells you. If you're still ashore then, run or jump: whoever
   stays on the island is left behind, and ghosts come for them. They're faster than you, nothing hurts them, and
   two blows kill. (Nobody is crushed any more when they board while the ship moves.)
 - Out at sea a **new ship** with another name turns up ahead, and the fight goes on, until one
@@ -32,7 +32,7 @@ To play: `./play.sh broadside +map broadside`
 
 | | How |
 |---|---|
-| **Ropes** | Stand close to one at the rail and press **jump** to grab it: it swings you up and over the rail of the other ship. Jump again lets go |
+| **Ropes** | Stand close to one at the rail and press **jump** to grab it: it swings you up and over the rail of the other ship, also when that one lies higher. Jump again lets go |
 | **Cannons** (below deck, and on the upper decks) | Stand behind one, look where it should shoot, press attack. 3.5 seconds to load. Your own gun stays quiet until you let go of attack |
 | **Cannon yourself** | At a cannon, press **jump** to climb in. The dots show where you'll fly. Attack fires you. Whoever you hit bursts; otherwise you land there. Jump climbs out again |
 | **Ladders** | Walk against them to climb: up from the sea, up the mast. Look down to climb down. (The nets are only there to look at: you go right through them) |
@@ -64,8 +64,8 @@ The keys are in **Setup → Controls → Shoot**, if you want others.
 ## The treasure map
 
 It's the only way to get the **quad damage**. When land is in sight, **two maps** turn up on the ship that goes
-there, in the middle of the open decks, each under a golden beam. Nothing tells you: look for them. Both show the same red X on a drawing of the island, and there is only one treasure: be there first. Hold the map near
-the X and the quad damage (45 seconds) and a mega health come up out of the ground. The other map is worthless then, and gone. You can
+there, in the middle of the open decks, each under a golden beam. Nothing tells you: look for them. Each shows its own red X on a drawing of the island, so there are **two treasures**. Hold the map near its X and the
+quad damage (45 seconds) and a mega health come up out of the ground. You can
 switch to another gun and fight whenever you like. If you die, you drop it, and nobody can carry both. When the ship
 sails, the treasure stays behind and the maps are gone.
 

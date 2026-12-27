@@ -542,7 +542,7 @@ void G_KrakenFrame( void ) {
 				}
 			}
 			Tell( KRAKEN_LEAVES );
-			G_ShipSay( best && best->client ? va( "The kraken lets go!\n%s" S_COLOR_WHITE " did the most", best->client->pers.netname ) : "The kraken lets go!" );
+			G_ShipSay( best && best->client ? va( "The kraken lets go! %s" S_COLOR_WHITE " did the most", best->client->pers.netname ) : "The kraken lets go!" );
 			G_LogPrintf( "Kraken: beaten after %i\n", age );
 			Sleep();
 			return;

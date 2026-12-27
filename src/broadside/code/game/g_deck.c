@@ -2,9 +2,9 @@
 broadside: what lies around on the decks. Barrels and crates that break (maps/broadside.py puts them
 there), powder that burns along, and the treasure map.
 
-There are two treasure maps for each island, with the same X. When somebody has seen land they turn up on the
-ship that goes there. Whoever has one in their hands sees an X on the island. Close to that X, with the map in their hands,
-the quad damage comes up. What you see of all
+There are two treasure maps for each island, and each has its own X. When somebody has seen land they turn up on
+the ship that goes there. Whoever has one in their hands sees its X on the island. Close to that X, with the map in
+their hands, the quad damage comes up. What you see of all
 this: cgame/cg_deck.c
 */
 #include "g_local.h"
@@ -13,14 +13,16 @@ this: cgame/cg_deck.c
 #define POWDER_STAYS	300000
 #define BREAK_BACK		40000
 #define MAPS			2
+#define CROSS_APART		900			// so far from one X to the other
 #define MAP_AFTER		2500		// ms after "land ho"
 #define MAP_LOST		5000		// one fell into the sea: another one
 #define MAP_LIES		180000		// so long it stays where somebody died with it
 
 static gentity_t	*powder[MAX_POWDER];
 static gentity_t	*spots[32], *cross[MAPS];
-static int			numSpots, target = -1, nextMap;
-static qboolean		mapUsed, barrelBlast;		// used: there's one for each island
+static int			numSpots, target[MAPS] = { -1, -1 }, nextMap[MAPS];	// target = the spot of its X, -1 = there's no such map now
+static int			mapOf[MAX_CLIENTS];		// which one they have
+static qboolean		mapUsed[MAPS], barrelBlast;	// used: there's one for each island
 
 // ------------------------------------------------------------ barrels and crates
 
@@ -289,25 +291,41 @@ static void SpotAt( int i, vec3_t out ) {
 	VectorAdd( spots[i]->shipOffset, bg_ships[spots[i]->ship - 1].org, out );
 }
 
-// (for the bots) where is it?
-qboolean G_TreasureSpot( vec3_t out ) {
-	if ( target < 0 ) {
+// (for the bots) where is theirs?
+qboolean G_TreasureSpot( gentity_t *ent, vec3_t out ) {
+	int		k = mapOf[ent->s.number];
+
+	if ( target[k] < 0 ) {
 		return qfalse;
 	}
-	SpotAt( target, out );
+	SpotAt( target[k], out );
 	return qtrue;
+}
+
+// they picked one up
+void G_MapTaken( gentity_t *ent, gentity_t *item ) {
+	mapOf[ent->s.number] = item->mapNum % MAPS;
+}
+
+// a hook took it
+void G_MapStolen( gentity_t *ent, gentity_t *from ) {
+	mapOf[ent->s.number] = mapOf[from->s.number];
 }
 
 // they die, and had it in their pocket
 void G_TreasureDrop( gentity_t *ent ) {
+	gentity_t	*map;
+
 	if ( ent->client->ps.stats[STAT_WEAPONS] & ( 1 << WP_MAP ) ) {
-		Drop_Item( ent, BG_FindItemForWeapon( WP_MAP ), 90 )->nextthink = level.time + MAP_LIES;
+		map = Drop_Item( ent, BG_FindItemForWeapon( WP_MAP ), 90 );
+		map->nextthink = level.time + MAP_LIES;
+		map->mapNum = mapOf[ent->s.number];
 	}
 }
 
-// one more of them, not where another one lies
-static qboolean PlaceMap( void ) {
-	int			i, k, n;
+// map k turns up, not where the other one lies
+static qboolean PlaceMap( int k ) {
+	int			i, m, n;
 	vec3_t		at;
 	gentity_t	*map, *e;
 
@@ -318,34 +336,41 @@ static qboolean PlaceMap( void ) {
 		}
 		SpotAt( i, at );
 		at[2] += 24;
-		for ( k = 0, e = g_entities ; k < level.num_entities ; k++, e++ ) {
+		for ( m = 0, e = g_entities ; m < level.num_entities ; m++, e++ ) {
 			if ( e->inuse && e->s.eType == ET_ITEM && e->item && e->item->giType == IT_WEAPON && e->item->giTag == WP_MAP && Distance( e->r.currentOrigin, at ) < 200 ) {
 				break;
 			}
 		}
-		if ( k == level.num_entities ) {
+		if ( m == level.num_entities ) {
 			break;
 		}
 	}
 	map = LaunchItem( BG_FindItemForWeapon( WP_MAP ), at, vec3_origin );
 	map->nextthink = 0;			// it stays until somebody finds it
-	G_LogPrintf( "TreasureMap: at %i, X at %i\n", i, target );
+	map->mapNum = k;
+	G_LogPrintf( "TreasureMap: %i at %i, X at %i\n", k, i, target[k] );
 	return qtrue;
 }
 
-static void NewMaps( void ) {
-	int		i;
+// a place for the X of map k, far from the other one
+static int PickCross( int k ) {
+	int		n, i, m;
 
-	target = PickSpot( qtrue );
-	if ( target < 0 || !PlaceMap() ) {
-		target = -1;
-		nextMap = level.time + 3000;
-		return;
+	for ( n = 0 ; n < 40 ; n++ ) {
+		i = PickSpot( qtrue );
+		if ( i < 0 ) {
+			break;
+		}
+		for ( m = 0 ; m < MAPS ; m++ ) {
+			if ( m != k && target[m] >= 0 && Distance( spots[i]->shipOffset, spots[target[m]]->shipOffset ) < CROSS_APART ) {
+				break;
+			}
+		}
+		if ( m == MAPS ) {
+			return i;
+		}
 	}
-	for ( i = 1 ; i < MAPS ; i++ ) {
-		PlaceMap();
-	}
-	nextMap = 0;
+	return -1;
 }
 
 static void MapGone( gclient_t *cl ) {
@@ -369,9 +394,9 @@ static void MapGone( gclient_t *cl ) {
 static void DigUp( gentity_t *who ) {
 	vec3_t		at, v;
 	gentity_t	*te;
-	gclient_t	*cl = who->client;
+	int			k = mapOf[who->s.number];
 
-	SpotAt( target, at );
+	SpotAt( target[k], at );
 	te = G_TempEntity( at, EV_TREASURE );
 	te->r.svFlags |= SVF_BROADCAST;
 	at[2] += 20;
@@ -380,26 +405,31 @@ static void DigUp( gentity_t *who ) {
 	// ... and a mega health, that jumps out on the other side
 	v[0] = -60;
 	LaunchItem( BG_FindItem( "Mega Health" ), at, v );
-	MapGone( cl );
-	target = -1;
-	mapUsed = qtrue;
-	G_ShipSay( va( "%s" S_COLOR_WHITE " found the treasure!", cl->pers.netname ) );
+	MapGone( who->client );
+	target[k] = -1;
+	mapUsed[k] = qtrue;
+	G_ShipSay( va( "%s" S_COLOR_WHITE " found a treasure!", who->client->pers.netname ) );
 	G_LogPrintf( "Treasure: %i\n", who->s.number );
 }
 
 static void RunTreasure( void ) {
-	int			i, holders = 0, lie = 0;
+	int			i, k;
 	gentity_t	*e, *holder[MAPS];
+	qboolean	lies[MAPS];
 	vec3_t		at, d;
 
 	if ( !numSpots || level.intermissiontime ) {
 		return;
 	}
 	i = G_IslePhase();
-	if ( i != ISLE_NEAR && i != ISLE_HERE ) {
-		target = -1;
-		mapUsed = qfalse;
-		nextMap = level.time + MAP_AFTER;
+	for ( k = 0 ; k < MAPS ; k++ ) {
+		holder[k] = NULL;
+		lies[k] = qfalse;
+		if ( i != ISLE_NEAR && i != ISLE_HERE ) {
+			target[k] = -1;
+			mapUsed[k] = qfalse;
+			nextMap[k] = level.time + MAP_AFTER;
+		}
 	}
 	for ( i = 0, e = g_entities ; i < level.num_entities ; i++, e++ ) {
 		if ( !e->inuse ) {
@@ -407,59 +437,66 @@ static void RunTreasure( void ) {
 		}
 		if ( e->client && e->client->pers.connected == CON_CONNECTED ) {
 			if ( e->client->ps.stats[STAT_WEAPONS] & ( 1 << WP_MAP ) ) {
-				if ( target < 0 || holders == MAPS ) {
+				k = mapOf[i];
+				if ( target[k] < 0 || holder[k] ) {
 					MapGone( e->client );
 				} else if ( e->health > 0 ) {
-					holder[holders++] = e;
+					holder[k] = e;
 				}
 			}
 		} else if ( e->s.eType == ET_ITEM && e->item && e->item->giType == IT_WEAPON && e->item->giTag == WP_MAP ) {
-			if ( target < 0 || e->r.currentOrigin[2] < SHIP_KEEL ) {
+			k = e->mapNum % MAPS;
+			if ( target[k] < 0 || e->r.currentOrigin[2] < SHIP_KEEL ) {
 				G_FreeEntity( e );		// in the sea
 				continue;
 			}
-			lie++;
+			lies[k] = qtrue;
 		}
 	}
-	for ( i = target < 0 ? 0 : holders ; i < MAPS ; i++ ) {
-		if ( cross[i] ) {
-			G_FreeEntity( cross[i] );
-			cross[i] = NULL;
+	for ( k = 0 ; k < MAPS ; k++ ) {
+		if ( cross[k] && !holder[k] ) {
+			G_FreeEntity( cross[k] );
+			cross[k] = NULL;
 		}
-	}
-	if ( target < 0 ) {
-		if ( !mapUsed && level.time >= nextMap && level.numPlayingClients > 0 ) {
-			NewMaps();
+		if ( target[k] < 0 ) {
+			if ( !mapUsed[k] && level.time >= nextMap[k] && level.numPlayingClients > 0 ) {
+				target[k] = PickCross( k );
+				if ( target[k] < 0 || !PlaceMap( k ) ) {
+					target[k] = -1;
+					nextMap[k] = level.time + 3000;
+				} else {
+					nextMap[k] = 0;
+				}
+			}
+			continue;
 		}
-		return;
-	}
-	if ( holders + lie >= MAPS ) {
-		nextMap = 0;
-	} else if ( !nextMap ) {
-		nextMap = level.time + MAP_LOST;
-	} else if ( level.time >= nextMap ) {
-		PlaceMap();
-		nextMap = 0;
-	}
-	SpotAt( target, at );
-	for ( i = 0 ; i < holders ; i++ ) {
+		if ( !holder[k] ) {
+			if ( lies[k] ) {
+				nextMap[k] = 0;
+			} else if ( !nextMap[k] ) {
+				nextMap[k] = level.time + MAP_LOST;
+			} else if ( level.time >= nextMap[k] ) {
+				PlaceMap( k );
+				nextMap[k] = 0;
+			}
+			continue;
+		}
+		nextMap[k] = 0;
 		// (each of them has their own X, that nobody else sees)
-		if ( !cross[i] ) {
-			cross[i] = G_Spawn();
-			cross[i]->classname = "treasure_x";
-			cross[i]->s.eType = ET_TREASURE;
+		SpotAt( target[k], at );
+		if ( !cross[k] ) {
+			cross[k] = G_Spawn();
+			cross[k]->classname = "treasure_x";
+			cross[k]->s.eType = ET_TREASURE;
 		}
-		cross[i]->r.svFlags = SVF_USE_CURRENT_ORIGIN | SVF_BROADCAST | SVF_SINGLECLIENT;
-		cross[i]->r.singleClient = holder[i]->s.number;
-		G_SetOrigin( cross[i], at );
-		trap_LinkEntity( cross[i] );
-	}
-	for ( i = 0 ; i < holders ; i++ ) {
-		if ( holder[i]->client->ps.weapon == WP_MAP && holder[i]->client->ps.pm_type == PM_NORMAL ) {
-			VectorSubtract( holder[i]->client->ps.origin, at, d );
+		cross[k]->r.svFlags = SVF_USE_CURRENT_ORIGIN | SVF_BROADCAST | SVF_SINGLECLIENT;
+		cross[k]->r.singleClient = holder[k]->s.number;
+		G_SetOrigin( cross[k], at );
+		trap_LinkEntity( cross[k] );
+		if ( holder[k]->client->ps.weapon == WP_MAP && holder[k]->client->ps.pm_type == PM_NORMAL ) {
+			VectorSubtract( holder[k]->client->ps.origin, at, d );
 			if ( d[0] * d[0] + d[1] * d[1] < MAP_REACH * MAP_REACH && d[2] > -20 && d[2] < 70 ) {
-				DigUp( holder[i] );
-				return;		// (first come, first served)
+				DigUp( holder[k] );
 			}
 		}
 	}
@@ -471,8 +508,10 @@ void G_DeckClear( void ) {
 	memset( powder, 0, sizeof( powder ) );
 	memset( cross, 0, sizeof( cross ) );
 	numSpots = 0;
-	target = -1;
-	mapUsed = barrelBlast = qfalse;
+	target[0] = target[1] = -1;
+	memset( mapUsed, 0, sizeof( mapUsed ) );
+	memset( mapOf, 0, sizeof( mapOf ) );
+	barrelBlast = qfalse;
 }
 
 void G_DeckFrame( void ) {
@@ -500,7 +539,7 @@ qboolean G_DeckCommand( const char *cmd ) {
 	int		i, w;
 
 	if ( !Q_stricmp( cmd, "shipmap" ) ) {
-		nextMap = level.time;
+		nextMap[0] = nextMap[1] = level.time;
 		return qtrue;
 	}
 	if ( !Q_stricmp( cmd, "shipspace" ) ) {
@@ -513,18 +552,21 @@ qboolean G_DeckCommand( const char *cmd ) {
 		i = atoi( s ) & ( MAX_CLIENTS - 1 );
 		trap_Argv( 2, s, sizeof( s ) );
 		w = atoi( s ) & 15;
-		if ( w == WP_MAP && target < 0 ) {
-			target = PickSpot( -1 );
+		if ( w == WP_MAP ) {
+			mapOf[i] = i % MAPS;
+			if ( target[i % MAPS] < 0 ) {
+				target[i % MAPS] = PickCross( i % MAPS );
+			}
 		}
 		level.clients[i].ps.stats[STAT_WEAPONS] |= 1 << w;
 		if ( g_entities[i].r.svFlags & SVF_BOT ) {
 			level.clients[i].ps.weapon = w;
 		}
 		level.clients[i].ps.ammo[w] = w == WP_MAP || w == WP_GAUNTLET ? -1 : 50;
-		if ( target >= 0 ) {
+		if ( target[mapOf[i]] >= 0 ) {
 			vec3_t	at;
 
-			SpotAt( target, at );
+			SpotAt( target[mapOf[i]], at );
 			G_Printf( "X %i %i %i\n", (int)at[0], (int)at[1], (int)at[2] );
 		}
 		return qtrue;

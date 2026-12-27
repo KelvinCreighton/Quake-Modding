@@ -272,6 +272,8 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define SWING_START			345		// what you jump off with
 #define SWING_LIFT			64		// the rope gets so much shorter ...
 #define SWING_LIFT_AT		170		// ... this far from the middle: over the rails
+#define SWING_HIGH			260		// and so much more at most, when the other ship lies higher
+#define ROPE_TOP			690		// the upper end, in the numbers of its ship (ANCHOR in broadside.py)
 #define SWING_SPEED			640
 #define SWING_ACCEL			70
 #define SWING_TUG			400

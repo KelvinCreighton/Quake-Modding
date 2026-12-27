@@ -385,6 +385,12 @@ qboolean G_HookSteal( gentity_t *ent, gentity_t *from ) {
 	if ( from->health <= 0 || w <= WP_MACHINEGUN || w >= WP_NUM_WEAPONS || OnSameTeam( ent, from ) || !( b->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) ) {
 		return qfalse;
 	}
+	if ( w == WP_MAP ) {
+		if ( a->ps.stats[STAT_WEAPONS] & ( 1 << WP_MAP ) ) {
+			return qfalse;		// (one is enough)
+		}
+		G_MapStolen( ent, from );
+	}
 	G_HarpoonFree( from );
 	b->ps.stats[STAT_WEAPONS] &= ~( 1 << w );
 	a->ps.stats[STAT_WEAPONS] |= 1 << w;

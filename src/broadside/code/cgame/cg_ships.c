@@ -1082,9 +1082,9 @@ qboolean CG_ShipEvent( centity_t *cent, int event, vec3_t position ) {
 	case EV_STOLEN:
 		if ( es->eventParm > 0 && es->eventParm < WP_NUM_WEAPONS && cg_weapons[es->eventParm].item ) {
 			if ( es->otherEntityNum2 == cg.snap->ps.clientNum ) {
-				CG_CenterPrint( va( "%s" S_COLOR_WHITE " took your %s!", cgs.clientinfo[es->otherEntityNum & 63].name, cg_weapons[es->eventParm].item->pickup_name ), 130, BIGCHAR_WIDTH );
+				CG_Printf( "%s" S_COLOR_WHITE " took your %s!\n", cgs.clientinfo[es->otherEntityNum & 63].name, cg_weapons[es->eventParm].item->pickup_name );
 			} else if ( es->otherEntityNum == cg.snap->ps.clientNum ) {
-				CG_CenterPrint( va( "You took the %s!", cg_weapons[es->eventParm].item->pickup_name ), 130, BIGCHAR_WIDTH );
+				CG_Printf( "You took the %s!\n", cg_weapons[es->eventParm].item->pickup_name );
 			}
 		}
 		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, sh.steal );
@@ -1446,11 +1446,8 @@ static void DrawIsle( void ) {
 		if ( left < 0 ) {
 			left = 0;
 		}
-		text = va( left < 16 ? "ALL ABOARD! %i:%02i" : "At anchor %i:%02i", left / 60, left % 60 );
+		text = va( "%i:%02i", left / 60, left % 60 );
 		CG_DrawStringExt( 320 - CG_DrawStrlen( text ) * 5, 28, text, left < 16 ? red : gold, qtrue, qtrue, 10, 15, 0 );
-	} else if ( es->weapon == ISLE_LEFT && cg.time - es->pos.trTime < 3500 && BG_OnIsle( cg.snap->ps.origin ) ) {
-		text = "JUMP! You're being left behind";
-		CG_DrawStringExt( 320 - CG_DrawStrlen( text ) * 5, 28, text, red, qtrue, qtrue, 10, 15, 0 );
 	}
 }
 
@@ -1489,9 +1486,6 @@ void CG_DrawShips( void ) {
 		}
 		w = CG_DrawStrlen( name ) * 7;
 		CG_DrawStringExt( i ? x : x + 120 - w, 5, name, colour, qtrue, qtrue, 7, 10, 0 );
-		if ( state == SHIP_COMING ) {
-			CG_DrawStringExt( i ? x : x + 120 - 63, 26, "SAIL HO!", colour, qtrue, qtrue, 7, 9, 0 );
-		}
 	}
 	DrawIsle();
 	CG_DrawDeck();

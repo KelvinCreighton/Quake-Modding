@@ -15,7 +15,7 @@ since s.time. What you see: cgame/cg_ghosts.c
 #define MAX_GHOSTS		16
 #define FIRST_WAVE		9		// for one player, and for each one more:
 #define MORE_EACH		4
-#define COME_AFTER		3200	// ms after the anchor is up
+#define COME_AFTER		5200	// ms after the anchor is up
 #define ONE_EACH		170		// ms from one to the next
 #define GHOST_REACH		84
 #define GHOST_SPEED		400		// 1.25 times a player

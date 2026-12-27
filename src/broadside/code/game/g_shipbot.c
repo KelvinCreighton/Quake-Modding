@@ -439,7 +439,7 @@ static void Plan( gentity_t *self, shipBot_t *b, gentity_t *enemy ) {
 		}
 	}
 	// where the treasure is
-	if ( ( cl->ps.stats[STAT_WEAPONS] & ( 1 << WP_MAP ) ) && G_TreasureSpot( at ) ) {
+	if ( ( cl->ps.stats[STAT_WEAPONS] & ( 1 << WP_MAP ) ) && G_TreasureSpot( self, at ) ) {
 		at[2] += 24;
 		n = NearNode( at, 220, qfalse, 0 );
 		if ( n >= 0 && hops[n] >= 0 ) {
@@ -1137,7 +1137,7 @@ qboolean G_ShipBot( bot_state_t *bs, float thinktime ) {
 		}
 	}
 	// the map in their hands, where it says so
-	if ( ( cl->ps.stats[STAT_WEAPONS] & ( 1 << WP_MAP ) ) && G_TreasureSpot( at ) && Distance( at, cl->ps.origin ) < 220 && fabs( at[2] - cl->ps.origin[2] ) < 70 ) {
+	if ( ( cl->ps.stats[STAT_WEAPONS] & ( 1 << WP_MAP ) ) && G_TreasureSpot( self, at ) && Distance( at, cl->ps.origin ) < 220 && fabs( at[2] - cl->ps.origin[2] ) < 70 ) {
 		bs->weaponnum = WP_MAP;
 		if ( !enemy ) {
 			VectorSubtract( at, cl->ps.origin, d );

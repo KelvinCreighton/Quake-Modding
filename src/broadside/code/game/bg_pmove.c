@@ -706,8 +706,8 @@ keys push you along. Jump = let go
 */
 static void PM_SwingMove( void ) {
 	vec3_t	dir, wishdir;
-	float	over, in, want;
-	int		i;
+	float	over, in, want, high, tug;
+	int		i, ship;
 
 	if ( pm->cmd.upmove >= 10 && !( pm->ps->pm_flags & PMF_JUMP_HELD ) ) {
 		pm->ps->pm_flags &= ~PMF_GRAPPLE_PULL;
@@ -722,10 +722,19 @@ static void PM_SwingMove( void ) {
 	// up on both sides, so that you get over the rail and not against it
 	want = sqrt( dir[0] * dir[0] + dir[1] * dir[1] ) / SWING_LIFT_AT;
 	want = want > 1 ? 1 : want;
-	over = VectorNormalize( dir ) - pm->ps->stats[STAT_ROPE] + SWING_LIFT * want * want;
+	// (one ship lies deeper than the other: as high as the one you swing to)
+	ship = dir[0] < 0;
+	high = bg_ships[ship].state == SHIP_LOST ? 0 : bg_ships[ship].org[2] + ROPE_TOP - pm->ps->grapplePoint[2];
+	high = high < 0 ? 0 : high > SWING_HIGH ? SWING_HIGH : high;
+	over = VectorNormalize( dir ) - pm->ps->stats[STAT_ROPE] + ( SWING_LIFT + high ) * want * want;
 
 	for ( i = 0 ; i < 3 ; i++ ) {
 		wishdir[i] = pml.forward[i] * pm->cmd.forwardmove + pml.right[i] * pm->cmd.rightmove;
+	}
+	// high enough to get over: not up to the sky (a rope that gets shorter makes you faster)
+	if ( high > 0 && pm->ps->velocity[2] > 0 && pm->ps->origin[2] > bg_ships[ship].org[2] + SHIP_MAIN + 90 ) {
+		tug = 1 - pml.frametime * 7 * ( high > 100 ? 1 : high / 100 );
+		pm->ps->velocity[2] *= tug < 0 ? 0 : tug;
 	}
 	wishdir[2] = 0;
 	VectorNormalize( wishdir );
@@ -737,10 +746,11 @@ static void PM_SwingMove( void ) {
 	if ( over > 0 ) {
 		in = DotProduct( pm->ps->velocity, dir );
 		want = over * 10;
-		if ( want > SWING_TUG ) {
-			want = SWING_TUG;
+		tug = SWING_TUG + high;
+		if ( want > tug ) {
+			want = tug;
 		}
-		if ( in <= SWING_TUG ) {
+		if ( in <= tug ) {
 			VectorMA( pm->ps->velocity, want - in, dir, pm->ps->velocity );
 		}
 	}

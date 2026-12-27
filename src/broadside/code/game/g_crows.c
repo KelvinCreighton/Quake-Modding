@@ -177,7 +177,6 @@ void G_CrowsFrame( void ) {
 			nestTime[i] = CROW_COMES + 4000;
 		}
 		if ( was < CROW_WARNS && nestTime[i] >= CROW_WARNS ) {
-			trap_SendServerCommand( i, "cp \"The crows want their nest back!\"" );
 			CrowEvent( e->client->ps.origin, CROW_CAWS );
 		}
 		if ( nestTime[i] < CROW_COMES || level.time < crowNext ) {

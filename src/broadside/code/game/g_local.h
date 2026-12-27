@@ -175,6 +175,7 @@ struct gentity_s {
 
 	gitem_t		*item;			// for bonus items
 
+	int			mapNum;				// broadside: which one of the treasure maps
 	int			ship;				// broadside: it belongs to a ship (number + 1)...
 	vec3_t		shipOffset;			// ...and is here when the ship is where it belongs
 	qboolean	shipHidden;			// the ship is under water
@@ -594,7 +595,9 @@ int G_IslePhase( void );
 void G_PourPowder( gentity_t *ent );
 void G_DeckPrecache( void );
 void G_TreasureDrop( gentity_t *ent );
-qboolean G_TreasureSpot( vec3_t out );
+qboolean G_TreasureSpot( gentity_t *ent, vec3_t out );
+void G_MapTaken( gentity_t *ent, gentity_t *item );
+void G_MapStolen( gentity_t *ent, gentity_t *from );
 qboolean G_DeckCommand( const char *cmd );
 // g_ghosts.c
 void G_GhostsClear( void );
