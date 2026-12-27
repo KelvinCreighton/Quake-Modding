@@ -1624,6 +1624,7 @@ static void RunIsle( void ) {
 			SetHull( s, TR_STATIONARY, at, vec3_origin, 0 );
 			s->hull->s.time2 = level.time + i;
 			G_ShipSay( va( "The anchor drops!\nThe %s stays for %i seconds", alone < 0 ? "ship" : shipNames[ships[alone].name], i / 1000 ) );
+			trap_SendServerCommand( -1, "print \"^3The two big guns are ashore: ^7Davy Jones' Cannon by the idol, Neptune's Trident at the standing stones\n\"" );
 			G_LogPrintf( "Island: there after %i\n", level.time );
 		}
 		break;

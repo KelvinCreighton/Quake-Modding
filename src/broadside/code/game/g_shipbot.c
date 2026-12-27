@@ -357,7 +357,7 @@ static float Worth( gentity_t *self, gentity_t *it ) {
 		if ( cl->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) {
 			return cl->ps.ammo[w] >= 0 && cl->ps.ammo[w] < 5 ? 35 : 4;
 		}
-		return ( w == WP_MAP ? 150 : w == WP_BFG ? 140 : w == WP_ROCKET_LAUNCHER || w == WP_RAILGUN ? 95 : 80 )
+		return ( w == WP_MAP ? 150 : w == WP_BFG || w == WP_TRIDENT ? 140 : w == WP_ROCKET_LAUNCHER || w == WP_RAILGUN ? 95 : 80 )
 			* ( cl->ps.stats[STAT_WEAPONS] >> WP_SHOTGUN ? 1 : 2.5f );
 	case IT_AMMO:
 		return ( cl->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) && cl->ps.ammo[w] < 12 ? 32 : 2;
@@ -688,7 +688,8 @@ static int BestGun( bot_state_t *bs, float dist ) {
 		{ WP_BLUNDER, 0, 380, 80 },
 		{ WP_HARPOON, 180, 950, 66 },
 		{ WP_KEG, 220, 560, 62 },
-		{ WP_BFG, 190, 4000, 100 } };
+		{ WP_BFG, 190, 4000, 100 },
+		{ WP_TRIDENT, 0, TRIDENT_RANGE - 100, 100 } };
 	int		i, w, worth, best = WP_MACHINEGUN, bestWorth = 0;
 
 	for ( i = 0 ; i < ARRAY_LEN( guns ) ; i++ ) {

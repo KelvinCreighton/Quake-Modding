@@ -357,7 +357,8 @@ static void CG_Obituary( entityState_t *ent ) {
 			message2 = "'s musket";
 			break;
 		case MOD_LIGHTNING:
-			message = "was electrocuted by";
+			message = "felt the wrath of";
+			message2 = "'s trident";
 			break;
 		case MOD_BFG:
 		case MOD_BFG_SPLASH:

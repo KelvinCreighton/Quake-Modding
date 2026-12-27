@@ -287,6 +287,23 @@ gitem_t	bg_itemlist[] =
 /* sounds */ ""
 	},
 
+/*QUAKED weapon_trident (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"weapon_trident",
+		"sound/misc/w_pkup.wav",
+        { "models/broadside/trident.md3",
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_trident",
+/* pickup */	"Neptune's Trident",
+		TRIDENT_AMMO,
+		IT_WEAPON,
+		WP_TRIDENT,
+/* precache */ "",
+/* sounds */ ""
+	},
+
 /*QUAKED weapon_blunderbuss (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
 broadside
 */
@@ -467,13 +484,30 @@ broadside
 	{
 		"ammo_bfg",
 		"sound/misc/am_pkup.wav",
-        { "models/powerups/ammo/bfgam.md3", 
+        { "models/broadside/ammo_curse.md3", 
 		NULL, NULL, NULL},
-/* icon */		"icons/icona_bfg",
-/* pickup */	"Bfg Ammo",
-		15,
+/* icon */		"icons/iconw_curse",
+/* pickup */	"Cursed Skulls",
+		10,
 		IT_AMMO,
 		WP_BFG,
+/* precache */ "",
+/* sounds */ ""
+	},
+
+/*QUAKED ammo_trident (.3 .3 1) (-16 -16 -16) (16 16 16) suspended
+broadside
+*/
+	{
+		"ammo_trident",
+		"sound/misc/am_pkup.wav",
+        { "models/broadside/ammo_storm.md3", 
+		NULL, NULL, NULL},
+/* icon */		"icons/iconw_trident",
+/* pickup */	"Storm Pearls",
+		10,
+		IT_AMMO,
+		WP_TRIDENT,
 /* precache */ "",
 /* sounds */ ""
 	},
@@ -1431,6 +1465,7 @@ char *eventnames[] = {
 	"EV_TENTACLE",
 	"EV_GHOST",
 	"EV_BOARD",
+	"EV_BOLT",
 	"EV_CROW",
 	"EV_FLYING"
 };

@@ -190,6 +190,7 @@ typedef struct
 	menuaction_s		bfg;
 	menuaction_s		blunderbuss;		// broadside
 	menuaction_s		harpoon;
+	menuaction_s		trident;
 	menuaction_s		kegs;
 	menuaction_s		attack;
 	menuaction_s		prevweapon;
@@ -259,7 +260,7 @@ static bind_t g_bindings[] =
 	{"weapon 3",		"blunderbuss",		ID_WEAPON3,		ANIM_WEAPON3,	'3',			-1,		-1, -1},
 	{"weapon 4",		"-",					ID_WEAPON4,		ANIM_WEAPON4,	'4',			-1,		-1, -1},
 	{"weapon 5",		"hand cannon",		ID_WEAPON5,		ANIM_WEAPON5,	'5',			-1,		-1, -1},
-	{"weapon 6",		"-",					ID_WEAPON6,		ANIM_WEAPON6,	'6',			-1,		-1, -1},
+	{"weapon 6",		"neptune's trident",	ID_WEAPON6,		ANIM_WEAPON6,	'6',			-1,		-1, -1},
 	{"weapon 7",		"brass musket",	ID_WEAPON7,		ANIM_WEAPON7,	'7',			-1,		-1, -1},
 	{"weapon 8",		"treasure map",	ID_WEAPON8,		ANIM_WEAPON8,	'8',			-1,		-1, -1},
 	{"weapon 9",		"davy jones' cannon",ID_WEAPON9,		ANIM_WEAPON9,	'9',			-1,		-1, -1},
@@ -319,6 +320,7 @@ static menucommon_s *g_weapons_controls[] = {
 	(menucommon_s *)&s_controls.rocketlauncher,   
 	(menucommon_s *)&s_controls.railgun,          
 	(menucommon_s *)&s_controls.plasma,           
+	(menucommon_s *)&s_controls.trident,
 	(menucommon_s *)&s_controls.harpoon,
 	(menucommon_s *)&s_controls.kegs,
 	NULL,
@@ -1415,6 +1417,12 @@ static void Controls_MenuInit( void )
 	s_controls.blunderbuss.generic.ownerdraw = Controls_DrawKeyBinding;
 	s_controls.blunderbuss.generic.id        = ID_WEAPON11;
 
+	s_controls.trident.generic.type      = MTYPE_ACTION;
+	s_controls.trident.generic.flags     = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS|QMF_GRAYED|QMF_HIDDEN;
+	s_controls.trident.generic.callback  = Controls_ActionEvent;
+	s_controls.trident.generic.ownerdraw = Controls_DrawKeyBinding;
+	s_controls.trident.generic.id        = ID_WEAPON6;
+
 	s_controls.harpoon.generic.type      = MTYPE_ACTION;
 	s_controls.harpoon.generic.flags     = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS|QMF_GRAYED|QMF_HIDDEN;
 	s_controls.harpoon.generic.callback  = Controls_ActionEvent;
@@ -1644,6 +1652,7 @@ static void Controls_MenuInit( void )
 	Menu_AddItem( &s_controls.menu, &s_controls.rocketlauncher );
 	Menu_AddItem( &s_controls.menu, &s_controls.railgun );
 	Menu_AddItem( &s_controls.menu, &s_controls.plasma );
+	Menu_AddItem( &s_controls.menu, &s_controls.trident );
 	Menu_AddItem( &s_controls.menu, &s_controls.harpoon );
 	Menu_AddItem( &s_controls.menu, &s_controls.kegs );
 

@@ -738,6 +738,7 @@ void CG_RegisterWeapon( int weaponNum ) {
 	case WP_GAUNTLET:		// broadside
 	case WP_BLUNDER:
 	case WP_BFG:
+	case WP_TRIDENT:
 	case WP_ROCKET_LAUNCHER:
 	case WP_RAILGUN:
 	case WP_MAP:

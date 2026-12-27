@@ -1516,3 +1516,33 @@ broadside/cursefire
 		rgbGen const ( .05 .5 .14 )
 	}
 }
+
+broadside/bolt
+{
+	cull none
+	{
+		map textures/broadside/bolt.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen vertex
+	}
+}
+
+broadside/seafire
+{
+	{
+		map textures/broadside/white.tga
+		rgbGen const ( .05 .2 .5 )
+	}
+	{
+		map textures/broadside/ghost.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen const ( .12 .32 .5 )
+		tcMod scroll .4 .6
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen const ( .3 .5 .6 )
+		tcGen environment
+	}
+}

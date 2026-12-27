@@ -18,9 +18,10 @@ To play: `./play.sh broadside +map broadside`
 ## Land ho!
 
 - The ship that's left looks for land. About 45 seconds later it **ties up at an island** and stays for
-  75 seconds, with its damage: it is **not** repaired. A clock at the top counts down.
+  2 minutes, with its damage: it is **not** repaired. A clock at the top counts down.
 - Two piers lead from the rail to the beach. The best things lie on land: mega health on the big hill, body armor in
-  the hut, and nearly every gun.
+  the hut, nearly every gun, the quad damage (see the treasure map), and **the two strongest guns, one at each end**:
+  Davy Jones' Cannon by the idol and Neptune's Trident at the standing stones, with ammo for both all over the place.
 - **"All aboard!"** comes 15 seconds before it sails. If you're still ashore then, run or jump: whoever
   stays on the island is left behind, and ghosts come for them. They're faster than you, nothing hurts them, and
   two blows kill. (Nobody is crushed any more when they board while the ship moves.)
@@ -51,6 +52,7 @@ To play: `./play.sh broadside +map broadside`
 | **Brass Musket** | 7 | One very strong shot, straight, that leaves a streak of smoke | crow's nest |
 | **Treasure Map** | 8 | See below | |
 | **Davy Jones' Cannon** | 9 | Shoots burning skulls, five a second, that blow up in green fire. 15 shots | on the island only, by the idol; back after 2 minutes |
+| **Neptune's Trident** | 6 | Three bolts of lightning at once, two shots a second. They jump from whoever they hit to up to three others close by, twice as far if both stand in water. 15 shots | on the island only, at the standing stones at the other end; back after 2 minutes |
 | **Harpoon** | H | On a line. Hits a player: hold attack to reel them in. Hits wood: it pulls you there | front deck |
 | **Powder Kegs** | J | Blows up on whatever it hits. Look down or crouch to put it there as a trap: it stays until it's shot. One keg sets off the next. **Hold the right mouse button and walk to pour a trail of powder**: a full keg is enough for about 2 seconds of running, and the bar above your ammo shows what is left in it. You can carry 10. For the powder: only a keg that blows up lights it. It lies there for 5 minutes. It burns for 4 seconds, and it sets off the kegs that stand in it | gun deck, at the front |
 
@@ -86,4 +88,4 @@ gets 2 more. After 80 seconds the sea takes the rest back.
 
 For trying things out, in the console (key `~`): `g_shipCrew 0` = the crew doesn't shoot,
 `g_krakenWait 0` = no kraken and no undead (or the seconds of fighting before it comes, about: 75),
-`g_ashore 75` = how many seconds a ship stays at the island (20 or more).
+`g_islandTime 120` = how many seconds a ship stays at the island (20 or more).

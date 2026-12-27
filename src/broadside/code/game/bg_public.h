@@ -337,6 +337,13 @@ int BG_ShipContents( const vec3_t p, int contents );
 
 
 // broadside: the guns (g_pirateguns.c)
+#define TRIDENT_FIRE_TIME	500
+#define TRIDENT_AMMO		15
+#define TRIDENT_DAMAGE		100
+#define TRIDENT_JUMP_DAMAGE	70
+#define TRIDENT_RANGE		1700
+#define TRIDENT_JUMPS		3		// from one to the next
+#define TRIDENT_JUMP		420		// so far. In the water twice that
 #define HOOK_FIRE_TIME		500
 #define HOOK_REACH			104
 #define HOOK_WIDE			15		// so far next to somebody still gets them
@@ -510,6 +517,7 @@ typedef enum {
 
 	// broadside: these took the places (and keys) of guns that aren't here
 	WP_BLUNDER = WP_SHOTGUN,
+	WP_TRIDENT = WP_LIGHTNING,		// Neptune's: the other big gun of the island
 	WP_MAP = WP_PLASMAGUN,			// the treasure map: you hold it to read it
 	WP_HARPOON = 12,
 	WP_KEG,				// powder kegs
@@ -660,6 +668,7 @@ typedef enum {
 	EV_TENTACLE,			// generic1: 0 = comes up, 1 = hits the deck, 2 = grabs, 3 = is cut off
 	EV_GHOST,				// generic1: 0 = comes up, 1 = swings, 2 = goes back
 	EV_BOARD,				// generic1 = BOARD_COMES ...
+	EV_BOLT,				// lightning of the trident: from here to origin2. generic1: 0 = into something, 1 = into somebody, 2 = it jumped there
 	EV_CROW,				// generic1 = CROW_CAWS ...
 	EV_FLYING				// somebody was fired out of a cannon
 

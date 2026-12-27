@@ -1776,7 +1776,10 @@ static void PM_Weapon( void ) {
 	case WP_GRAPPLING_HOOK:
 		addTime = 400;
 		break;
-	case WP_BLUNDER:		// broadside
+	case WP_TRIDENT:		// broadside
+		addTime = TRIDENT_FIRE_TIME;
+		break;
+	case WP_BLUNDER:
 		addTime = BLUNDER_FIRE_TIME;
 		break;
 	case WP_KEG:		// broadside

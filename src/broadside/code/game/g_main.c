@@ -118,7 +118,7 @@ static cvarTable_t		gameCvarTable[] = {
 	{ &g_dmflags, "dmflags", "0", CVAR_SERVERINFO | CVAR_ARCHIVE, 0, qtrue  },
 	{ &g_shipCrew, "g_shipCrew", "1", CVAR_ARCHIVE, 0, qfalse },	// broadside
 	{ &g_kraken, "g_krakenWait", "75", 0, 0, qfalse },	// (60-90. Not the old name: 270 is in people's config files)
-	{ &g_ashore, "g_ashore", "75", CVAR_ARCHIVE, 0, qfalse },
+	{ &g_ashore, "g_islandTime", "120", 0, 0, qfalse },
 	{ &g_fraglimit, "fraglimit", "50", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
 	{ &g_timelimit, "timelimit", "0", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
 	{ &g_capturelimit, "capturelimit", "8", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },

@@ -31,11 +31,10 @@ typedef struct {
 
 static ghost_t	ghosts[MAX_GHOSTS];
 static int		ghostNext, ghostCount;
-static int		ghostWarned[MAX_CLIENTS], ghostHalf[MAX_CLIENTS];	// half = what one blow takes
+static int		ghostHalf[MAX_CLIENTS];	// half = what one blow takes
 
 void G_GhostsClear( void ) {
 	memset( ghosts, 0, sizeof( ghosts ) );
-	memset( ghostWarned, 0, sizeof( ghostWarned ) );
 	memset( ghostHalf, 0, sizeof( ghostHalf ) );
 	ghostNext = ghostCount = 0;
 }
@@ -234,10 +233,6 @@ void G_GhostsFrame( int age ) {
 	for ( i = 0, p = g_entities ; i < level.maxclients ; i++, p++ ) {
 		if ( G_Marooned( p ) ) {
 			prey[n++] = i;
-			if ( !ghostWarned[i] ) {
-				ghostWarned[i] = 1;
-				trap_SendServerCommand( i, "cp \"The drowned dead are coming for you!\nNothing can hurt them\"" );
-			}
 		}
 	}
 	want = n ? FIRST_WAVE + MORE_EACH * ( n - 1 ) : 0;

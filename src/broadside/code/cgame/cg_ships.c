@@ -76,6 +76,7 @@ void CG_ShipsRegister( void ) {
 	CG_KrakenRegister();
 	CG_GhostsRegister();
 	CG_BoardersRegister();
+	CG_TridentRegister();
 	CG_CrowsRegister();
 	curseSkull = MODEL( "curseskull" );
 	sh.bell = SOUND( "bell" );
@@ -131,6 +132,10 @@ void CG_PirateGunRegister( weaponInfo_t *w, int weaponNum ) {
 		cgs.media.bfgExplosionShader = trap_R_RegisterShader( "bfgExplosion" );
 		VectorSet( w->flashDlightColor, 0.25f, 1, 0.4f );
 		break;
+	case WP_TRIDENT:
+		w->flashSound[0] = SOUND( "trident" );
+		VectorSet( w->flashDlightColor, 0.4f, 0.7f, 1 );
+		break;
 	case WP_HARPOON:
 		w->flashSound[0] = SOUND( "harpoon" );
 		break;
@@ -163,7 +168,7 @@ void CG_CurseBlast( const vec3_t at, const vec3_t dir ) {
 // your own arms: a hook swings, a map you hold up
 void CG_PirateGunSwing( const playerState_t *ps, centity_t *cent, refEntity_t *hand ) {
 	// where it's in the picture: forward, left, up
-	static const float	place[WP_NUM_WEAPONS][3] = { { 0, 0, 0 }, { 9, -2, -5 }, { 0, 0, 0 }, { 0, 0, 0 }, { 20, -7, -13 }, { 5, -2, -1 }, { 7, 1, 3 }, { 5, 3, 3 }, { 13, 6, -3 }, { 12, -2, -5 } };
+	static const float	place[WP_NUM_WEAPONS][3] = { { 0, 0, 0 }, { 9, -2, -5 }, { 0, 0, 0 }, { 0, 0, 0 }, { 20, -7, -13 }, { 5, -2, -1 }, { 13, -3, -5 }, { 5, 3, 3 }, { 13, 6, -3 }, { 12, -2, -5 } };
 	float	f = ( cg.time - cent->muzzleFlashTime ) / 380.0f;
 	int		i;
 
@@ -1148,7 +1153,7 @@ qboolean CG_ShipEvent( centity_t *cent, int event, vec3_t position ) {
 		trap_S_StartLocalSound( sh.horn, CHAN_LOCAL_SOUND );
 		return qtrue;
 	}
-	return CG_DeckEvent( cent, event, position ) || CG_KrakenEvent( cent, event, position ) || CG_GhostEvent( cent, event, position ) || CG_BoardEvent( cent, event, position ) || CG_CrowEvent( cent, event, position );
+	return CG_DeckEvent( cent, event, position ) || CG_KrakenEvent( cent, event, position ) || CG_GhostEvent( cent, event, position ) || CG_BoardEvent( cent, event, position ) || CG_CrowEvent( cent, event, position ) || CG_TridentEvent( cent, event, position );
 }
 
 // ------------------------------------------------------------ what sails past
@@ -1384,6 +1389,7 @@ void CG_AddShips( void ) {
 	CG_AddSkeletons();
 	CG_AddKraken();
 	CG_AddBoarders();
+	CG_AddBolts();
 	trap_S_AddLoopingSound( ENTITYNUM_WORLD, cg.refdef.vieworg, vec3_origin, sh.sea );
 	if ( cg.time > nextGull || cg.time < nextGull - 60000 ) {
 		if ( nextGull ) {
@@ -1442,8 +1448,8 @@ static void DrawIsle( void ) {
 		}
 		text = va( left < 16 ? "ALL ABOARD! %i:%02i" : "At anchor %i:%02i", left / 60, left % 60 );
 		CG_DrawStringExt( 320 - CG_DrawStrlen( text ) * 5, 28, text, left < 16 ? red : gold, qtrue, qtrue, 10, 15, 0 );
-	} else if ( es->weapon == ISLE_LEFT && BG_OnIsle( cg.snap->ps.origin ) ) {
-		text = cg.time - es->pos.trTime < 3500 ? "JUMP! You're being left behind" : "The drowned dead have found you";
+	} else if ( es->weapon == ISLE_LEFT && cg.time - es->pos.trTime < 3500 && BG_OnIsle( cg.snap->ps.origin ) ) {
+		text = "JUMP! You're being left behind";
 		CG_DrawStringExt( 320 - CG_DrawStrlen( text ) * 5, 28, text, red, qtrue, qtrue, 10, 15, 0 );
 	}
 }

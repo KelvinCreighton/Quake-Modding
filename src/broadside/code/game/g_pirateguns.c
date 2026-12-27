@@ -3,6 +3,7 @@ broadside: the guns that only these ships have.
 
 Hook hand (everybody has it): takes the gun out of the hands of whoever it hits.
 Blunderbuss: a fistful of scrap and coins, that bounces off things once. It kicks you back.
+Neptune's trident: three bolts of lightning side by side, that jump from whoever they hit to the next one.
 Harpoon: in somebody = they come to you. In wood = you go there, as long as you hold fire.
 Boarding axe: hits everybody in front of you, and cuts ropes, masts and tentacles.
 Signal flare: where it lands the guns of the other ship fire, two seconds later.
@@ -14,6 +15,121 @@ at the floor, or crouch) and it waits until something lights it.
 void G_PirateGunsPrecache( void ) {
 	G_SoundIndex( "sound/broadside/gate.wav" );
 	G_SoundIndex( "sound/broadside/creak.wav" );
+}
+
+// ------------------------------------------------------------ the trident
+
+static void Bolt( const vec3_t from, const vec3_t to, int kind, gentity_t *by ) {
+	gentity_t	*te = G_TempEntity( (float *)from, EV_BOLT );
+
+	VectorCopy( to, te->s.origin2 );
+	SnapVector( te->s.origin2 );
+	te->s.generic1 = kind;
+	te->s.otherEntityNum = by->s.number;
+}
+
+static qboolean Alive( const gentity_t *e ) {
+	return e->inuse && e->r.linked && e->takedamage && e->health > 0 && ( e->client || e->s.eType == ET_BOARDER );
+}
+
+// somebody who isn't on the list yet, the nearest one the lightning gets to from here
+static gentity_t *JumpsTo( gentity_t *ent, gentity_t *last, const vec3_t from, gentity_t **struck, int numStruck ) {
+	gentity_t	*e, *best = NULL;
+	vec3_t		mid;
+	trace_t		tr;
+	float		d, reach, bestDist = 1e9f;
+	int			i, k;
+
+	for ( i = 0, e = g_entities ; i < level.num_entities ; i++, e++ ) {
+		if ( e == ent || !Alive( e ) || ( e->client && OnSameTeam( e, ent ) ) ) {
+			continue;
+		}
+		for ( k = 0 ; k < numStruck && struck[k] != e ; k++ ) {
+		}
+		if ( k < numStruck ) {
+			continue;
+		}
+		VectorAdd( e->r.absmin, e->r.absmax, mid );
+		VectorScale( mid, 0.5f, mid );
+		d = Distance( mid, from );
+		reach = last->waterlevel && e->waterlevel ? TRIDENT_JUMP * 2 : TRIDENT_JUMP;
+		if ( d > reach || d >= bestDist ) {
+			continue;
+		}
+		trap_Trace( &tr, from, NULL, NULL, mid, last->s.number, CONTENTS_SOLID );
+		if ( tr.fraction < 1 && tr.entityNum != i ) {
+			continue;
+		}
+		best = e;
+		bestDist = d;
+	}
+	return best;
+}
+
+void Weapon_Trident_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad ) {
+	static const float	prong[3] = { 0, 0.075f, -0.075f };		// the one in the middle first
+	gentity_t	*struck[3 + TRIDENT_JUMPS], *hit, *next;
+	vec3_t		from, to, d, right, up, blast;
+	int			i, k, num = 0, first;
+	trace_t		tr;
+
+	VectorSet( up, 0, 0, 1 );
+	CrossProduct( dir, up, right );
+	VectorNormalize( right );
+	for ( i = 0 ; i < 3 ; i++ ) {
+		VectorMA( dir, prong[i], right, d );
+		VectorNormalize( d );
+		VectorMA( start, TRIDENT_RANGE, d, to );
+		trap_Trace( &tr, start, NULL, NULL, to, ent->s.number, MASK_SHOT );
+		hit = &g_entities[tr.entityNum];
+		k = tr.fraction < 1 && Alive( hit );
+		Bolt( start, tr.endpos, k ? 1 : tr.fraction == 1 || ( tr.surfaceFlags & SURF_NOIMPACT ) ? 3 : 0, ent );
+		if ( tr.fraction == 1 || ( tr.surfaceFlags & SURF_NOIMPACT ) ) {
+			continue;
+		}
+		if ( !i ) {
+			// (after the direct hits: what it does to those next to it)
+			VectorMA( tr.endpos, 4, tr.plane.normal, blast );
+		}
+		if ( k ) {
+			// one prong each, however close they stand
+			for ( first = 0 ; first < num && struck[first] != hit ; first++ ) {
+			}
+			if ( first < num ) {
+				continue;
+			}
+			struck[num++] = hit;
+			if ( LogAccuracyHit( hit, ent ) && num == 1 ) {
+				ent->client->accuracy_hits++;
+			}
+			G_Damage( hit, ent, ent, d, tr.endpos, TRIDENT_DAMAGE * quad, 0, MOD_LIGHTNING );
+		} else {
+			if ( hit->takedamage ) {
+				G_Damage( hit, ent, ent, d, tr.endpos, TRIDENT_DAMAGE * quad, 0, MOD_LIGHTNING );
+			}
+			if ( !i ) {
+				// into the ground: whoever stands there gets some of it
+				G_RadiusDamage( blast, ent, 70 * quad, 110, NULL, MOD_LIGHTNING );
+			}
+		}
+	}
+	// and on, from one to the next
+	for ( i = k = 0 ; i < num && k < TRIDENT_JUMPS ; i++ ) {
+		VectorAdd( struck[i]->r.absmin, struck[i]->r.absmax, from );
+		VectorScale( from, 0.5f, from );
+		next = JumpsTo( ent, struck[i], from, struck, num );
+		if ( !next ) {
+			continue;
+		}
+		VectorAdd( next->r.absmin, next->r.absmax, to );
+		VectorScale( to, 0.5f, to );
+		VectorSubtract( to, from, d );
+		VectorNormalize( d );
+		Bolt( from, to, 2, ent );
+		struck[num++] = next;
+		k++;
+		G_Damage( next, ent, ent, d, to, TRIDENT_JUMP_DAMAGE * quad, 0, MOD_LIGHTNING );
+	}
 }
 
 // ------------------------------------------------------------ blunderbuss

@@ -1286,3 +1286,36 @@ for i_, (f_, l_) in enumerate(((620, .42), (540, .55))):                    # ca
     e_ = np.clip(t / .03, 0, 1) * np.clip((l_ - t) / .16, 0, 1)
     c_ = np.sign(np.sin(2 * np.pi * np.cumsum(f_ * (1.05 - .28 * t / l_) * (1 + .10 * rng.normal(size=len(t)))) / RATE)) * (.6 + .4 * np.sin(2 * np.pi * 74 * t))
     wav("caw%d" % (i_ + 1), (band(c_, 900, 1700) + band(c_, 2100, 3400) * .7 + noise(t, 1000, 4000) * .3) * e_, .7)
+
+# ------------------------------------------------------------ Neptune's trident
+
+
+def p_trident(d):
+    d.line((30, 226, 150, 106), fill=255, width=17)
+    d.line((150, 106, 226, 30), fill=255, width=14)
+    d.line((112, 90, 166, 144), fill=255, width=15)
+    d.line((112, 90, 176, 26), fill=255, width=13); d.line((166, 144, 230, 80), fill=255, width=13)
+    for x_, y_ in ((226, 30), (180, 22), (234, 76)):
+        d.polygon([(x_ + 10, y_ - 10), (x_ - 26, y_ + 4), (x_ - 4, y_ + 26)], fill=255)
+
+
+icon("trident", C(.45, .78, 1), p_trident)
+y, x = np.mgrid[0:32, 0:8].astype(float)
+b_ = np.exp(-((y - 15.5) / 5.2) ** 2) - np.exp(-(15.5 / 5.2) ** 2)
+tga("bolt", mix(C(0, 0, 0), C(1, 1, 1), np.clip(b_, 0, 1)))
+prong_ = lambda y_, l_: join(rod((22 + l_, y_, 0), (29 + l_, y_, 0), 1.9, .05, 4), rod((22.5 + l_, y_, 0), (19.5 + l_, y_ + 2.2, 0), .9, .05, 4), rod((22.5 + l_, y_, 0), (19.5 + l_, y_ - 2.2, 0), .9, .05, 4))
+arm_ = lambda s_: path([(9, 0, 0), (10.5, 3.6 * s_, 0), (13.5, 6 * s_, 0), (17.5, 6.6 * s_, 0), (22.5, 6 * s_, 0)], [1.5, 1.4, 1.2, 1.05, .9], 8)
+shaft_ = join(rod((-26, 0, 0), (8, 0, 0), 1.15, 1.25, 10), blob((-27, 0, 0), (2.2, 1.7, 1.7), 10), rod((8, 0, 0), (25, 0, 0), 1.3, .9, 8))
+rings_ = join(*[move(tox(hoop(r_, 0, h_, .5, 14)), (x_, 0, 0)) for x_, r_, h_ in ((-20, 1.1, 1.6), (-7, 1.15, 1.2), (3, 1.15, 1.2), (6, 1.2, 2.2))])
+md3("trident", [(S("gold"), join(shaft_, arm_(1), arm_(-1), prong_(0, 3), prong_(6, 0), prong_(-6, 0))), (S("brassgun"), rings_),
+                (S("seafire"), join(blob((9.5, 0, 0), (2.5, 2.3, 2.3), 12), *[move(tox(hoop(1.22, 0, .7, .1, 12)), (x_, 0, 0)) for x_ in (-16, -13.5, -11)]))], [("tag_flash", (30, 0, 0))])
+t = T(1.4)
+crack = noise(t, 900, 7000) * np.exp(-t * 26) * 1.5 + noise(t, 2500, 9000) * (np.sin(2 * np.pi * 61 * t) > .2) * np.exp(-t * 11) * .7
+wav("trident", hall(np.tanh((crack + noise(t, 30, 190) * np.exp(-t * 4.2) * 2.2 + sweep(210, 45, .12, t) * np.exp(-t * 14)) * 1.7), (.09, .3), (.21, .2)), .92)
+t = T(.35)
+wav("zap", (noise(t, 1800, 8000) * (np.sin(2 * np.pi * 93 * t) > .1) + .5 * np.sign(np.sin(2 * np.pi * 118 * t))) * np.exp(-t * 13), .6)
+# what the two big guns of the island shoot
+three_ = [skull((x_, y_, -8.4), .85) for x_, y_ in ((5.5, 0), (-4, 5.2), (-4, -5.2))] + [skull((-1, 0, .2), .9)]
+md3("ammo_curse", [(S("oldbone"), join(*[m_ for b__, _ in three_ for m_ in b__])), (S("cursefire"), join(*[m_ for _, e__ in three_ for m_ in e__], blob((-1, 0, -7.5), (3.4, 3.4, 5), 9)))])
+pearls_ = [blob((x_, y_, z_), (3.9, 3.9, 3.9), 12) for x_, y_, z_ in ((5, 0, -7.4), (-3, 4.6, -7.4), (-3, -4.6, -7.4), (-.4, 0, -1.2))]
+md3("ammo_storm", [(S("seafire"), join(*pearls_)), (S("gold"), join(lathe([(.01, -12.6), (8, -12.6), (10.5, -8.6), (9.8, -8.4), (7.4, -11.8), (.01, -11.8)], 14), hoop(10, -8.4, 1.1, .8, 14)))])

@@ -623,6 +623,7 @@ qboolean G_KrakenCommand( const char *cmd );
 void G_ShipsThrown( gentity_t *targ, gentity_t *attacker );
 // g_pirateguns.c
 void Weapon_Blunder_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
+void Weapon_Trident_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
 void Weapon_Harpoon_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
 void Weapon_Keg_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad );
 qboolean G_PirateImpact( gentity_t *shot, trace_t *tr );

@@ -886,11 +886,27 @@ for x, y, h, a in ((330, -940, 60, 0), (-250, 620, 70, 1), (240, 640, 58, 2), (-
     poly([(ix + x + (p - ix - x) * .66, iy + y + (q - iy - y) * .66) for p, q in pts], g + h * .55, g + h, ROCK, scale=1)
 # (what lies there belongs to it, g_ships.c)
 stuff = lambda name, x, y, h=0: ent(name, origin="%d %d %d" % (ix + x, iy + y, up(x, y) + 24 + h))
-ent("weapon_bfg", origin="%d %d %d" % (ix - 70, iy - 960, up(-70, -960) + 24), wait=120)      # Davy Jones' cannon, below the idol
+ent("weapon_bfg", origin="%d %d %d" % (ix, iy - 864, up(0, -864) + 24), wait=120)      # Davy Jones' cannon, in front of the idol
+# what the two big guns shoot, all over the island
+for name, spots in (("ammo_bfg", ((54, -837), (-60, -960), (150, -1230), (-300, -950), (440, -790), (-560, -350), (250, -480), (-150, 300), (560, 260), (-400, 1010))),
+                    ("ammo_trident", ((-50, 1330), (110, 1385), (-330, 1330), (350, 1270), (-620, 720), (560, 880), (-60, 720), (170, 330), (-600, 180), (330, -620)))):
+    for x, y in spots:
+        stuff(name, x, y, 36)        # (they fall to the ground: some of it is steep)
+# and at the other end Neptune's trident, in a half circle of standing stones
+sx, sy = 20, 1385
+for k in range(5):
+    w = math.radians(k * 45)
+    x, y, h = sx + 128 * math.cos(w), sy + 118 * math.sin(w), (92, 124, 150, 118, 84)[k]
+    g = up(x, y)
+    for low, top, r in ((-40, .8, 23), (.8, 1, 17)):
+        pts = [(ix + x + r * math.cos(q * math.pi / 2.5 + k), iy + y + r * .8 * math.sin(q * math.pi / 2.5 + k)) for q in range(5)]
+        poly(pts, g + (low if low < 0 else h * low), g + h * top, ROCK, scale=1)
+light(ix + sx, iy + sy, up(sx, sy) + 60, 200, "0.35 0.65 1")
+ent("weapon_trident", origin="%d %d %d" % (ix + sx, iy + sy, up(sx, sy) + 60), wait=120)
 for x, y in ((210, -330), (-430, -640), (400, 480), (-470, 930), (230, 1180), (-640, -90), (420, -1040), (-230, 700)):       # where the X of a treasure map can be
     ent("info_treasure", origin="%d %d %d" % (ix + x, iy + y, up(x, y)), ship=2)
 stuff("item_armor_body", 0, 170, 28)                            # in the hut
-for args in (("item_health_mega", 0, 760), ("weapon_rocketlauncher", 0, -640), ("ammo_rockets", 40, -620), ("weapon_blunderbuss", 300, 170),
+for args in (("item_health_mega", 0, 760), ("weapon_blunderbuss", 300, 170),
              ("ammo_blunderbuss", -330, 60), ("weapon_harpoon", -300, -130), ("weapon_kegs", 260, -300), ("ammo_kegs", -200, 330), ("weapon_railgun", 90, 800), ("ammo_slugs", -70, 720),
              ("ammo_bullets", 180, 30), ("ammo_bullets", -240, -760), ("item_health_large", 0, -430), ("item_health_large", -330, 560), ("item_health", 440, -140), ("item_health", 420, -110),
              ("item_health", -440, 420), ("item_health", 150, -780), ("item_armor_combat", 330, -640), ("item_armor_shard", -30, 420), ("item_armor_shard", 0, 440), ("item_armor_shard", 30, 420),
