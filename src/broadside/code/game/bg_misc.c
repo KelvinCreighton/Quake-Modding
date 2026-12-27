@@ -416,7 +416,7 @@ broadside
 		NULL, NULL, NULL},
 /* icon */		"icons/iconw_keg",
 /* pickup */	"More Kegs",
-		4,
+		5,
 		IT_AMMO,
 		WP_KEG,
 /* precache */ "",

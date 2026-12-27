@@ -355,7 +355,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 // broadside: the guns (g_pirateguns.c)
 #define TRIDENT_FIRE_TIME	500
 #define TRIDENT_AMMO		15
-#define TRIDENT_DAMAGE		100
+#define TRIDENT_DAMAGE		80		// (GUN_STRENGTH of it reaches a player: 60)
 #define TRIDENT_JUMP_DAMAGE	70
 #define TRIDENT_RANGE		1700
 #define TRIDENT_JUMPS		3		// from one to the next
@@ -370,11 +370,12 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define CONCH_WIDE			44		// so far from its middle it gets you
 #define CONCH_LEANS			900		// so far away it finds you after a wall
 #define CONCH_LASTS			2600	// ms
+#define JONES_DAMAGE		80		// Davy Jones' Cannon, its blast as well (60 for a player)
 #define GEODE_FIRE_TIME		850
 #define GEODE_AMMO			12
 #define GEODE_SPEED			1250
 #define GEODE_GRAVITY		500
-#define GEODE_HIT			50		// the stone in your face
+#define GEODE_HIT			66		// the stone in your face (50 for a player)
 #define GEODE_SPIKES		100		// what grows out of it
 #define GEODE_REACH			125
 #define GEODE_STAYS			7000	// ms, if nobody shoots it
@@ -393,20 +394,20 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define BLUNDER_RANGE		1400
 #define BLUNDER_KICK		330		// it throws you back
 #define HARPOON_AMMO		8
-#define HARPOON_FIRE_TIME	900
-#define HARPOON_SPEED		2300
-#define HARPOON_RANGE		1150
+#define HARPOON_FIRE_TIME	450
+#define HARPOON_SPEED		4600
+#define HARPOON_RANGE		2300
 #define HARPOON_DAMAGE		45
 #define HARPOON_PULL		760
-#define HARPOON_PULL_TIME	1600
+#define HARPOON_PULL_TIME	3200	// (enough for the whole range)
 #define CANNON_AMMO			30		// the hand cannon
 #define CANNON_FIRE_TIME	355
 #define CANNON_SPEED		1500
 #define CANNON_GRAVITY		600		// its balls fall: aim higher at the other ship
-#define CANNON_DAMAGE		98
-#define CANNON_BLAST		60		// near it
+#define CANNON_DAMAGE		53		// (40 for a player)
+#define CANNON_BLAST		33		// near it (25)
 #define CANNON_RADIUS		240
-#define KEG_AMMO			20		// (a box of them has 4)
+#define KEG_AMMO			10		// (a box of them has 5)
 #define KEG_MAX				20		// more nobody can carry
 #define KEG_HEAPS			15		// so many heaps of powder are in one (40 or more apart)
 #define GUN_STRENGTH		0.75f	// all guns together: so much of their damage reaches a player (g_combat.c)
@@ -417,7 +418,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define KEG_SPEED			620
 #define KEG_FUSE			2400
 #define KEG_STANDS			90000
-#define KEG_DAMAGE			130
+#define KEG_DAMAGE			40		// (30 for a player)
 #define KEG_RADIUS			200
 
 // if a full pmove isn't done on the client, you can just update the angles
