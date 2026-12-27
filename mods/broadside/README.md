@@ -8,8 +8,8 @@ To play: `./play.sh broadside +map broadside`
 
 ## The ships sink
 
-- The two bars at the top are the two ships. **Cannonballs, kegs and rockets that hit a hull
-  damage it.** The crew fires a gun now and then too, so it always goes on.
+- The two bars at the top are the two ships. **Only the ships' own cannons damage a hull**
+  (and the kraken and the undead crew). The guns you carry don't. The crew fires a gun now and then too, so it always goes on.
 - The more damage, the deeper a ship lies and the higher the water stands inside: first the gun
   deck, then the main deck. It burns and smokes more and more.
 - At nothing left it goes down, and you have about 15 seconds to get off. Whoever did most of the
@@ -35,7 +35,7 @@ To play: `./play.sh broadside +map broadside`
 | **Ropes** | Stand close to one at the rail and press **jump** to grab it: it swings you to the other ship. Jump again lets go |
 | **Cannons** (below deck, and on the upper decks) | Stand behind one, look where it should shoot, press attack. 3.5 seconds to load. Your own gun stays quiet until you let go of attack |
 | **Cannon yourself** | At a cannon, press **jump** to climb in. The dots show where you'll fly. Attack fires you. Whoever you hit bursts; otherwise you land there. Jump climbs out again |
-| **Nets** | Walk against them to climb: up from the sea, up the mast. Look down to climb down |
+| **Ladders** | Walk against them to climb: up from the sea, up the mast. Look down to climb down. (The nets are only there to look at: you go right through them) |
 | **The brig**, at the back of the gun deck | Body armor is in there. Whoever stands at the lever outside shuts the door for 7 seconds |
 | **The crow's nest** | The best view, and the musket. But after 8 seconds up there the crows want it back, and after 13 they attack until you leave. You can shoot them; more come |
 | **The sea** | It carries you back past the ships. After 5 seconds the sharks come |

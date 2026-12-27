@@ -287,14 +287,23 @@ def railing_y(x, y1, y2, z):
         box(x - 1.3, y - 1.3, z, x + 1.3, y + 1.3, z + 21, BEAM)
 
 
-def ladder(x1, x2, y1, y2, z1, z2):
-    """A net to climb, thin in x or in y"""
-    if x2 - x1 < y2 - y1:
-        box(x1, y1, z1, x2, y2, z2, NODRAW_NS, xs=(NET, NET), scale=.5)
-        box(x1 - .5, y1, z1, x2 + .5, y2, z2, CLIMB)
+def ladder(x1, x2, y1, y2, z1, z2, low=None):
+    """A wooden ladder, thin in x or in y. low = you see it from there on"""
+    side = x2 - x1 < y2 - y1
+    m, low = (y1 + y2) / 2 if side else (x1 + x2) / 2, z1 if low is None else low
+    def part(a, b, za, zb, d, tex):                             # a, b = along it
+        if side:
+            box(x1 + d, a, za, x2 - d, b, zb, tex)
+        else:
+            box(a, y1 + d, za, b, y2 - d, zb, tex)
+    for s in (-1, 1):
+        part(m + s * 14, m + s * 11.6, low, z2, 0, BEAM)
+    for k in range(int((z2 - low - 4) / 11) + 1):
+        part(m - 11.6, m + 11.6, low + 5 + k * 11, low + 7 + k * 11, .3, BEAM)
+    if side:
+        box(x1 - .5, m - 15, z1, x2 + .5, m + 15, z2, CLIMB)
     else:
-        box(x1, y1, z1, x2, y2, z2, NODRAW_NS, ys=(NET, NET), scale=.5)
-        box(x1, y1 - .5, z1, x2, y2 + .5, z2, CLIMB)
+        box(m - 15, y1 - .5, z1, m + 15, y2 + .5, z2, CLIMB)
 
 
 NODRAW_NS = T + "nodrawns"
@@ -349,10 +358,10 @@ def ship():
                 box(180 + THICK, y - 14, PORT[1] + 2, 180 + THICK + 17, y + 14, PORT[1] + 5, TRIM, RED, RED)
                 for d in (-16, 14):
                     box(180, y + d, PORT[0], 180 + THICK + 2, y + d + 2, PORT[1], RED)
-        # nets to climb up from the sea (and off the other ship's ropes, if you miss)
+        # ladders to climb up from the sea (and off the other ship's ropes, if you miss)
         for a, b in ((-230, -170), (30, 54) if s > 0 else (90, 150), (346, 380) if s > 0 else (300, 360)):
             x = sorted((s * (180 + THICK + 6), s * (180 + THICK + 8)))
-            ladder(x[0], x[1], a, b, KEEL, MAIN + RAIL + 6)   # (down to the keel: nobody gets stuck under it)
+            ladder(x[0], x[1], a, b, KEEL, MAIN + RAIL + 6, -40)   # (down to the keel: nobody gets stuck under it)
     # stern and bow
     w0 = RIB[0][1] + THICK
     for a, z1, b, z2 in cut((-w0, KEEL, w0, QUARTER + RAIL), [(x - 26, MAIN + 38, x + 26, MAIN + 98) for x in (-86, 0, 86)] + [(x - 22, 40, x + 22, 90) for x in (-60, 60)]):
@@ -500,7 +509,7 @@ def ship():
     for y, z, l, h in ((-20, 958, 150, 92), (-520, 720, 96, 60)):
         rod((0, y, z - 20), (0, y, z + 6), 2, 1.5, IRON)
         patch([[(0, y - 3 - l * i / 4, z - h * j / 2) for i in range(5)] for j in range(3)], FLAG, flip=me == 1)
-    # shrouds: the slanting nets. You can climb them too
+    # shrouds: the slanting nets. You go right through them
     for y, top, half in ((-20, 640, 50), (350, 540, 44), (-520, 540, 40)):
         z0 = (QUARTER if y < -330 else MAIN) + RAIL + 4
         for s in (-1, 1):
@@ -609,7 +618,6 @@ def shroud(s, y, z0, z1, half):
         m = unit((-t[0] * -k * 0 + t[0] * k, q, t[2] * k))
         sides.append(face((s * x0, y + q * half, z0), m, NODRAW_NS))
     add(brush(f + sides))
-    add(brush([g.replace(NET, CLIMB).replace(NODRAW_NS, CLIMB) for g in f + sides]))
     for q in (-1, 1):
         rod((s * x0, y + q * half, z0), (s * x1, y + q * half * .3, z1), 1.3, 1.1, ROPET, 4)
 

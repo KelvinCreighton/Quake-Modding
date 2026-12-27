@@ -15,8 +15,6 @@ Where they are and where it's wet: bg_ships.c. What you see and hear: cgame/cg_s
 #define SHIP_HEALTH		1300.0f
 #define HURT_BALL		46		// a ball from a gun that somebody fires
 #define HURT_CREW		24		// ... that the crew fires
-#define HURT_KEG		60
-#define HURT_BLAST		0.055f	// of the damage of any other blast near the hull
 #define SPARE			0.90f	// so much can be broken at most while the other ship is gone
 #define SINK_SPEED		10.0f	// a second
 #define DROWNED			( SHIP_QUARTER + 26 )	// so deep the last deck is under water
@@ -507,20 +505,10 @@ void G_ShipsHurt( int ship, float damage, gentity_t *by, const vec3_t at ) {
 	}
 }
 
-// any explosion
+// any explosion. (It doesn't hurt the ship: only the ships' own guns, the kraken and the undead do that)
 void G_ShipsBlast( const vec3_t at, float damage, float radius, gentity_t *attacker, int mod ) {
-	int		ship = BG_ShipAt( at, 40 );
-	vec3_t	v;
-
 	if ( mod == MOD_KEG ) {
 		G_DeckBlast( at, radius, attacker );
-	}
-	if ( ship < 0 || mod == MOD_CANNON ) {
-		return;
-	}
-	BG_ToShip( ship, at, v );
-	if ( v[2] < SHIP_QUARTER + 60 ) {
-		G_ShipsHurt( ship, mod == MOD_KEG ? HURT_KEG : damage * HURT_BLAST, attacker, at );
 	}
 }
 
