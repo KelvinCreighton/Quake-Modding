@@ -672,10 +672,30 @@ void ReturnToPos1( gentity_t *ent );
 void Reached_BinaryMover( gentity_t *ent );
 // things of minimods that it knows about, and that don't exist here
 #define STAT_MIRV_ACTIVE	STAT_CLIENTS_READY
-// broadside: how broken the ships are ("broken" lines, g_ships.c)
-void G_ShipsSave( void (*put)( const char *text ) );
+// broadside: the ships, the land, the kraken and all that go on where they were (g_ships.c)
+#define LIVE_STATE
+typedef void (*livePut_t)( const char *text );
+void G_StateSave( void (*put)( const char *text ) );
+void G_StateBegin( void );								// before the first line is read
+qboolean G_StateLine( const char *token, char **p );	// qfalse = not one of its lines
+void G_StateEnd( void );
+qboolean G_StateHas( const gentity_t *ent );			// this item is in its own lines
+qboolean G_StateAway( const gentity_t *ent );			// the place of this item isn't there now
+void G_StateHome( const gentity_t *ent, vec3_t out );	// where an item belongs, wherever it is now
+gentity_t *G_StateUnder( gentity_t *ent, vec3_t origin );	// what a player in the air moves with (and where to put them)
+int G_StateInt( char **p );
+void G_StateVec( char **p, vec3_t v );
+void G_KrakenSave( livePut_t put );
+qboolean G_KrakenLine( const char *token, char **p );
+void G_KrakenLoaded( void );
+void G_BoardersSave( livePut_t put );
+qboolean G_BoardersLine( const char *token, char **p );
+void G_DeckSave( livePut_t put );
+qboolean G_DeckLine( const char *token, char **p );
+qboolean G_LiveWaits( void );		// just switched: the players are on their way back
+// ("broken" lines: what versions before 2026-12-27 wrote)
 void G_ShipsLoad( int ship, int broken, const char *name );
-#define G_BreakSave( put )					G_ShipsSave( put )
+#define G_BreakSave( put )
 #define G_BreakLoad( ship, broken, text )	G_ShipsLoad( ship, broken, text )
 
 //

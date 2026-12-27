@@ -538,6 +538,84 @@ static void RunTreasure( void ) {
 	}
 }
 
+// ------------------------------------------------------------ a new version during a match (g_ships.c)
+
+void G_DeckSave( livePut_t put ) {
+	int			i;
+	gentity_t	*e;
+	vec3_t		at;
+
+	for ( i = 0 ; i < MAPS ; i++ ) {
+		put( va( "treasure %i %i %i %i\n", i, target[i], mapUsed[i], nextMap[i] ? nextMap[i] - level.time : 0 ) );
+	}
+	for ( i = 0 ; i < level.maxclients ; i++ ) {
+		if ( mapOf[i] ) {
+			put( va( "treasureof %i %i\n", i, mapOf[i] ) );
+		}
+	}
+	for ( i = MAX_CLIENTS, e = g_entities + i ; i < level.num_entities ; i++, e++ ) {
+		if ( !e->inuse ) {
+			continue;
+		}
+		if ( e->s.eType == ET_BREAKABLE && !e->takedamage && e->nextthink > 0 ) {
+			G_StateHome( e, at );
+			put( va( "smashed %i %f %f %f\n", e->nextthink - level.time, at[0], at[1], at[2] ) );
+		} else if ( e->s.eType == ET_ITEM && e->item && !e->freeAfterEvent && G_StateHas( e ) ) {
+			put( va( "treasuremap %i %i %f %f %f\n", e->mapNum, e->nextthink > 0 ? e->nextthink - level.time : 0,
+				e->r.currentOrigin[0], e->r.currentOrigin[1], e->r.currentOrigin[2] ) );
+		}
+	}
+}
+
+qboolean G_DeckLine( const char *token, char **p ) {
+	int			i, k, n;
+	gentity_t	*e;
+	vec3_t		at, home;
+
+	if ( !strcmp( token, "treasure" ) ) {
+		k = G_StateInt( p );
+		k = k < 0 || k >= MAPS ? 0 : k;
+		i = G_StateInt( p );
+		target[k] = i >= 0 && i < numSpots && spots[i]->ship == 3 && spots[i]->land == bg_land ? i : -1;
+		mapUsed[k] = G_StateInt( p );
+		n = G_StateInt( p );
+		nextMap[k] = n ? level.time + n : 0;
+		return qtrue;
+	}
+	if ( !strcmp( token, "treasureof" ) ) {
+		i = G_StateInt( p ) & ( MAX_CLIENTS - 1 );
+		k = G_StateInt( p );
+		mapOf[i] = k < 0 || k >= MAPS ? 0 : k;
+		return qtrue;
+	}
+	if ( !strcmp( token, "treasuremap" ) ) {
+		k = G_StateInt( p );
+		n = G_StateInt( p );
+		G_StateVec( p, at );
+		e = LaunchItem( BG_FindItemForWeapon( WP_MAP ), at, vec3_origin );
+		e->mapNum = k < 0 || k >= MAPS ? 0 : k;
+		e->nextthink = n > 0 ? level.time + n : 0;
+		return qtrue;
+	}
+	if ( strcmp( token, "smashed" ) ) {
+		return qfalse;
+	}
+	n = G_StateInt( p );
+	G_StateVec( p, at );
+	for ( i = MAX_CLIENTS, e = g_entities + i ; i < level.num_entities ; i++, e++ ) {
+		if ( e->inuse && e->s.eType == ET_BREAKABLE && e->takedamage ) {
+			G_StateHome( e, home );
+			if ( Distance( home, at ) < 1 ) {
+				G_DeckHide( e, qtrue );
+				e->think = Break_Back;
+				e->nextthink = level.time + ( n > 0 ? n : 1 );
+				break;
+			}
+		}
+	}
+	return qtrue;
+}
+
 // ------------------------------------------------------------
 
 void G_DeckClear( void ) {

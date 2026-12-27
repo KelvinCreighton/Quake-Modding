@@ -277,17 +277,19 @@ static qboolean BoardClimbStart( boarder_t *b ) {
 	return qtrue;
 }
 
-static void BoardComes( boarder_t *b, int slot ) {
+// one more of them (num: which one of all), nowhere yet
+static gentity_t *BoardMake( boarder_t *b, int slot, int num ) {
 	gentity_t	*ent = G_Spawn();
 
 	memset( b, 0, sizeof( *b ) );
 	b->ent = ent;
-	b->chops = bd.come % 4 == 3;
+	b->chops = num % 4 == 3;
 	b->speed = BOARD_SPEED * ( 0.88f + 0.28f * random() );
 	ent->classname = "boarder";
 	ent->count = slot;
 	ent->s.eType = ET_BOARDER;
-	ent->s.generic1 = bd.come % GHOST_LOOKS;
+	ent->s.generic1 = num % GHOST_LOOKS;
+	ent->spawnflags = num;
 	ent->s.pos.trType = TR_INTERPOLATE;
 	ent->s.apos.trType = TR_INTERPOLATE;
 	ent->r.svFlags = SVF_USE_CURRENT_ORIGIN;
@@ -299,6 +301,12 @@ static void BoardComes( boarder_t *b, int slot ) {
 	ent->flags |= FL_NO_KNOCKBACK;
 	ent->health = BOARD_HEALTH;
 	ent->die = Board_Die;
+	return ent;
+}
+
+static void BoardComes( boarder_t *b, int slot ) {
+	gentity_t	*ent = BoardMake( b, slot, bd.come );
+
 	if ( !BoardClimbStart( b ) ) {
 		G_FreeEntity( ent );
 		b->ent = NULL;
@@ -617,6 +625,90 @@ qboolean G_BoardersFrame( void ) {
 			bd.next = level.time + 350;
 		}
 	}
+	return qtrue;
+}
+
+// ------------------------------------------------------------ a new version during a match (g_ships.c)
+
+void G_BoardersSave( livePut_t put ) {
+	int			i;
+	boarder_t	*b;
+	vec3_t		at;
+
+	if ( !bd.on ) {
+		return;
+	}
+	put( va( "undead %i %i %i %i %i\n", bd.ship, level.time - bd.since, bd.come, bd.all, bd.dead ) );
+	for ( i = 0 ; i < level.maxclients ; i++ ) {
+		if ( bd.by[i] ) {
+			put( va( "undeadby %i %i\n", i, bd.by[i] ) );
+		}
+	}
+	for ( i = 0, b = boarders ; i < MAX_BOARDERS ; i++, b++ ) {
+		if ( b->ent && b->ent->s.frame < BOARD_FALLS ) {
+			VectorSubtract( b->ent->r.currentOrigin, bg_ships[bd.ship].org, at );
+			put( va( "undeadone %i %i %i %i %i %f %f %f", i, b->ent->spawnflags, b->ent->health, b->ent->s.frame == BOARD_CLIMBS, (int)b->ent->r.currentAngles[YAW], b->lift, at[0], at[1] ) );
+			put( va( " %f %f %f %f %f %f %f\n", at[2], b->in[0], b->in[1], b->in[2], b->out[0], b->out[1], b->out[2] ) );
+		}
+	}
+}
+
+qboolean G_BoardersLine( const char *token, char **p ) {
+	int			i, num, health, climbs, yaw;
+	float		lift;
+	gentity_t	*ent;
+	boarder_t	*b;
+	vec3_t		at, in, out;
+
+	if ( !strcmp( token, "undead" ) ) {
+		G_BoardersClear();
+		bd.on = qtrue;
+		bd.ship = G_StateInt( p ) & 1;
+		bd.since = level.time - G_StateInt( p );
+		bd.next = bd.since + BOARD_WARNS;
+		if ( bd.next < level.time + 350 ) {
+			bd.next = level.time + 350;
+		}
+		bd.come = G_StateInt( p );
+		bd.all = G_StateInt( p );
+		bd.dead = G_StateInt( p );
+		VectorCopy( bg_ships[bd.ship].org, bd.org );
+		return qtrue;
+	}
+	if ( !strcmp( token, "undeadby" ) ) {
+		i = G_StateInt( p ) & ( MAX_CLIENTS - 1 );
+		bd.by[i] = G_StateInt( p );
+		return qtrue;
+	}
+	if ( strcmp( token, "undeadone" ) ) {
+		return qfalse;
+	}
+	i = G_StateInt( p );
+	num = G_StateInt( p );
+	health = G_StateInt( p );
+	climbs = G_StateInt( p );
+	yaw = G_StateInt( p );
+	lift = atof( COM_Parse( p ) );
+	G_StateVec( p, at );
+	G_StateVec( p, in );
+	G_StateVec( p, out );
+	if ( !bd.on || i < 0 || i >= MAX_BOARDERS || boarders[i].ent ) {
+		return qtrue;
+	}
+	b = &boarders[i];
+	ent = BoardMake( b, i, num );
+	ent->health = health;
+	ent->s.apos.trBase[YAW] = ent->r.currentAngles[YAW] = yaw;
+	b->lift = lift;
+	VectorCopy( in, b->in );
+	VectorCopy( out, b->out );
+	ent->r.contents = climbs ? CONTENTS_CORPSE : CONTENTS_BODY;
+	BoardState( b, climbs ? BOARD_CLIMBS : BOARD_WALKS );
+	VectorAdd( at, bg_ships[bd.ship].org, at );
+	VectorCopy( at, b->checkPos );
+	b->inwards = level.time + 500;
+	b->nextCheck = level.time + 1000;
+	BoardPlace( ent, at );
 	return qtrue;
 }
 

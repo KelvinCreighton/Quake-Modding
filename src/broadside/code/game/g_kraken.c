@@ -460,9 +460,20 @@ static void Come( int ship ) {
 	G_LogPrintf( "Kraken: comes for %i\n", ship );
 }
 
+static void MouthOpens( int since ) {
+	vec3_t	at;
+
+	VectorSet( at, kr.ship ? SHIP_GAP : -SHIP_GAP, 0, 0 );
+	kr.mouth = G_ShipSpawnOn( at, -2, "kraken_mouth", ET_MOUTH );
+	kr.mouth->ship = 0;
+	kr.mouth->s.generic1 = kr.ship;
+	kr.mouth->s.time = since;
+	kr.mouth->r.svFlags |= SVF_BROADCAST;
+	trap_LinkEntity( kr.mouth );
+}
+
 void G_KrakenFrame( void ) {
 	int		i, age = level.time - kr.since;
-	vec3_t	at;
 
 	if ( level.intermissiontime ) {
 		return;
@@ -488,7 +499,7 @@ void G_KrakenFrame( void ) {
 			return;
 		}
 		if ( !g_kraken.integer || !level.numPlayingClients ) {
-			if ( kr.next < level.time + 60000 ) {
+			if ( kr.next < level.time + 60000 && !G_LiveWaits() ) {
 				kr.next = level.time + 60000;
 			}
 			return;
@@ -553,13 +564,7 @@ void G_KrakenFrame( void ) {
 				Sleep();
 				return;
 			}
-			VectorSet( at, kr.ship ? SHIP_GAP : -SHIP_GAP, 0, 0 );
-			kr.mouth = G_ShipSpawnOn( at, -2, "kraken_mouth", ET_MOUTH );
-			kr.mouth->ship = 0;
-			kr.mouth->s.generic1 = kr.ship;
-			kr.mouth->s.time = level.time;
-			kr.mouth->r.svFlags |= SVF_BROADCAST;
-			trap_LinkEntity( kr.mouth );
+			MouthOpens( level.time );
 			Tell( KRAKEN_EATS );
 			for ( i = 0 ; i < KRAKEN_TENTACLES ; i++ ) {
 				if ( kr.arm[i] ) {
@@ -593,6 +598,91 @@ void G_KrakenFrame( void ) {
 	}
 }
 
+// ------------------------------------------------------------ a new version during a match (g_ships.c)
+
+void G_KrakenSave( livePut_t put ) {
+	int			i;
+	gentity_t	*arm;
+
+	put( va( "kraken %i %i %i %i %i %i\n", kr.state, level.time - kr.since, kr.next - level.time, kr.ship, kr.cut, kr.undead ) );
+	for ( i = 0 ; i < KRAKEN_TENTACLES ; i++ ) {
+		arm = kr.arm[i];
+		if ( arm && arm->inuse && arm->s.eType == ET_TENTACLE && arm->s.frame != TENT_LEAVES ) {
+			put( va( "arm %i %i %i\n", i, arm->health, arm->count ) );
+		}
+	}
+	for ( i = 0 ; i < level.maxclients ; i++ ) {
+		if ( kr.by[i] && kr.state != K_SLEEPS ) {
+			put( va( "armby %i %f\n", i, kr.by[i] ) );
+		}
+	}
+}
+
+qboolean G_KrakenLine( const char *token, char **p ) {
+	int			i, state;
+	gentity_t	*arm;
+
+	if ( !strcmp( token, "kraken" ) ) {
+		state = G_StateInt( p );
+		kr.since = level.time - G_StateInt( p );
+		kr.next = level.time + G_StateInt( p );
+		kr.ship = G_StateInt( p ) & 1;
+		kr.cut = G_StateInt( p );
+		kr.undead = G_StateInt( p );
+		if ( state == K_WARNS ) {
+			// nobody has seen much of it yet: it starts again when they're back
+			state = K_SLEEPS;
+			kr.undead = qfalse;
+			kr.next = level.time + 3000;
+		}
+		kr.state = state < K_SLEEPS || state > K_LEAVES ? K_SLEEPS : state;
+		if ( kr.state == K_GRIPS || kr.state == K_MOUTH ) {
+			Grip();
+			for ( i = 0 ; i < KRAKEN_TENTACLES ; i++ ) {
+				kr.arm[i]->health = 0;		// (those that are still there have a line of their own)
+			}
+		}
+		if ( kr.state == K_MOUTH || kr.state == K_LEAVES ) {
+			MouthOpens( kr.since );
+		}
+		return qtrue;
+	}
+	if ( !strcmp( token, "arm" ) ) {
+		i = G_StateInt( p );
+		state = G_StateInt( p );
+		arm = i >= 0 && i < KRAKEN_TENTACLES ? kr.arm[i] : NULL;
+		i = G_StateInt( p );
+		if ( arm && i > 0 && state > 0 ) {
+			arm->health = state;
+			arm->count = i;
+			arm->s.time2 = 1 + arm->health * 99 / arm->count;
+			ArmState( arm, TENT_SWAYS );
+			arm->wait = level.time + 2500 + rand() % 2200;
+			if ( kr.state == K_MOUTH ) {
+				arm->takedamage = qfalse;
+			}
+		}
+		return qtrue;
+	}
+	if ( !strcmp( token, "armby" ) ) {
+		i = G_StateInt( p ) & ( MAX_CLIENTS - 1 );
+		kr.by[i] = atof( COM_Parse( p ) );
+		return qtrue;
+	}
+	return qfalse;
+}
+
+void G_KrakenLoaded( void ) {
+	int		i;
+
+	for ( i = 0 ; i < KRAKEN_TENTACLES ; i++ ) {
+		if ( kr.arm[i] && kr.arm[i]->health <= 0 ) {
+			G_FreeEntity( kr.arm[i] );
+			kr.arm[i] = NULL;
+		}
+	}
+}
+
 // for the bots: something to shoot at
 gentity_t *G_KrakenNear( const vec3_t at, float range, vec3_t aim ) {
 	int			i;
@@ -622,15 +712,20 @@ gentity_t *G_KrakenNear( const vec3_t at, float range, vec3_t aim ) {
 
 qboolean G_KrakenCommand( const char *cmd ) {
 	char	s[32];
+	int		i;
 
 	if ( !Q_stricmp( cmd, "kraken" ) ) {		// ship, or "win"
 		trap_Argv( 1, s, sizeof( s ) );
 		if ( !Q_stricmp( s, "win" ) ) {
 			kr.since = level.time - GRIP_TIME;
-		} else if ( kr.state == K_SLEEPS ) {
+		} else if ( s[0] && kr.state == K_SLEEPS ) {
 			Come( atoi( s ) & 1 );
 		}
-		G_Printf( "KRAKEN state %i ship %i cut %i\n", kr.state, kr.ship, kr.cut );
+		G_Printf( "KRAKEN state %i since %i next %i ship %i cut %i undead %i arms", kr.state, level.time - kr.since, kr.next - level.time, kr.ship, kr.cut, kr.undead );
+		for ( i = 0 ; i < KRAKEN_TENTACLES ; i++ ) {
+			G_Printf( " %i", kr.arm[i] ? kr.arm[i]->health : 0 );
+		}
+		G_Printf( "\n" );
 		return qtrue;
 	}
 	return qfalse;

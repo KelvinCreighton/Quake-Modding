@@ -63,6 +63,8 @@ static gentity_t	*guns[MAX_SHIPGUNS], *ropes[MAX_SHIPROPES], *sharks[MAX_SHARKS]
 static int			numGuns, numRopes;
 static gentity_t	*lands[LANDS];		// ships[2].hull = the one whose turn it is
 static int			landContents[LANDS], nextLand;
+static qboolean		things;				// what lies on the island is there
+static int			liveSince;			// a new version during the match, then
 
 const char	*shipNames[] = { "Black Marlin", "Rusty Mermaid", "Widow's Grin", "Salty Kraken", "Gilded Rat", "Drowned Duke", "Crimson Gull", "Leaky Lady",
 	"Broken Compass", "Sea Goat", "Last Laugh", "Mad Oyster" };		// (cg_ships.c has the same list)
@@ -202,6 +204,8 @@ void G_ShipsClear( void ) {
 	memset( sharks, 0, sizeof( sharks ) );
 	memset( lands, 0, sizeof( lands ) );
 	numGuns = numRopes = 0;
+	liveSince = 0;
+	things = qfalse;
 	nextLand = LAND_CAVE;
 	bg_land = 0;
 	sea = NULL;
@@ -419,37 +423,6 @@ void G_ShipsInit( void ) {
 			trap_LinkEntity( ships[i].gate );
 		}
 	}
-}
-
-// a new version during a match (g_live.c)
-void G_ShipsSave( void (*put)( const char *text ) ) {
-	int		i;
-
-	for ( i = 0 ; i < 2 ; i++ ) {
-		put( va( "broken %i %i %i\n", i, bg_ships[i].state == SHIP_AFLOAT ? (int)( ships[i].broken * 1000 ) : 0, ships[i].name ) );
-	}
-}
-
-void G_ShipsLoad( int ship, int broken, const char *name ) {
-	ship_t	*s = &ships[ship & 1];
-	int		n = atoi( name );
-	vec3_t	at;
-
-	if ( !s->hull || broken < 0 || broken > 999 || n < 0 || n >= NUM_NAMES ) {
-		return;
-	}
-	s->broken = broken * 0.001f;
-	s->name = n;
-	s->hull->s.otherEntityNum2 = n;
-	s->warned = s->broken > 0.75f ? 2 : s->broken > 0.4f;
-	s->sunk = s->deep = Along( s->broken, deepAt );
-	VectorSet( at, 0, 0, -s->sunk );
-	VectorCopy( at, s->hull->r.currentOrigin );
-	VectorCopy( at, bg_ships[ship & 1].org );
-	SetHull( s, TR_STATIONARY, at, vec3_origin, 0 );
-	s->hull->s.pos.trTime = 0;
-	VectorSet( s->flood->r.currentOrigin, 0, 0, Along( s->broken, floodAt ) - s->sunk );
-	trap_LinkEntity( s->hull );
 }
 
 // ------------------------------------------------------------ hurting them
@@ -1367,13 +1340,14 @@ gentity_t *G_ShipSpawnOn( const vec3_t at, int ship, const char *classname, int 
 	return ent;
 }
 
+static void CarryAll( int ship );
+
 static void RunShip( int ship ) {
 	ship_t		*s = &ships[ship];
 	bgShip_t	*bs = &bg_ships[ship];
 	vec3_t		at, delta, base;
 	float		speed, inside, was, t;
 	int			i, msec, age = level.time - s->since;
-	gentity_t	*ent;
 
 	// where it got to since the last time (a new course starts from there, however long that was)
 	BG_EvaluateTrajectory( &s->hull->s.pos, level.time, at );
@@ -1482,6 +1456,16 @@ static void RunShip( int ship ) {
 
 	// everything else
 	RunBrig( ship );
+	CarryAll( ship );
+}
+
+// everything that lies on a ship goes with it. What lies there and doesn't belong to it yet does from now on
+static void CarryAll( int ship ) {
+	ship_t		*s = &ships[ship];
+	bgShip_t	*bs = &bg_ships[ship];
+	int			i;
+	gentity_t	*ent;
+
 	for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
 		if ( !ent->inuse ) {
 			continue;
@@ -1597,7 +1581,6 @@ static void FindThings( void ) {
 }
 
 static void RunIsle( void ) {
-	static qboolean	things;
 	ship_t			*s = &ships[2];
 	gentity_t		*ent;
 	vec3_t			at;
@@ -1768,6 +1751,274 @@ qboolean G_ShipsSpotOk( gentity_t *spot, int team ) {
 	return qtrue;
 }
 
+// ------------------------------------------------------------ a new version during a match
+
+/*
+The map starts again, with the ships whole and side by side, and then everything has to be where it was:
+which ship is there and how deep it lies, the land and how long the ship stays, what the kraken is doing.
+(g_live.c, see LIVE_STATE there.) Times are saved as "so long ago", all places of things as where they
+are on a ship that isn't sunk at all, and on an island that's where it was made.
+*/
+#define LIVE_WAITS		8000	// ms until nobody is expected back any more
+
+qboolean G_LiveWaits( void ) {
+	return liveSince && level.time - liveSince < LIVE_WAITS;
+}
+
+int G_StateInt( char **p ) {
+	return atoi( COM_Parse( p ) );
+}
+
+void G_StateVec( char **p, vec3_t v ) {
+	int		i;
+
+	for ( i = 0 ; i < 3 ; i++ ) {
+		v[i] = atof( COM_Parse( p ) );
+	}
+}
+
+static void PutCourse( livePut_t put, const trajectory_t *tr ) {
+	put( va( " %i %i %i %f %f %f %f %f %f", tr->trType, level.time - tr->trTime, tr->trDuration, tr->trBase[0], tr->trBase[1], tr->trBase[2],
+		tr->trDelta[0], tr->trDelta[1], tr->trDelta[2] ) );
+}
+
+static void GetCourse( char **p, trajectory_t *tr ) {
+	tr->trType = G_StateInt( p );
+	if ( tr->trType < 0 || tr->trType > TR_COURSE ) {
+		tr->trType = TR_STATIONARY;
+	}
+	tr->trTime = level.time - G_StateInt( p );
+	tr->trDuration = G_StateInt( p );
+	G_StateVec( p, tr->trBase );
+	G_StateVec( p, tr->trDelta );
+}
+
+void G_StateSave( livePut_t put ) {
+	int		i, k, holes;
+	ship_t	*s;
+
+	if ( !ships[0].hull || !ships[1].hull || !ships[2].hull || !sea ) {
+		return;
+	}
+	for ( i = 0 ; i < 2 ; i++ ) {
+		s = &ships[i];
+		for ( k = holes = 0 ; k < 4 ; k++ ) {
+			if ( s->panel[k] && !s->panel[k]->r.contents ) {
+				holes |= 1 << k;
+			}
+		}
+		put( va( "ship %i %i %i %i %f %f %f %i %i %i %i %f", i, bg_ships[i].state, level.time - s->since, s->name, s->broken, s->sunk, s->deep,
+			s->eaten, s->warned, s->nextCrew - level.time, holes, s->flood->r.currentOrigin[2] ) );
+		PutCourse( put, &s->hull->s.pos );
+		PutCourse( put, &s->hull->s.apos );
+		put( "\n" );
+		for ( k = 0 ; k < level.maxclients ; k++ ) {
+			if ( s->by[k] ) {
+				put( va( "shipby %i %i %f\n", i, k, s->by[k] ) );
+			}
+		}
+	}
+	put( "sea" );
+	PutCourse( put, &sea->s.apos );
+	put( "\n" );
+	s = &ships[2];
+	put( va( "isle %i %i %i %i %i %i %i", isle, bg_ships[2].state, level.time - isleSince, bg_land, nextLand, s->warned, s->hull->s.time2 - level.time ) );
+	PutCourse( put, &s->hull->s.pos );
+	put( "\n" );
+	G_KrakenSave( put );
+	G_BoardersSave( put );
+	G_DeckSave( put );
+}
+
+// an item in the numbers of the map
+void G_StateHome( const gentity_t *ent, vec3_t out ) {
+	if ( !ent->ship ) {
+		VectorCopy( ent->s.origin, out );
+		return;
+	}
+	VectorCopy( ent->shipOffset, out );
+	if ( ent->ship == 3 ) {
+		out[1] += ent->land * LAND_APART;
+	}
+}
+
+qboolean G_StateAway( const gentity_t *ent ) {
+	return ent->shipHidden;
+}
+
+qboolean G_StateHas( const gentity_t *ent ) {
+	return ( ent->flags & FL_DROPPED_ITEM ) && ent->item->giType == IT_WEAPON && ent->item->giTag == WP_MAP;
+}
+
+gentity_t *G_StateUnder( gentity_t *ent, vec3_t origin ) {
+	gclient_t	*cl = ent->client;
+	int			ship;
+
+	if ( cl->cannon ) {
+		GunStand( cl->cannon, origin );
+		origin[2] += 2;
+	}
+	if ( isle != ISLE_NONE && BG_OnIsle( origin ) && BG_ShipAt( origin, 0 ) < 0 ) {
+		return ships[2].hull;
+	}
+	ship = BG_ShipAt( origin, 0 );
+	return ship < 0 ? NULL : ships[ship].hull;
+}
+
+/*
+The items have just fallen to the ground, with the ships where they were made. Now is the moment to
+find out what belongs where, before anything moves
+*/
+void G_StateBegin( void ) {
+	int		i;
+
+	if ( !ships[0].hull || !ships[1].hull || !ships[2].hull || !sea ) {
+		return;
+	}
+	liveSince = level.time;
+	FindThings();
+	CarryAll( 0 );
+	CarryAll( 1 );
+	for ( i = LANDS - 1 ; i >= 0 ; i-- ) {
+		if ( lands[i] ) {
+			TakeLand( i );
+			HideIsle();
+		}
+	}
+	ships[2].since = 1;
+	things = qfalse;
+}
+
+static void ShipBack( char **p ) {
+	int		ship = G_StateInt( p ) & 1, state = G_StateInt( p ), age = G_StateInt( p ), i, holes;
+	ship_t	*s = &ships[ship];
+
+	if ( state < 0 || state > SHIP_COMING ) {
+		state = SHIP_AFLOAT;
+	}
+	SetState( ship, state );
+	s->since = level.time - age;
+	i = G_StateInt( p );
+	s->name = i < 0 || i >= NUM_NAMES ? 0 : i;
+	s->hull->s.otherEntityNum2 = s->name;
+	s->broken = atof( COM_Parse( p ) );
+	s->sunk = atof( COM_Parse( p ) );
+	s->deep = atof( COM_Parse( p ) );
+	s->eaten = G_StateInt( p );
+	s->warned = G_StateInt( p );
+	s->nextCrew = level.time + G_StateInt( p );
+	holes = G_StateInt( p );
+	for ( i = 0 ; i < 4 ; i++ ) {
+		if ( s->panel[i] && ( holes & ( 1 << i ) ) ) {
+			s->panel[i]->r.contents = 0;
+			s->panel[i]->r.svFlags |= SVF_NOCLIENT;
+			trap_LinkEntity( s->panel[i] );
+		}
+	}
+	VectorSet( s->flood->r.currentOrigin, 0, 0, atof( COM_Parse( p ) ) );
+	VectorCopy( s->flood->r.currentOrigin, s->flood->s.pos.trBase );
+	bg_ships[ship].flood = state == SHIP_COMING ? -9999 : s->flood->r.currentOrigin[2];
+	GetCourse( p, &s->hull->s.pos );
+	GetCourse( p, &s->hull->s.apos );
+	BG_EvaluateTrajectory( &s->hull->s.pos, level.time, s->hull->r.currentOrigin );
+	VectorCopy( s->hull->r.currentOrigin, bg_ships[ship].org );
+	trap_LinkEntity( s->hull );
+	if ( state == SHIP_LOST || state == SHIP_COMING ) {
+		HideThings( ship, qtrue );
+	}
+	CarryAll( ship );
+}
+
+static void IsleBack( char **p ) {
+	int			phase = G_StateInt( p ), state = G_StateInt( p ), age = G_StateInt( p ), land = G_StateInt( p ), next = G_StateInt( p ), i;
+	ship_t		*s = &ships[2];
+	gentity_t	*ent;
+
+	nextLand = next < 0 || next >= LANDS ? 0 : next;
+	if ( land < 0 || land >= LANDS || !lands[land] || phase <= ISLE_NONE || phase > ISLE_LEFT ) {
+		isleSince = level.time - age;
+		for ( i = 0 ; i < 11 ; i++ ) {
+			COM_Parse( p );		// (the rest of the line)
+		}
+		return;
+	}
+	TakeLand( land );
+	IsleState( phase, state );
+	isleSince = level.time - age;
+	s->warned = G_StateInt( p );
+	s->hull->s.time2 = level.time + G_StateInt( p );
+	GetCourse( p, &s->hull->s.pos );
+	BG_EvaluateTrajectory( &s->hull->s.pos, level.time, s->hull->r.currentOrigin );
+	VectorCopy( s->hull->r.currentOrigin, bg_ships[2].org );
+	bg_ships[2].flood = -9999;
+	trap_LinkEntity( s->hull );
+	things = fabs( bg_ships[2].org[1] + ISLE_Y ) < ISLE_FAR;
+	if ( things ) {
+		HideThings( 2, qfalse );
+	}
+	for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
+		if ( ent->inuse && ent->ship == 3 && ent->land == bg_land && ent != s->hull ) {
+			Carry( ent, s );
+		}
+	}
+}
+
+qboolean G_StateLine( const char *token, char **p ) {
+	int		i, k;
+
+	if ( !ships[0].hull || !ships[1].hull || !ships[2].hull || !sea ) {
+		return qfalse;
+	}
+	if ( !strcmp( token, "ship" ) ) {
+		ShipBack( p );
+	} else if ( !strcmp( token, "shipby" ) ) {
+		i = G_StateInt( p ) & 1;
+		k = G_StateInt( p ) & ( MAX_CLIENTS - 1 );
+		ships[i].by[k] = atof( COM_Parse( p ) );
+	} else if ( !strcmp( token, "sea" ) ) {
+		GetCourse( p, &sea->s.apos );
+	} else if ( !strcmp( token, "isle" ) ) {
+		IsleBack( p );
+	} else {
+		return G_KrakenLine( token, p ) || G_BoardersLine( token, p ) || G_DeckLine( token, p );
+	}
+	return qtrue;
+}
+
+void G_StateEnd( void ) {
+	vec3_t	v;
+
+	if ( sea ) {
+		BG_EvaluateTrajectoryDelta( &sea->s.apos, level.time, v );
+		bg_sailing = v[1] / SAIL_SPEED;
+	}
+	G_KrakenLoaded();
+}
+
+// a match that was saved by a version that only knew how broken the ships are
+void G_ShipsLoad( int ship, int broken, const char *name ) {
+	ship_t	*s = &ships[ship & 1];
+	int		n = atoi( name );
+	vec3_t	at;
+
+	if ( !s->hull || broken < 0 || broken > 999 || n < 0 || n >= NUM_NAMES ) {
+		return;
+	}
+	s->broken = broken * 0.001f;
+	s->name = n;
+	s->hull->s.otherEntityNum2 = n;
+	s->warned = s->broken > 0.75f ? 2 : s->broken > 0.4f;
+	s->sunk = s->deep = Along( s->broken, deepAt );
+	VectorSet( at, 0, 0, -s->sunk );
+	VectorCopy( at, s->hull->r.currentOrigin );
+	VectorCopy( at, bg_ships[ship & 1].org );
+	SetHull( s, TR_STATIONARY, at, vec3_origin, 0 );
+	s->hull->s.pos.trTime = 0;
+	VectorSet( s->flood->r.currentOrigin, 0, 0, Along( s->broken, floodAt ) - s->sunk );
+	trap_LinkEntity( s->hull );
+	CarryAll( ship & 1 );
+}
+
 // ------------------------------------------------------------ for tests
 
 qboolean G_ShipsCommand( const char *cmd ) {
@@ -1869,6 +2120,19 @@ qboolean G_ShipsCommand( const char *cmd ) {
 			}
 			line[x] = 0;
 			G_Printf( "WALK %i %i %i %s\n", i, atoi( s ), y, line );
+		}
+		return qtrue;
+	}
+	if ( !Q_stricmp( cmd, "shipitems" ) ) {		// how high over its ship each thing lies, and is it there?
+		gentity_t	*ent;
+
+		for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
+			if ( ent->inuse && ( ( ent->s.eType == ET_ITEM && ent->item ) || ent->s.eType == ET_BREAKABLE ) ) {
+				G_StateHome( ent, v );
+				G_Printf( "THING %s %s ship %i land %i home %i %i %i over %i there %i back %i\n", ent->classname, ( ent->flags & FL_DROPPED_ITEM ) ? "dropped" : "", ent->ship, ent->land,
+					(int)v[0], (int)v[1], (int)v[2], ent->ship ? (int)( ent->r.currentOrigin[2] - bg_ships[ent->ship - 1].org[2] ) : 0,
+					ent->r.contents != 0, ent->nextthink > 0 ? ( ent->nextthink - level.time ) / 1000 : -1 );
+			}
 		}
 		return qtrue;
 	}

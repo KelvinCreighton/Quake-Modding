@@ -32,6 +32,15 @@ typedef struct {
 	int			teamState[7];
 } livePlayer_t;
 
+/*
+A mod where more goes on than doors and items (broadside: the ships, the island, the kraken) defines
+LIVE_STATE and has the G_State functions (its g_local.h). The lines of G_StateSave come first in the world, so that everything else
+is put into a world that's as it was.
+*/
+#ifndef LIVE_STATE
+#define G_StateHome( ent, out )		VectorCopy( ( ent )->s.origin, out )
+#endif
+
 extern vec3_t	playerMins, playerMaxs;
 
 static livePlayer_t	livePlayers[MAX_CLIENTS];
@@ -137,6 +146,10 @@ static void Live_SavePlayer( int num ) {
 	stats[STAT_ROPE] = 0;
 	stats[STAT_MIRV_ACTIVE] = 0;
 	stats[STAT_CLIENTS_READY] = 0;
+#ifdef LIVE_STATE
+	stats[STAT_HELD] = 0;		// (nothing has got them any more)
+	stats[STAT_LINE] = 0;
+#endif
 
 	team[0] = cl->pers.teamState.captures;
 	team[1] = cl->pers.teamState.basedefense;
@@ -154,6 +167,15 @@ static void Live_SavePlayer( int num ) {
 			VectorSubtract( origin, g_entities[ps->groundEntityNum].r.currentOrigin, origin );
 		}
 	}
+#ifdef LIVE_STATE
+	if ( mover < 0 ) {
+		gentity_t	*under = G_StateUnder( ent, origin );
+
+		if ( under && ( mover = Live_MoverNumber( under ) ) >= 0 ) {
+			VectorSubtract( origin, under->r.currentOrigin, origin );
+		}
+	}
+#endif
 
 	Live_Put( va( "player %i %i %i", num, ent->health, mover ) );
 	Live_PutVec( origin );
@@ -186,6 +208,7 @@ void G_LiveSwitch( void ) {
 	int			i, n, players;
 	gentity_t	*ent;
 	char		map[MAX_QPATH], arg[16];
+	vec3_t		home;
 
 	if ( level.intermissiontime || level.intermissionQueued ) {
 		G_Printf( "LIVE busy: the match just ended\n" );
@@ -211,6 +234,9 @@ void G_LiveSwitch( void ) {
 #ifdef MOVER_AXLE
 	Live_Put( G_ClockSave() );
 #endif
+#ifdef LIVE_STATE
+	G_StateSave( Live_Put );
+#endif
 	n = 0;
 	for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
 		if ( Live_IsMover( ent ) ) {
@@ -218,13 +244,19 @@ void G_LiveSwitch( void ) {
 				ent->s.pos.trType, level.time - ent->s.pos.trTime, level.time - ent->s.apos.trTime,
 				ent->nextthink > 0 ? ent->nextthink - level.time : 0 ) );
 		} else if ( ent->inuse && ent->s.eType == ET_ITEM && ent->item && !ent->freeAfterEvent ) {
+#ifdef LIVE_STATE
+			if ( G_StateHas( ent ) ) {
+				continue;
+			}
+#endif
 			if ( ent->flags & FL_DROPPED_ITEM ) {
 				Live_Put( va( "dropped %s %i %i", ent->item->classname, ent->count, ent->nextthink - level.time ) );
 				Live_PutVec( ent->r.currentOrigin );
 			} else {
 				Live_Put( va( "item %s %i %i", ent->item->classname, ( ent->s.eFlags & EF_NODRAW ) != 0,
 					ent->nextthink > 0 ? ent->nextthink - level.time : -1 ) );
-				Live_PutVec( ent->s.origin );
+				G_StateHome( ent, home );
+				Live_PutVec( home );
 			}
 			Live_Put( "\n" );
 		}
@@ -379,12 +411,21 @@ void G_LiveLoad( void ) {
 static void Live_Item( char *name, qboolean hidden, int left, vec3_t origin ) {
 	int			i, j;
 	gentity_t	*ent;
+	vec3_t		home;
 
 	for ( i = MAX_CLIENTS, ent = g_entities + i ; i < level.num_entities ; i++, ent++ ) {
-		if ( !ent->inuse || ent->s.eType != ET_ITEM || !ent->item || ( ent->flags & FL_DROPPED_ITEM )
-			|| Distance( ent->s.origin, origin ) > 1 ) {
+		if ( !ent->inuse || ent->s.eType != ET_ITEM || !ent->item || ( ent->flags & FL_DROPPED_ITEM ) ) {
 			continue;
 		}
+		G_StateHome( ent, home );
+		if ( Distance( home, origin ) > 1 ) {
+			continue;
+		}
+#ifdef LIVE_STATE
+		if ( G_StateAway( ent ) ) {
+			return;
+		}
+#endif
 		if ( ent->numSpotGuns ) {		// this spot takes turns: same gun as before
 			for ( j = 0 ; j < ent->numSpotGuns ; j++ ) {
 				if ( !strcmp( ent->spotGuns[j]->classname, name ) ) {
@@ -436,11 +477,19 @@ void G_LiveWorld( void ) {
 	}
 	shift = 0;
 	memset( placed, 0, sizeof( placed ) );
+#ifdef LIVE_STATE
+	G_StateBegin();
+#endif
 	while ( 1 ) {
 		token = COM_Parse( &liveWorld );
 		if ( !token[0] || !strcmp( token, "end" ) ) {
 			break;
 		}
+#ifdef LIVE_STATE
+		if ( G_StateLine( token, &liveWorld ) ) {
+			continue;
+		}
+#endif
 		if ( !strcmp( token, "item" ) ) {
 			Q_strncpyz( name, COM_Parse( &liveWorld ), sizeof( name ) );
 			a = Live_Int( &liveWorld );
@@ -519,6 +568,9 @@ void G_LiveWorld( void ) {
 		}
 	}
 	liveWorld = NULL;
+#ifdef LIVE_STATE
+	G_StateEnd();
+#endif
 	CalculateRanks();
 }
 
