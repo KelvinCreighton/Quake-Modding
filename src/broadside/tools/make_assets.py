@@ -1319,3 +1319,39 @@ three_ = [skull((x_, y_, -8.4), .85) for x_, y_ in ((5.5, 0), (-4, 5.2), (-4, -5
 md3("ammo_curse", [(S("oldbone"), join(*[m_ for b__, _ in three_ for m_ in b__])), (S("cursefire"), join(*[m_ for _, e__ in three_ for m_ in e__], blob((-1, 0, -7.5), (3.4, 3.4, 5), 9)))])
 pearls_ = [blob((x_, y_, z_), (3.9, 3.9, 3.9), 12) for x_, y_, z_ in ((5, 0, -7.4), (-3, 4.6, -7.4), (-3, -4.6, -7.4), (-.4, 0, -1.2))]
 md3("ammo_storm", [(S("seafire"), join(*pearls_)), (S("gold"), join(lathe([(.01, -12.6), (8, -12.6), (10.5, -8.6), (9.8, -8.4), (7.4, -11.8), (.01, -11.8)], 14), hoop(10, -8.4, 1.1, .8, 14)))])
+# ------------------------------------------------------------ the island, from close by
+many_ = lambda *k_: sum(clouds(256, 256, s_) * w_ for s_, w_ in k_) / sum(w_ for _, w_ in k_)
+norm_ = lambda a_: (a_ - a_.min()) / (a_.max() - a_.min())
+base_ = norm_(many_((60, 1), (24, .8), (9, .5), (3, .3)))
+crack_ = 1 - (1 - np.clip(np.abs(clouds(256, 256, 40) - .5) * 60, 0, 1)) * np.clip(clouds(256, 256, 22) * 4 - 2.1, 0, 1)     # (they begin and end somewhere)
+chip_ = norm_(np.roll(base_, (1, 2), (0, 1)) - base_)                       # light from above on what's rough
+moss_ = np.clip(clouds(256, 256, 26) * 4 - 2.4, 0, 1) * (.5 + .5 * clouds(256, 256, 3))
+tga("i_rock", mix(mix(C(.25, .23, .22), C(.60, .55, .49), base_), C(.26, .33, .15), moss_ * .6) * ((.55 + .45 * crack_) * (.55 + .9 * chip_))[..., None])
+blades_ = Image.new("L", (512, 512), 0); bd_ = ImageDraw.Draw(blades_)
+for x_, y_, l_, a_, v_ in zip(rng.uniform(0, 512, 5200), rng.uniform(0, 512, 5200), rng.uniform(7, 17, 5200), rng.uniform(-.9, .9, 5200), rng.uniform(60, 255, 5200)):
+    for ox_ in (-512, 0, 512):
+        for oy_ in (-512, 0, 512):
+            if -20 < x_ + ox_ < 532 and -20 < y_ + oy_ < 532:
+                bd_.line((x_ + ox_, y_ + oy_, x_ + ox_ + l_ * np.sin(a_), y_ + oy_ - l_ * np.cos(a_)), fill=int(v_), width=2)
+blades_ = np.asarray(blades_.resize((256, 256), Image.LANCZOS)) / 255
+tga("i_grass", mix(mix(C(.10, .17, .045), C(.36, .47, .14), blades_ * .75 + .25 * clouds(256, 256, 5)), C(.42, .40, .16), np.clip(clouds(256, 256, 40) * 2.2 - 1.1, 0, 1) * .45))
+y, x = np.mgrid[0:256, 0:256].astype(float)
+row_ = (y % 64) / 64
+straws_ = norm_(np.fft.irfft2(np.fft.rfft2(rng.normal(size=(256, 256))) * np.exp(-((np.fft.fftfreq(256)[:, None] * 26) ** 2 + (np.fft.rfftfreq(256)[None, :] * 1.6) ** 2) * 2), (256, 256)))
+tga("i_thatch", mix(C(.30, .21, .09), C(.84, .68, .36), straws_) * (.55 + .45 * np.clip(row_ * 3.2 + .35 * (straws_ - .5), 0, 1))[..., None])
+# a fire: eight pictures that follow each other
+y, x = np.mgrid[0:128, 0:64].astype(float)
+wild_ = np.concatenate([clouds(128, 64, 15), clouds(128, 64, 15)]) * 0 + np.tile(clouds(128, 64, 14) * .6 + clouds(128, 64, 7) * .4, (2, 1))
+for k_ in range(8):
+    n_ = np.roll(wild_, -16 * k_, 0)[:128]
+    up_ = 1 - y / 127
+    side_ = np.abs((x - 31.5) / 32 + (n_ - .5) * .75 * up_)
+    f_ = np.clip((1.02 - side_ / (.80 * (1 - up_) ** .75 + .04)) * 1.5, 0, 1) * np.clip(1.25 - up_ * 1.15 + (n_ - .5) * 1.5, 0, 1) * np.clip((1 - np.abs(x - 31.5) / 31.5) * 6, 0, 1) * np.clip(up_ * 14, 0, 1)
+    tga("i_flame%d" % (k_ + 1), np.stack([np.clip(f_ * 1.9, 0, 1), np.clip(f_ * 1.25 - .12, 0, 1) ** 1.3, np.clip(f_ * .9 - .35, 0, 1) ** 1.6], -1))
+# a bush
+leaves = []
+for q in range(13):
+    w, l, h = q * 2.4, 34 + 16 * np.sin(q * 5), 30 + 14 * np.sin(q * 3)
+    c, s = np.cos(w), np.sin(w)
+    leaves.append(sheet([[(c * l * u_ - s * o * 13, s * l * u_ + c * o * 13, -4 + h * 2.1 * u_ - h * 1.35 * u_ * u_ - abs(o) * 4 * u_) for u_ in (0, .33, .66, 1)] for o in (-1, 0, 1)]))
+md3("bush", [(S("isle_palm"), join(*leaves))])

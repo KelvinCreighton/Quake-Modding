@@ -26,6 +26,7 @@ Where they are and where it's wet: bg_ships.c. What you see and hear: cgame/cg_s
 #define ISLE_SLOWS		14000	// ms
 #define ISLE_WARNS		15000	// before the ship sails again
 #define ISLE_FAR		4600	// what lies on it isn't there yet
+#define ISLE_LAST		10000	// ms before the ship sails: nobody starts on the island any more
 #define ISLE_WAITS		5000	// ms from a ship that's gone until the other one sees land
 #define PUMPED			10		// so deep at most lies a ship at an island, or the piers would end above it
 #define SHIP_SCORE		2		// for whoever hurt it most
@@ -1674,7 +1675,7 @@ void G_ShipsFrame( void ) {
 	}
 	while ( ( spot = G_Find( spot, FOFS( classname ), "info_player_deathmatch" ) ) != NULL ) {
 		if ( !spot->ship ) {
-			spot->ship = 1 + ( spot->s.origin[0] > 0 );
+			spot->ship = spot->s.origin[1] < ISLE_Y + ISLE_LONG ? 3 : 1 + ( spot->s.origin[0] > 0 );
 			VectorCopy( spot->s.origin, spot->shipOffset );
 		}
 		VectorAdd( spot->shipOffset, bg_ships[spot->ship - 1].org, v );
@@ -1700,6 +1701,9 @@ qboolean G_ShipsSpotOk( gentity_t *spot, int team ) {
 	if ( ship < 0 ) {
 		return qtrue;
 	}
+	if ( ship == 2 ) {			// on the island, while there's time enough to do something there
+		return isle == ISLE_HERE && ships[2].hull->s.time2 - level.time > ISLE_LAST;
+	}
 	if ( bg_ships[ship].state != SHIP_AFLOAT || spot->s.origin[2] - 24 < ( spot->shipOffset[2] < SHIP_MAIN ? bg_ships[ship].flood + 4 : 2 ) ) {
 		return qfalse;
 	}
@@ -1718,6 +1722,17 @@ qboolean G_ShipsCommand( const char *cmd ) {
 	float		f[5];
 	gclient_t	*cl;
 
+	if ( !Q_stricmp( cmd, "shipspots" ) ) {		// where would you start, 1000 times
+		int		n[4];
+		vec3_t	a;
+
+		memset( n, 0, sizeof( n ) );
+		for ( i = 0 ; i < 1000 ; i++ ) {
+			n[SelectSpawnPoint( level.clients[0].ps.origin, v, a, qfalse )->ship & 3]++;
+		}
+		G_Printf( "SPOTS isle %i left %i: black %i red %i island %i\n", isle, isle == ISLE_HERE ? ships[2].hull->s.time2 - level.time : 0, n[1], n[2], n[3] );
+		return qtrue;
+	}
 	if ( !Q_stricmp( cmd, "shipput" ) ) {		// player x y z yaw pitch
 		trap_Argv( 1, s, sizeof( s ) );
 		i = atoi( s ) & ( MAX_CLIENTS - 1 );
@@ -1755,11 +1770,28 @@ qboolean G_ShipsCommand( const char *cmd ) {
 		int		x, y;
 		char	line[64];
 
-		trap_Argv( 1, s, sizeof( s ) );
-		i = atoi( s ) & 1;
-		trap_Argv( 2, s, sizeof( s ) );
 		VectorSet( mins, -15, -15, -24 );
 		VectorSet( maxs, 15, 15, 32 );
+		trap_Argv( 1, s, sizeof( s ) );
+		if ( atoi( s ) == 2 ) {			// the island: how high your feet are, and / = too steep
+			char	row[400];
+
+			for ( y = -1920 ; y <= 1920 ; y += 24 ) {
+				row[0] = 0;
+				for ( x = -1248 ; x <= 1248 ; x += 24 ) {
+					VectorSet( from, x + bg_ships[2].org[0], y + ISLE_Y + bg_ships[2].org[1], 900 );
+					VectorCopy( from, to );
+					to[2] = -200;
+					trap_Trace( &tr, from, mins, maxs, to, ENTITYNUM_NONE, MASK_PLAYERSOLID );
+					i = ( tr.endpos[2] - 24 + 200 ) / 4;
+					Q_strcat( row, sizeof( row ), va( "%c%c%c", 'A' + i / 26, 'A' + i % 26, tr.plane.normal[2] < 0.7f ? '/' : '.' ) );
+				}
+				G_Printf( "IWALK %i %s\n", y, row );
+			}
+			return qtrue;
+		}
+		i = atoi( s ) & 1;
+		trap_Argv( 2, s, sizeof( s ) );
 		for ( y = -1062 ; y <= 1098 ; y += 12 ) {
 			for ( x = 0 ; x < 49 ; x++ ) {
 				VectorSet( from, ( i ? SHIP_GAP : -SHIP_GAP ) + ( x - 24 ) * 12, y + bg_ships[i].org[1], atof( s ) + bg_ships[i].org[2] + 25 );

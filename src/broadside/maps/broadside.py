@@ -13,6 +13,7 @@ are; a piece of sea that fits in there ("flood") moves up and down inside them.
 """
 import math
 import os
+import random
 import re
 import shutil
 import sys
@@ -267,6 +268,20 @@ def prism_x(x1, x2, pts, tex, scale=.5):
         if n[0] * (a1 - cy) + n[1] * (b1 - cz) < 0:
             n = (-n[0], -n[1])
         f.append(face((x1, a1, b1), (0, n[0] / l, n[1] / l), tex, scale))
+    add(brush(f))
+
+
+def prism_y(y1, y2, pts, tex, scale=.5):
+    """A shape in x, z with a thickness in y"""
+    y1, y2 = sorted((y1, y2))
+    cx, cz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    f = [face((cx, y1, cz), (0, -1, 0), tex, scale), face((cx, y2, cz), (0, 1, 0), tex, scale)]
+    for (a1, b1), (a2, b2) in zip(pts, pts[1:] + pts[:1]):
+        n = (b2 - b1, a1 - a2)
+        l = math.hypot(*n)
+        if n[0] * (a1 - cx) + n[1] * (b1 - cz) < 0:
+            n = (-n[0], -n[1])
+        f.append(face((a1, y1, b1), (n[0] / l, 0, n[1] / l), tex, scale))
     add(brush(f))
 
 
@@ -797,13 +812,24 @@ BIG = 1.35                                                      # (what lies on 
 EDGE = 1220                                                     # the ends of the piers, at the rail (ISLE_X)
 
 
+LEVEL = ((0, 900, 110, 330, 195), (0, -1000, 190, 480, 150), (20, 1340, 140, 400, 88), (0, 170, 190, 330, 55))     # places to stand and fight: x, y, flat so far, as it was from there on, height
+
+
 def ground(x, y):
     """How high the island is there"""
+    z = wild(x, y)
+    for cx, cy, near, far, high in LEVEL:
+        k = min(1, max(0, (math.hypot(x - cx, y - cy) - near) / (far - near)))
+        z = high + (z - high) * k * k * (3 - 2 * k)
+    return z
+
+
+def wild(x, y):
     r = math.hypot(x / WIDE, y / LONG) * (1 + .05 * math.sin(3 * math.atan2(y, abs(x) + 1) + 1))
     z = 55 if r < .62 else 55 - 125 * (r - .62) / .38 if r < 1 else -70 - 2200 * (r - 1)      # a beach, and then it drops
     hill = lambda hy, h, w: h * math.exp(-(x * x + (y - hy) ** 2) / w ** 2)
     if r < 1:
-        z += (hill(1026, 250, 380) + hill(-1066, 140, 340) + 9 * math.sin(x / 90) * math.cos(y / 110)) * min(1, (1 - r) * 4)
+        z += (hill(900, 145, 390) + hill(-1000, 100, 380) + 9 * math.sin(x / 90) * math.cos(y / 110)) * min(1, (1 - r) * 4)
     return z
 
 
@@ -833,12 +859,12 @@ for i in range(-10, 10):
             a, b, c = ((ix + q[k][0], iy + q[k][1], z[k]) for k in t)
             n = unit(cross([b[k] - a[k] for k in range(3)], [c[k] - a[k] for k in range(3)]))
             rest = split([a, b, c], -330)[1]                    # (further down is the reef)
-            for tex, height in ((REEF, -100), (SAND, 34), (GRASS, 205), (ROCK, 9999)):    # (what grows there ends along a line of the same height)
+            for tex, height in ((REEF, -100), (SAND, 34), (GRASS, 172), (ROCK, 9999)):    # (what grows there ends along a line of the same height)
                 if not rest:
                     break
                 part, rest = split(rest, height)
                 if part:
-                    f = [face(a, n, tex, .5 if tex in (SAND, GRASS) else 1), face((a[0], a[1], -420), (0, 0, -1), CAULK)]
+                    f = [face(a, n, tex, .5), face((a[0], a[1], -420), (0, 0, -1), CAULK)]
                     mx, my = sum(p[0] for p in part) / len(part), sum(p[1] for p in part) / len(part)
                     for p1, p2 in zip(part, part[1:] + part[:1]):
                         m = (p2[1] - p1[1], p1[0] - p2[0])
@@ -873,7 +899,22 @@ for top, low in zip(reef, reef[1:]):
         j = (i + 1) % AROUND
         slab(top[i], top[j], low[i], REEF)
         slab(top[j], low[j], low[i], REEF)
-up = lambda x, y: ground(x, y)                                  # (what stands on it)
+def up(x, y):
+    """What you really stand on: the ground is made of triangles"""
+    i, j = math.floor(x / CELL), math.floor(y / CELL)
+    u, v = x / CELL - i, y / CELL - j
+    a, b, c, d = (ground((i + p) * CELL, (j + q) * CELL) for p, q in ((0, 0), (1, 0), (1, 1), (0, 1)))
+    if (i >= 0) == (j >= 0):
+        return a + (b - a) * u + (c - b) * v if u > v else a + (c - d) * u + (d - a) * v
+    return a + (b - a) * u + (d - a) * v if u + v < 1 else c + (d - c) * (1 - u) + (b - c) * (1 - v)
+
+
+for i in range(-8, 8):                                          # you must get up everywhere
+    for j in range(-15, 15):
+        x, y = (i + .3) * CELL, (j + .4) * CELL
+        lean = math.hypot(up(x + 9, y) - up(x, y), up(x, y + 9) - up(x, y)) / 9
+        if up(x, y) > -20 and lean > .9:
+            print("island: too steep at %d %d: %.2f" % (x, y, lean))
 TRIM = T + "trim_b"
 for s in (-1, 1):
     for y in PIERS:                                             # a pier for each opening in the rail, and stairs down from it
@@ -882,13 +923,26 @@ for s in (-1, 1):
         for x in (EDGE - 220, EDGE - 100):
             for d in (-38, 38):
                 rod((ix + s * x, yy + d, -700), (ix + s * x, yy + d, 230 if x > EDGE - 200 else 292), 8, 7, MAST)
-        n = 26
-        for k in range(n):
+        n, x0 = 26, EDGE - 240
+        for k in range(n):                                      # the steps, between two boards that carry them
             z = 246 - 8 * (k + 1)
-            box(ix + s * (EDGE - 240 - 14 * k), yy - 45, z - 8, ix + s * (EDGE - 240 - 14 * (k + 1) - 3), yy + 45, z, BEAM, DECK)
-        for d in (-42, 42):
-            rod((ix + s * (EDGE - 210), yy + d, 224), (ix + s * (EDGE - 580), yy + d, 8), 7, 7, BEAM, 4)
-        model("lantern", ix + s * (EDGE - 220), yy + 38, 300); light(ix + s * (EDGE - 230), yy, 300, 110)
+            box(ix + s * (x0 - 14 * k), yy - 45, z - 5, ix + s * (x0 - 14 * (k + 1) - 3), yy + 45, z, BEAM, DECK)
+        low = (x0 - 14 * n - 4, 246 - 8 * n)
+        for d in (-1, 1):
+            prism_y(yy + d * 45, yy + d * 51, [(ix + s * (x0 + 4), 249), (ix + s * (x0 + 4), 222), (ix + s * (low[0] + 22), low[1] - 34), (ix + s * low[0], low[1] - 34), (ix + s * low[0], low[1] + 5)], BEAM)
+            q = x0 - 14 * 13                                    # halfway: on two legs
+            rod((ix + s * q, yy + d * 40, up(s * q, y) - 40), (ix + s * q, yy + d * 40, 246 - 8 * 14 - 4), 7, 6, MAST)
+            q = low[0] - 6                                      # at the foot: a post with a light
+            rod((ix + s * q, yy + d * 58, up(s * q, y + d * 58) - 30), (ix + s * q, yy + d * 58, up(s * q, y + d * 58) + 74), 6, 5, MAST)
+        q = low[0] - 6
+        g = up(s * q, y + 58) + 74
+        box(ix + s * q - 4, yy + 54, g, ix + s * q + 4, yy + 62, g + 5, IRON); model("lantern", ix + s * q, yy + 58, g + 19); light(ix + s * q - s * 14, yy + 40, g + 14, 90)
+        for a, b in ((-38, 38), (38, -38)):                     # crosses between the legs
+            rod((ix + s * (EDGE - 100), yy + a, 60), (ix + s * (EDGE - 100), yy + b, 214), 4, 4, BEAM, 4)
+        for d in (-38, 38):
+            rod((ix + s * (EDGE - 218), yy + d, 214), (ix + s * (EDGE - 102), yy + d, 120), 4, 4, BEAM, 4)
+        box(ix + s * (EDGE - 240), yy - 45, 218, ix + s * (EDGE - 232), yy + 45, 230, BEAM); box(ix + s * (EDGE - 108), yy - 45, 218, ix + s * (EDGE - 92), yy + 45, 230, BEAM)
+        model("lantern", ix + s * (EDGE - 220), yy + 38, 305); light(ix + s * (EDGE - 230), yy, 300, 110)
 # a hut in the middle, open all round
 hx, hy, hz = ix, iy + 170, up(0, 170)
 for x in (-130, 130):
@@ -899,85 +953,225 @@ for s in (-1, 1):
     a, b = (s * 170, hz + 132), (0, hz + 215)
     l = math.hypot(b[0] - a[0], b[1] - a[1])
     n = (s * (b[1] - a[1]) / l, 0, abs(a[0]) / l)
-    add(brush([face((hx + a[0], hy, a[1]), n, STRAW), face((hx + a[0] - 8 * n[0], hy, a[1] - 8 * n[2]), (-n[0], 0, -n[2]), BEAM),
+    add(brush([face((hx + a[0], hy, a[1]), n, T + "i_thatch"), face((hx + a[0] - 8 * n[0], hy, a[1] - 8 * n[2]), (-n[0], 0, -n[2]), BEAM),
                face((hx, hy - 115, hz), (0, -1, 0), BEAM), face((hx, hy + 115, hz), (0, 1, 0), BEAM),
                face((hx + a[0], hy, a[1]), (s, 0, 0), BEAM), face((hx, hy, hz), (-s, 0, 0), BEAM)]))
 for x in (-130, 130):
     rod((hx + x, hy - 100, hz + 133), (hx + x, hy + 100, hz + 133), 6, 6, BEAM)
-box(hx - 60, hy - 24, hz - 20, hx + 60, hy + 24, hz + 26, WALL, MAST)
-light(hx, hy, hz + 100, 200)
-# a fire on the beach side, with logs round it
-fx, fy = ix, iy - 330
+box(hx - 146, hy - 104, hz - 24, hx + 146, hy + 104, hz + 9, BEAM, DECK)                 # a floor
+for x in (-1, 1):
+    for y in (-90, 90):                                         # what keeps the posts upright, and the roof on them
+        rod((hx + x * 128, hy + y, hz + 92), (hx + x * 88, hy + y, hz + 133), 4, 4, BEAM, 4)
+for y in (-90, 90):
+    rod((hx - 134, hy + y, hz + 132), (hx + 134, hy + y, hz + 132), 5, 5, BEAM); rod((hx, hy + y, hz + 132), (hx, hy + y, hz + 206), 5, 5, MAST)
+rod((hx, hy - 112, hz + 203), (hx, hy + 112, hz + 203), 5, 5, MAST)
+box(hx - 60, hy - 24, hz + 9, hx + 60, hy + 24, hz + 25, WALL, MAST)          # (low enough to walk over)
+for y in (-58, 58):
+    box(hx - 1, hy + y - 1, hz + 146, hx + 1, hy + y + 1, hz + 200, IRON); model("lantern", hx, hy + y, hz + 126); light(hx, hy + y, hz + 108, 120)
+taken = []                                                      # x, y, how wide, what: nothing may stand in something else
+
+
+def claim(x, y, r, what):
+    for a, b, q, other in taken:
+        if math.hypot(x - a, y - b) < r + q:
+            print("island: %s at %d %d stands in %s at %d %d" % (what, x, y, other, a, b))
+    taken.append((x, y, r, what))
+
+
+def flame(x, y, z, w, h):
+    for a, b in ((w, 0), (0, w)):
+        patch([[(x + a * k, y + b * k, z + h * t) for k in (-1, 0, 1)] for t in (1, .5, 0)], T + "i_flame")
+
+
+def board(ends, out, wide, thick, tex):
+    """A plank from here to there, half so wide and thick. out = where its flat side looks"""
+    a, b = ends
+    e = unit([b[i] - a[i] for i in range(3)])
+    n = unit([out[i] - dot(out, e) * e[i] for i in range(3)])
+    m = cross(e, n)
+    f = [face(a, tuple(-c for c in e), tex, .25), face(b, e, tex, .25)]
+    for v, d in ((n, thick), (m, wide)):
+        for q in (-1, 1):
+            f.append(face(tuple(a[i] + q * d * v[i] for i in range(3)), tuple(q * c for c in v), tex, .25))
+    add(brush(f))
+
+
+def stone(x, y, r, h, seed, lean=(.10, .42), top=.62, sink=60):
+    """A rock like a rock: eight sides that lean, and its edges knocked off"""
+    q = random.Random(seed)
+    cx, cy, g = ix + x, iy + y, up(x, y)
+    f = [face((cx, cy, g - sink), (0, 0, -1), CAULK), face((cx, cy, g + h), unit((q.uniform(-.2, .2), q.uniform(-.2, .2), 1)), ROCK, .5)]
+    for k in range(8):
+        w, d = (k + q.uniform(-.28, .28)) * math.pi / 4, r * q.uniform(.84, 1.08)
+        f.append(face((cx + d * math.cos(w), cy + d * math.sin(w), g), unit((math.cos(w), math.sin(w), q.uniform(*lean))), ROCK, .5))
+    for k in range(6):
+        w = (k + q.uniform(-.3, .3)) * math.pi / 3
+        f.append(face((cx + r * top * math.cos(w), cy + r * top * math.sin(w), g + h * q.uniform(.78, .95)), unit((math.cos(w), math.sin(w), q.uniform(.6, 1.1))), ROCK, .5))
+    add(brush(f))
+
+
+for s in (-1, 1):
+    for y in PIERS:
+        for x in range(560, 1220, 90):
+            taken.append((s * x, y, 62, "a pier"))
+for x in (-90, 0, 90):
+    taken.append((x, 170, 118, "the hut"))
+# a fire, with logs round it
+fx, fy, fz = ix, iy - 330, up(0, -330)
 for k in range(5):
     w = k * 2 * math.pi / 5
-    rod((fx + 22 * math.cos(w), fy + 22 * math.sin(w), up(0, -330) - 2), (fx + 3 * math.cos(w), fy + 3 * math.sin(w), up(0, -330) + 24), 4, 3, BEAM, 5)
+    rod((fx + 24 * math.cos(w), fy + 24 * math.sin(w), fz - 2), (fx + 3 * math.cos(w), fy + 3 * math.sin(w), fz + 26), 4, 3, BEAM, 5)
+for k in range(9):
+    w = k * 2 * math.pi / 9
+    stone(40 * math.cos(w), -330 + 40 * math.sin(w), 9, 11, k, sink=12)
+flame(fx, fy, fz + 2, 26, 78)
 for d in (-1, 1):
-    rod((fx + d * 84, fy - 50, up(84, -380) + 10), (fx + d * 84, fy + 50, up(84, -280) + 10), 12, 11, MAST, 8)
-light(fx, fy, up(0, -330) + 50, 260, "1 0.5 0.18")
-# what's left of a ship that came too close
-wx, wy = -120, -330
-for k in range(7):
-    y = iy + wy - 1130 + k * 62
-    w = 88 - abs(k - 3) * 9
+    rod((fx + d * 100, fy - 52, up(d * 100, -382) + 9), (fx + d * 100, fy + 52, up(d * 100, -278) + 9), 12, 11, MAST, 8)
+light(fx, fy, fz + 50, 330, "1 0.5 0.18")
+claim(0, -330, 112, "the fire")
+# what's left of a ship that came too close: it lies on the beach, open at the top. You can walk through it
+wx, y1, y2 = -455, -1500, -1050
+z1, z2 = up(wx, y1) + 4, up(wx, y2) + 4
+line = lambda y: z1 + (z2 - z1) * (y - y1) / (y2 - y1)
+rod((ix + wx, iy + y1 - 40, z1 - 6), (ix + wx, iy + y2 + 30, z2 - 2), 9, 8, BEAM, 6)
+RIBS = [(y1 + 25 + k * 57, (52, 78, 96, 104, 104, 94, 76, 50)[k]) for k in range(8)]
+bent = lambda s, w, z, k: [(ix + wx + s * w * a, z + b) for a, b in ((0, -6), (.62, 8), (.95, 48), (1.0, 104 - (0, 26, 8, 38, 14, 0, 32, 10)[(k + (s > 0) * 3) % 8]))]
+for k, (y, w) in enumerate(RIBS):
     for s in (-1, 1):
-        g = up(wx - 330, y - iy)
-        rod((ix + wx - 330 + s * 12, y, g - 30), (ix + wx - 330 + s * w, y, g + 34), 7, 6, BEAM, 5)
-        rod((ix + wx - 330 + s * w, y, g + 34), (ix + wx - 330 + s * (w - 8), y, g + 100 - 14 * (k % 3)), 6, 4, BEAM, 5)
-rod((ix + wx - 330, iy + wy - 1190, up(wx - 330, wy - 1190) - 6), (ix + wx - 330, iy + wy - 690, up(wx - 330, wy - 690) + 2), 11, 9, BEAM, 6)
-rod((ix + wx - 300, iy + wy - 900, up(wx - 300, wy - 900) - 20), (ix + wx - 210, iy + wy - 820, up(wx - 210, wy - 820) + 190), 11, 7, MAST, 8)
+        p = bent(s, w, line(y), k)
+        for q, (a, b) in enumerate(zip(p, p[1:])):
+            e = unit((b[0] - a[0], 0, b[1] - a[1]))
+            rod((a[0] - e[0] * 3, iy + y, a[1] - e[2] * 3), (b[0] + e[0] * 3, iy + y, b[1] + e[2] * 3), 6.5 - q, 6 - q, BEAM, 6)
+for s, gone in ((-1, (2, 9, 13, 14, 20)), (1, (3, 4, 5, 10, 11, 12, 17, 18, 19))):     # planks that are still on them
+    for k in range(7):
+        for m, (a, b) in enumerate(((.66, 13), (.84, 32), (.985, 56))):
+            if k * 3 + m not in gone:
+                (ya, wa), (yb, wb) = RIBS[k], RIBS[k + 1]
+                out = unit((s, 0, (-1.1, -.55, -.12)[m]))
+                board([(ix + wx + s * (w * a + 6), iy + yy, line(yy) + b) for yy, w in ((ya - 7 - 6 * (m == 1), wa), (yb + 7 + 9 * (m == 0), wb))], out, 11.5, 2.2, WALL)
+rod((ix + wx + 30, iy - 1130, line(-1130) - 20), (ix + wx + 150, iy - 1040, line(-1040) + 215), 11, 7, MAST, 8)                 # its mast
+rod((ix + wx + 64, iy - 1148, line(-1130) + 132), (ix + wx + 158, iy - 1004, line(-1040) + 118), 4, 4, MAST, 6)
+for y in range(-1490, -1040, 90):
+    taken.append((wx, y, 105, "the wreck"))
 # the idol on the small hill: whoever lived here liked skulls
-model("figurehead", ix, iy - 1080, up(0, -1080) + 62, 90, 2.6, (72, 130))
-model("treasure", ix + 60, iy - 975, up(60, -975) - 4, 40, 1)
-for x, y, a, k in ((430, 60, 20, 1.1), (-400, 240, 130, 1.25), (300, 330, 260, 1), (-280, -260, 60, 1.15), (250, -520, 190, 1.2), (-180, 480, 300, 1.1), (450, -760, 100, .95), (-470, -480, 200, 1),
-                   (380, 900, 10, 1), (-390, 850, 80, 1.1), (120, -1010, 150, .9), (-120, 1090, 230, .9), (480, -330, 280, .9),
-                   (-560, -170, 40, 1.1), (560, 420, 150, 1.15), (-300, 700, 200, 1), (300, 600, 330, 1.2), (330, -930, 70, 1.1), (-130, -640, 310, 1.05), (-600, 40, 250, .95), (150, 420, 110, 1.1), (-60, -1130, 20, .85)):
-    x, y = BIG * x, BIG * y
-    model("palm", ix + x, iy + y, up(x, y) - 8, a, k, (11, 200))
-for x, y, h, a in ((330, -940, 60, 0), (-250, 620, 70, 1), (240, 640, 58, 2), (-520, 130, 44, 3), (190, 960, 60, 4), (-150, 930, 52, 5), (560, -240, 54, 2), (-480, 640, 66, 3),
-                   (60, -1140, 48, 1), (430, 760, 56, 4), (-540, -330, 62, 0)):      # rocks
-    x, y = BIG * x, BIG * y
+gz = up(0, -1080)
+for w, z in ((112, 14), (98, 28), (86, 42)):
+    poly([(ix + w * math.cos((k + .5) * math.pi / 4), iy - 1080 + w * math.sin((k + .5) * math.pi / 4)) for k in range(8)], gz - 30, gz + z, ROCK, scale=.5)
+model("figurehead", ix, iy - 1080, gz + 42 + 84, 90, 2.6, (72, 130))
+claim(0, -1080, 112, "the idol")
+model("treasure", ix + 140, iy - 965, up(140, -965) - 3, 40, .8)
+claim(140, -965, 56, "gold")
+for s in (-1, 1):                                               # two torches
+    x, y = s * 185, -870
     g = up(x, y)
-    pts = [(ix + x + (h * .9 + 9 * math.sin(k * 2.7 + a)) * math.cos(k * math.pi / 3.5 + a), iy + y + (h * .8 + 8 * math.cos(k * 1.9 + a)) * math.sin(k * math.pi / 3.5 + a)) for k in range(7)]
-    poly(pts, g - 60, g + h * .55, ROCK, scale=1)
-    poly([(ix + x + (p - ix - x) * .66, iy + y + (q - iy - y) * .66) for p, q in pts], g + h * .55, g + h, ROCK, scale=1)
-# (what lies there belongs to it, g_ships.c)
-stuff = lambda name, x, y, h=0: ent(name, origin="%d %d %d" % (ix + x, iy + y, up(x, y) + 24 + h))
-ent("weapon_bfg", origin="%d %d %d" % (ix, iy - 864, up(0, -864) + 24), wait=30)      # Davy Jones' cannon, in front of the idol
-# what the two big guns shoot, all over the island
-for name, spots in (("ammo_bfg", ((54, -837), (-60, -960), (150, -1230), (-300, -950), (440, -790), (-560, -350), (250, -480), (-150, 300), (560, 260), (-400, 1010))),
-                    ("ammo_trident", ((-50, 1330), (110, 1385), (-330, 1330), (350, 1270), (-620, 720), (560, 880), (-60, 720), (170, 330), (-600, 180), (330, -620)))):
-    for x, y in spots:
-        stuff(name, x, y, 36)        # (they fall to the ground: some of it is steep)
-# and at the other end Neptune's trident, in a half circle of standing stones
-sx, sy = 20, 1385
+    rod((ix + x, iy + y, g - 20), (ix + x, iy + y, g + 84), 5, 4, MAST, 6); rod((ix + x, iy + y, g + 80), (ix + x, iy + y, g + 94), 5, 10, IRON, 8)
+    flame(ix + x, iy + y, g + 90, 15, 46); light(ix + x, iy + y, g + 112, 170, "1 0.5 0.18")
+    claim(x, y, 10, "a torch")
+# and at the other end five standing stones, in a half circle on a terrace
+sx, sy = 20, 1340
 for k in range(5):
     w = math.radians(k * 45)
-    x, y, h = sx + 128 * math.cos(w), sy + 118 * math.sin(w), (92, 124, 150, 118, 84)[k]
-    g = up(x, y)
-    for low, top, r in ((-40, .8, 23), (.8, 1, 17)):
-        pts = [(ix + x + r * math.cos(q * math.pi / 2.5 + k), iy + y + r * .8 * math.sin(q * math.pi / 2.5 + k)) for q in range(5)]
-        poly(pts, g + (low if low < 0 else h * low), g + h * top, ROCK, scale=1)
+    x, y, h = sx + 140 * math.cos(w), sy + 128 * math.sin(w), (92, 128, 158, 120, 84)[k]
+    stone(x, y, 27, h, 40 + k, (.02, .09), .7)
+    claim(x, y, 27, "a standing stone")
+PALMS = ((580, 90, 20, 1.1), (-540, 240, 130, 1.25), (405, 560, 260, 1), (-400, -330, 60, 1.15), (338, -660, 190, 1.2), (-170, 640, 300, 1.1), (540, -900, 100, .95), (-640, -640, 200, 1),
+         (440, 1150, 10, 1), (-440, 1130, 80, 1.1), (270, -1290, 150, .9), (-190, 1500, 230, .9), (650, -420, 280, .9),
+         (-690, -330, 40, 1.1), (620, 560, 150, 1.15), (-430, 860, 200, 1), (430, 800, 330, 1.2), (445, -1180, 70, 1.1), (-190, -760, 310, 1.05), (-690, 130, 250, .95), (215, 590, 110, 1.1), (-150, -1330, 20, .85),
+         (-620, 600, 180, 1.05), (560, 900, 240, .95), (-560, -860, 330, .9))
+for x, y, a, k in PALMS:
+    if up(x, y) < 8:
+        print("island: a palm in the sea at %d %d" % (x, y))
+    claim(x, y, 14, "a palm")
+    model("palm", ix + x, iy + y, up(x, y) - 8, a, k, (11, 200))
+ROCKS = ((560, -1210, 62, 60), (-345, 960, 70, 84), (345, 960, 66, 78), (-735, 260, 46, 46), (330, 1310, 58, 64), (-290, 1330, 54, 60), (800, -300, 56, 52), (-660, 890, 62, 62),
+         (90, -1500, 50, 50), (600, 1080, 56, 58), (-760, -450, 60, 60), (-300, -60, 50, 66), (330, -110, 52, 62), (-330, 520, 54, 70), (330, 440, 44, 56), (-300, -560, 52, 66), (250, -820, 48, 62), (-20, 720, 46, 54))
+for k, (x, y, r, h) in enumerate(ROCKS):
+    claim(x, y, r, "a rock")
+    stone(x, y, r, h, 100 + k)
+    w = k * 2.4                                                 # and a small one that fell off
+    x, y = x + (r + 14) * math.cos(w), y + (r + 14) * math.sin(w)
+    stone(x, y, r * .42, h * .36, 200 + k, sink=30)
+    taken.append((x, y, r * .42, "a small rock"))
+# ways: flat stones in the grass, from the piers to the hut and on to both ends
+q = random.Random(5)
+for a in (((560, -105), (400, -20), (185, 125)), ((560, 375), (400, 330), (190, 225)), ((-560, -105), (-400, -20), (-185, 125)), ((-560, 375), (-400, 330), (-190, 225)),
+          ((0, 40), (-70, -90), (-150, -260), (-130, -430), (0, -560), (0, -830)), ((0, 300), (70, 460), (90, 640), (30, 740), (0, 800)), ((0, 1000), (20, 1230))):
+    left = 0
+    for (x1, y1), (x2, y2) in zip(a, a[1:]):
+        l = math.hypot(x2 - x1, y2 - y1)
+        while left < l:
+            x, y = x1 + (x2 - x1) * left / l + q.uniform(-11, 11), y1 + (y2 - y1) * left / l + q.uniform(-11, 11)
+            g, w0, big = up(x, y), q.uniform(0, 1), q.uniform(17, 25)
+            n = unit((up(x - 20, y) - up(x + 20, y), up(x, y - 20) - up(x, y + 20), 40))
+            f = [face((ix + x, iy + y, g - 14), (0, 0, -1), CAULK), face((ix + x, iy + y, g + 2.5), n, ROCK, .35)]
+            for k in range(7):
+                w, d = w0 + k * 2 * math.pi / 7, big * q.uniform(.85, 1.1)
+                f.append(face((ix + x + d * math.cos(w), iy + y + d * math.sin(w), g), (math.cos(w), math.sin(w), 0), ROCK, .35))
+            add(brush(f))
+            taken.append((x, y, 14, "a way"))
+            left += q.uniform(50, 62)
+        left -= l
+# (what lies there belongs to it, g_ships.c)
+lying = []
+def stuff(name, x, y, h=0):
+    ent(name, origin="%d %d %d" % (ix + x, iy + y, up(x, y) + 24 + h))
+    if name != "item_armor_body":
+        lying.append((x, y, name))
+
+
+ent("weapon_bfg", origin="%d %d %d" % (ix, iy - 864, up(0, -864) + 24), wait=30)      # Davy Jones' cannon, in front of the idol
+# what the two big guns shoot, all over the island
+for name, spots in (("ammo_bfg", ((54, -837), (-60, -960), (150, -1230), (-300, -950), (440, -790), (-560, -350), (250, -480), (-150, 300), (470, 190), (-330, 1100))),
+                    ("ammo_trident", ((-50, 1330), (85, 1375), (-210, 1240), (400, 1220), (-620, 720), (480, 860), (-130, 760), (190, 340), (-600, 180), (330, -620)))):
+    for x, y in spots:
+        stuff(name, x, y, 36)        # (they fall to the ground: some of it is steep)
+# Neptune's trident, between the standing stones
 light(ix + sx, iy + sy, up(sx, sy) + 60, 200, "0.35 0.65 1")
-ent("weapon_trident", origin="%d %d %d" % (ix + sx, iy + sy, up(sx, sy) + 60), wait=30)
-for x, y in ((210, -330), (-430, -640), (400, 480), (-470, 930), (230, 1180), (-640, -90), (420, -1040), (-230, 700)):       # where the X of a treasure map can be
-    ent("info_treasure", origin="%d %d %d" % (ix + x, iy + y, up(x, y)), ship=2)
-stuff("item_armor_body", 0, 170, 28)                            # in the hut
-for args in (("item_health_mega", 0, 760), ("weapon_blunderbuss", 300, 170),
-             ("ammo_blunderbuss", -330, 60), ("weapon_harpoon", -300, -130), ("weapon_kegs", 260, -300), ("ammo_kegs", -200, 330), ("weapon_railgun", 90, 800), ("ammo_slugs", -70, 720),
-             ("ammo_bullets", 180, 30), ("ammo_bullets", -240, -760), ("item_health_large", 0, -430), ("item_health_large", -330, 560), ("item_health", 440, -140), ("item_health", 420, -110),
+ent("weapon_trident", origin="%d %d %d" % (ix + sx, iy + sy, up(sx, sy) + 24), wait=30)
+for x, y in ((250, -400), (-440, -730), (510, 520), (-500, 700), (190, 1190), (-560, 70), (400, -1040), (-200, 860)):       # where the X of a treasure map can be
+    ent("info_treasure", origin="%d %d %d" % (ix + x, iy + y, up(x, y)), ship=2); claim(x, y, 40, "an X")
+stuff("item_armor_body", 0, 170, 40)                            # in the hut
+for args in (("item_health_mega", 0, 667), ("weapon_blunderbuss", 300, 170),
+             ("ammo_blunderbuss", -330, 60), ("weapon_harpoon", -300, -130), ("weapon_kegs", 260, -300), ("ammo_kegs", -200, 330), ("weapon_railgun", 60, 700), ("ammo_slugs", -60, 640),
+             ("ammo_bullets", 180, 30), ("ammo_bullets", -270, -640), ("item_health_large", 0, -430), ("item_health_large", -330, 560), ("item_health", 415, -165), ("item_health", 440, -165),
              ("item_health", -440, 420), ("item_health", 150, -780), ("item_armor_combat", 330, -640), ("item_armor_shard", -30, 420), ("item_armor_shard", 0, 440), ("item_armor_shard", 30, 420),
              ("item_health", -470, -300), ("item_health", 500, 480), ("ammo_bullets", 430, 560), ("item_health_large", 480, -420)):
     stuff(args[0], BIG * args[1], BIG * args[2])
-for kind, x, y in (("crate", 210, 220), ("crate", -210, 130), ("barrel", -90, 300), ("red", 230, 90), ("barrel", 420, 330), ("crate", -420, -330), ("red", -260, -900), ("barrel", -400, -860), ("crate", 100, -480), ("barrel", 60, 960), ("crate", 470, -500), ("red", -500, 330), ("barrel", 330, 760), ("crate", -330, 690)):
-    x, y = BIG * x, BIG * y
+PILES = (("crate", 205, -15), ("crate", 168, -36), ("barrel", -216, 262), ("red", -250, 30), ("crate", 440, -225), ("barrel", 402, -238), ("crate", -545, -225), ("red", -505, -238), ("crate", 530, 256), ("red", 492, 262),
+         ("crate", -530, 500), ("barrel", -490, 506), ("barrel", 150, -480), ("crate", 180, -520), ("red", -260, -1090), ("barrel", 300, -1110), ("crate", -240, 960), ("red", 230, 880), ("barrel", -160, 1310), ("crate", -225, -1130), ("barrel", -230, -905))
+for kind, x, y in PILES:
     ent("misc_breakable", origin="%d %d %d" % (ix + x, iy + y, up(x, y) - 3), angle=(x + y) % 90, kind=kind, ship=2)
+    claim(x, y, 14, "a " + kind)
+for x, y in ((-90, -520), (215, -610), (-420, -560), (440, -700), (-430, 160), (440, 60), (-150, 400), (260, 330), (-440, 760), (300, 800), (120, 1060), (-170, 1130)):     # where you can start while the ship is here
+    ent("info_player_deathmatch", origin="%d %d %d" % (ix + x, iy + y, up(x, y) + 28), angle=int(math.degrees(math.atan2(170 - y, -x))) % 360)
+    lying.append((x, y, "a start"))
+for x, y, name in lying:
+    for a, b, r, other in taken:
+        if other != "a way" and math.hypot(x - a, y - b) < r + 20:
+            print("island: %s at %d %d lies in %s at %d %d" % (name, x, y, other, a, b))
+taken += [(x, y, 18, name) for x, y, name in lying]             # (no bush over it)
+q = random.Random(11)                                           # bushes: by the trees and the rocks, and along the edge of the grass
+bushes = 0
+spots = [(x, y, 70) for x, y, _, _ in PALMS] + [(x, y, r + 45) for x, y, r, _ in ROCKS] + [(730 * math.cos(k * .21), 1310 * math.sin(k * .21), 30) for k in range(30)]
+for x, y, r in spots * 2:
+    w = q.uniform(0, 6.3)
+    x, y = x + r * math.cos(w), y + r * math.sin(w)
+    if up(x, y) > 32 and all(math.hypot(x - a, y - b) > d + 26 for a, b, d, _ in taken) and bushes < 64:
+        model("bush", ix + x, iy + y, up(x, y) - 3, q.randrange(360), q.uniform(.8, 1.35))
+        taken.append((x, y, 18, "a bush"))
+        bushes += 1
 ent("func_ship", isle, ship=2, part="isle", targetname="ship2", _cs=1, _rs=1)
 into = world
 for i in range(-8, 9):                                          # places for the bots
     for j in range(-15, 16):
         x, y = i * 110, j * 110
-        if up(x, y) > -12:
+        if up(x, y) > -12 and not (abs(x) < 165 and 45 < y < 295):
             NODES.append("%d %d %d 2 0" % (ix + x, iy + y, up(x, y) + 26))
+for x in (-110, 0, 110):                                        # (in the hut)
+    for y in (96, 244):
+        NODES.append("%d %d %d 2 0" % (ix + x, iy + y, up(0, 170) + 9 + 26))
+for x, y in ((-175, 60), (0, 40), (175, 60), (-185, 170), (185, 170), (-175, 285), (0, 300), (175, 285)):
+    NODES.append("%d %d %d 2 0" % (ix + x, iy + y, up(x, y) + 26))
 for s in (-1, 1):
     for y in PIERS:
         for x, z in [(EDGE - 25, 246), (EDGE - 100, 246), (EDGE - 170, 246), (EDGE - 230, 246)] + [(EDGE - 240 - 14 * k, 246 - 8 * k) for k in range(4, 27, 4)]:

@@ -1118,7 +1118,7 @@ textures/broadside/i_sand
 
 textures/broadside/i_grass
 {
-	qer_editorimage textures/broadside/jungle.tga
+	qer_editorimage textures/broadside/i_grass.tga
 	q3map_nonPlanar
 	q3map_shadeAngle 100
 	q3map_lightmapSampleSize 32
@@ -1127,7 +1127,7 @@ textures/broadside/i_grass
 		rgbGen identity
 	}
 	{
-		map textures/broadside/jungle.tga
+		map textures/broadside/i_grass.tga
 		blendFunc GL_DST_COLOR GL_ZERO
 		rgbGen identity
 	}
@@ -1135,7 +1135,7 @@ textures/broadside/i_grass
 
 textures/broadside/i_rock
 {
-	qer_editorimage textures/broadside/rock.tga
+	qer_editorimage textures/broadside/i_rock.tga
 	q3map_nonPlanar
 	q3map_shadeAngle 100
 	q3map_lightmapSampleSize 32
@@ -1144,9 +1144,42 @@ textures/broadside/i_rock
 		rgbGen identity
 	}
 	{
-		map textures/broadside/rock.tga
+		map textures/broadside/i_rock.tga
 		blendFunc GL_DST_COLOR GL_ZERO
 		rgbGen identity
+	}
+}
+
+// the roof of the hut
+textures/broadside/i_thatch
+{
+	q3map_nonPlanar
+	q3map_shadeAngle 60
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/i_thatch.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+
+// a fire (two of these, crossed)
+textures/broadside/i_flame
+{
+	qer_editorimage textures/broadside/i_flame1.tga
+	surfaceparm nonsolid
+	surfaceparm trans
+	surfaceparm nomarks
+	surfaceparm nolightmap
+	cull none
+	nopicmip
+	{
+		animMap 11 textures/broadside/i_flame1.tga textures/broadside/i_flame2.tga textures/broadside/i_flame3.tga textures/broadside/i_flame4.tga textures/broadside/i_flame5.tga textures/broadside/i_flame6.tga textures/broadside/i_flame7.tga textures/broadside/i_flame8.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen wave noise .9 .15 0 6
 	}
 }
 

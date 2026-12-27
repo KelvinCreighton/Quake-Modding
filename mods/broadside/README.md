@@ -18,10 +18,11 @@ To play: `./play.sh broadside +map broadside`
 ## Land ho!
 
 - The ship that's left looks for land. About 45 seconds later it **ties up at an island** and stays for
-  2 minutes, with its damage: it is **not** repaired. A clock at the top counts down.
+  90 seconds, with its damage: it is **not** repaired. A clock at the top counts down.
 - Two piers lead from the rail to the beach. The best things lie on land: mega health on the big hill, body armor in
   the hut, nearly every gun, the quad damage (see the treasure map), and **the two strongest guns, one at each end**:
   Davy Jones' Cannon by the idol and Neptune's Trident at the standing stones, with ammo for both all over the place.
+- While the ship lies there you can also start on the island after you die, until 10 seconds before it sails.
 - The clock turns red 15 seconds before it sails. Nothing else tells you. If you're still ashore then, run or jump: whoever
   stays on the island is left behind, and ghosts come for them. They're faster than you, nothing hurts them, and
   two blows kill. (Nobody is crushed any more when they board while the ship moves.)
@@ -90,4 +91,4 @@ gets 2 more. After 80 seconds the sea takes the rest back.
 
 For trying things out, in the console (key `~`): `g_shipCrew 0` = the crew doesn't shoot,
 `g_krakenWait 0` = no kraken and no undead (or the seconds of fighting before it comes, about: 75),
-`g_islandTime 120` = how many seconds a ship stays at the island (20 or more).
+`g_islandTime 90` = how many seconds a ship stays at the island (20 or more).
