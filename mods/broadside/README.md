@@ -10,6 +10,9 @@ To play: `./play.sh broadside +map broadside`
 
 - The two bars at the top are the two ships. **Only the ships' own cannons damage a hull**
   (and the kraken and the undead crew). The guns you carry don't. The crew fires a gun now and then too, so it always goes on.
+- **The ships break apart.** Every cannonball that hits breaks a piece off: hull planks, rails, windows, walls, stair rails,
+  sails, topmasts. Look (and shoot) through the holes. The kraken's arms and the undead crew break things too, and a sinking
+  ship comes apart. Your own guns break nothing. What's gone stays gone until a new ship comes
 - The more damage, the deeper a ship lies and the higher the water stands inside: first the gun
   deck, then the main deck. It burns and smokes more and more.
 - At nothing left it goes down, and you have about 15 seconds to get off. Whoever did most of the
@@ -66,7 +69,7 @@ comes down on whoever stands below. New ones are there after about 40 seconds.
 | **Siren's Conch** | 6 or 9 | A ring of sound that goes through everybody. It comes back from every wall, up to 6 times, and **hits harder each time**. Off a wall it leans to whoever it can reach, so you can sing round corners. Best in the tunnels. After the first wall it hurts you too, a little. 15 breaths | in Skull Grotto only, on top by the giant shell; back after 30 seconds |
 | **Geode Gun** | 6 or 9 | Its stone bursts into a bush of crystals where it hits: on the ground, on walls, on roofs. They run through whoever is close, and cut whoever touches them. **Shoot them and they burst**, and set off the ones next to them. By themselves they do that after 7 seconds. 12 shots | in Skull Grotto only, in the hall; back after 30 seconds |
 | **Harpoon** | H | On a line. Hits a player: hold attack to reel them in. Hits wood: it pulls you there | front deck |
-| **Powder Kegs** | J | Blows up on whatever it hits. Look down or crouch to put it there as a trap: it stays until it's shot. One keg sets off the next. **Hold the right mouse button and walk to pour a trail of powder**: a full keg is enough for about 2 seconds of running, and the bar above your ammo shows what is left in it. You can carry 10. For the powder: only a keg that blows up lights it. It lies there for 5 minutes. It burns for 4 seconds, and it sets off the kegs that stand in it | gun deck, at the front |
+| **Powder Kegs** | J | Blows up on whatever it hits. Look down or crouch to put it there as a trap: it stays until it's shot. One keg sets off the next. **Hold the right mouse button and walk to pour a trail of powder**: a full keg is enough for about 2 seconds of running, and the bar above your ammo shows what is left in it. You start with 20 and can carry 20. For the powder: only a keg that blows up lights it. It lies there for 5 minutes. It burns for 4 seconds, and it sets off the kegs that stand in it | gun deck, at the front |
 
 You can carry only one of the four big guns (trident, Davy Jones' Cannon, conch, geode gun): pick up another one, and the one you had
 falls behind you, with what's left in it. Keys 6 and 9 both take the one you have.
@@ -76,7 +79,7 @@ The keys are in **Setup → Controls → Shoot**, if you want others.
 ## The treasure map
 
 It's the only way to get the **quad damage**. When land is in sight, **two maps** turn up on the ship that goes
-there, in the middle of the open decks, each under a golden beam. Nothing tells you: look for them. Each shows its own red X on a drawing of the island or the cave, so there are **two treasures**. Hold the map near its X and the
+there, anywhere on the open decks, each under a golden beam. Nothing tells you: look for them. Each shows its own red X on a drawing of the island or the cave, so there are **two treasures**. Hold the map near its X and the
 quad damage (45 seconds) and a mega health come up out of the ground. You can
 switch to another gun and fight whenever you like. If you die, you drop it, and nobody can carry both. When the ship
 sails, the treasure stays behind and the maps are gone.
@@ -89,7 +92,9 @@ that, they stay away until the next fight.) Nothing announces them.
 
 The kraken: the water round the ship goes dark and bubbles. Then tentacles come up, slam
 onto the deck and grab people. **Cut off four within about 40 seconds** and it
-leaves; those who did it get points. If not, a giant mouth pulls the whole ship under.
+leaves; those who did it get points. If not, its mouth comes up around the ship. The ship sinks into it, then the
+teeth snap shut, bite off the masts and everything else that sticks out, and it goes down with the rest. Get off before
+that. (Dive and you'll see what the arms grow out of.)
 
 ## The undead crew
 

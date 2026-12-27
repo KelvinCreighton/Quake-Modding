@@ -11,6 +11,7 @@ Each ship is one big moving thing ("func_ship"), made once, in its own numbers:
 and then put in the world twice, the second one mirrored. The sea has a hole where the ships
 are; a piece of sea that fits in there ("flood") moves up and down inside them.
 """
+import contextlib
 import math
 import os
 import random
@@ -37,6 +38,10 @@ ANCHOR = 460                                                    # z of the ropes
 BRIG = (-700, -572)
 STAIRS = ((-170, -110), (56, 116))                              # x, up to the high decks
 LADDERS = {1: ((-230, -170), (-46, 10), (290, 328)), -1: ((-230, -170), (90, 150), (216, 276))}      # up from the sea: y (not under the lids of the guns)
+MASTS = {-20: (15, 960), 350: (13, 800), -520: (12, 720)}       # y: thick, high
+# the nets from the rail to a band round the mast. You go right through them. On the side of the other ship they
+# stand between the openings: nothing hangs where you swing or step over. y of the mast, up to, how wide there, where at the rail
+NETS = ((-20, NEST - 12, 53, 7, {1: (39, 24), -1: (-22, 44)}), (350, 548, 13, 2.5, {1: (365, 29), -1: (358, 36)}), (-520, 548, 12, 2.5, {1: (-512, 36), -1: (-512, 36)}))
 FAR, TOP, BOTTOM = 9216, 4600, -2300
 NORTH = 10800                                                   # (the cave in maps/lands is made over there)
 DECKGUNS = ((152, 90, MAIN), (152, -240, MAIN), (152, -365, QUARTER))
@@ -245,6 +250,36 @@ def wall(side, y1, y2, z1, z2, tex, holes=(), inner=0.0, outer=THICK, inside=INS
             poly([(side * (wa + inner), a), (side * (wb + inner), b), (side * (wb + outer), b), (side * (wa + outer), a)], z1, z2, [inside, BEAM, tex, BEAM], top or BEAM, BEAM)
 
 
+bits = []                                                       # what can break off a ship: (kind, brushes), see bit()
+
+
+@contextlib.contextmanager
+def bit(kind=0):
+    """What's made in here is a piece of its own, that a cannonball can break off (g_ships.c). At most 79 on
+    each ship. kind: 0 = wood, 1 = sails and yards, 2 = a mast: only the kraken can do that"""
+    global into
+    was, into = into, []
+    yield
+    bits.append((kind, into))
+    into = was
+
+
+def wall_bits(side, y1, y2, z1, z2, tex, pieces, holes=(), **k):
+    """A wall with pieces (y1, z1, y2, z2) that can break out"""
+    y = y1
+    for a, za, b, zb in sorted(pieces):
+        if a > y:
+            wall(side, y, a, z1, z2, tex, holes, **k)
+        wall(side, a, b, z1, za, tex, **k)
+        wall(side, a, b, zb, z2, tex, **k)
+        y = b
+    if y2 > y:
+        wall(side, y, y2, z1, z2, tex, holes, **k)
+    for a, za, b, zb in pieces:
+        with bit():
+            wall(side, a, b, za, zb, tex, **k)
+
+
 def stairs(x1, x2, y1, z1, y2, z2, tex=DECK, rail=()):
     """From (y1, z1) up to (y2, z2), each step 8 high"""
     n = round((z2 - z1) / 8)
@@ -343,6 +378,7 @@ def ship():
     HULL, TRIM = T + "hull_" + "ab"[me], T + "trim_" + "ab"[me]
     SAIL, SKULL, FLAG = (T + n + "_" + "ab"[me] for n in ("sail", "sailskull", "flag"))
     into = hull = []
+    bits.clear()
 
     # ------ the hull
     stern, bow = RIB[0][0], RIB[-1][0]
@@ -350,21 +386,33 @@ def ship():
     deck(GUN, stern, bow, thick=GUN)
     for s in (-1, 1):
         ports = [(y - 14, PORT[0], y + 14, PORT[1]) for y in PORTS] if s > 0 else []
-        breaks = [(y - 32, PANEL[0], y + 32, PANEL[1]) for y in PANELS] if s > 0 else []
-        gates = [(a, MAIN, b, 999) for a, b in GATES] if s > 0 else [(28, MAIN, 72, 999)]          # (the plank)
-        guns = [(74, MAIN + 6, 106, 999), (-256, MAIN + 6, -224, 999)] if s > 0 else []
         wall(s, stern, bow, 0, STRIPE[0], HULL)
-        wall(s, stern, bow, STRIPE[0], STRIPE[1], TRIM, ports + breaks)
-        wall(s, stern, bow, STRIPE[1], MAIN, HULL)
-        wall(s, -318, 400, MAIN, MAIN + RAIL, HULL, gates + guns, inner=8, top=TRIM)
-        wall(s, stern, -318, MAIN, QUARTER, HULL)
-        wall(s, stern, -318, QUARTER, QUARTER + RAIL, TRIM, [(-381, QUARTER + 6, -349, 999)] if s > 0 else [], inner=8, inside=HULL, top=TRIM)
-        wall(s, 400, bow, MAIN, FORE, HULL)
-        wall(s, 400, bow, FORE, FORE + RAIL, TRIM, inner=8, inside=HULL, top=TRIM)
+        rows = lambda ys, z1, z2, w=30: [(y - w, z1, y + w, z2) for y in ys]
+        wall_bits(s, stern, bow, STRIPE[0], STRIPE[1], TRIM, rows(PANELS + (-440, 480) if s > 0 else (-460, -230, 40, 280), *PANEL, 32), ports)     # (the first four: old numbers)
+        wall_bits(s, stern, bow, STRIPE[1], MAIN, HULL, rows((-610, -500, -390, -270, -110, 60, 200, 320, 460) if s > 0 else (-520, -160, 180), STRIPE[1] + 9, MAIN - 18))
+        wall_bits(s, stern, -318, MAIN, QUARTER, HULL, rows((-620, -540, -460, -380) if s > 0 else (-560, -430), MAIN + 26, MAIN + 108))
+        wall_bits(s, 400, bow, MAIN, FORE, HULL, rows((450, 540) if s > 0 else (500,), MAIN + 14, MAIN + 78))
+        # the rails, with the nets that are tied to them
+        for a, b in ((-318, -256), (-224, -150), (10, 74), (106, 170), (330, 400)) if s > 0 else ((-318, -200), (-200, -80), (-80, 28), (72, 200), (200, 310), (310, 400)):
+            with bit():
+                wall(s, a, b, MAIN, MAIN + RAIL, HULL, inner=8, top=TRIM)
+                wall(s, a, b, MAIN + RAIL, MAIN + RAIL + 5, TRIM, inner=4, outer=THICK + 4, inside=TRIM)
+                for net in NETS:
+                    if net[0] > -330 and a < net[4][s][0] < b:
+                        shroud(s, net[0], MAIN + RAIL + 5, *net[1:4], *net[4][s])
+        for y, z in ((74, 106), (-256, -224)) if s > 0 else ():  # (under the guns)
+            wall(s, y, z, MAIN, MAIN + 6, HULL, inner=8, top=TRIM)
+        for a, b in ((stern, -590), (-590, -460), (-460, -318)):
+            with bit():
+                wall(s, a, b, QUARTER, QUARTER + RAIL, TRIM, [(-381, QUARTER + 6, -349, 999)] if s > 0 and b == -318 else [], inner=8, inside=HULL, top=TRIM)
+                if b == -460:
+                    shroud(s, NETS[2][0], QUARTER + RAIL, *NETS[2][1:4], *NETS[2][4][s])
+        for a, b in ((400, 505), (505, 610), (610, bow)):
+            with bit():
+                wall(s, a, b, FORE, FORE + RAIL, TRIM, inner=8, inside=HULL, top=TRIM)
         # the thick planks that go round
         for z in (STRIPE[0] - 6, STRIPE[1], MAIN - 6):
             wall(s, stern, bow, z, z + 7, BEAM, inner=THICK, outer=THICK + 5, inside=BEAM)
-        wall(s, -318, 400, MAIN + RAIL, MAIN + RAIL + 5, TRIM, gates + guns, inner=4, outer=THICK + 4, inside=TRIM)
         wall(s, stern, -318, QUARTER - 6, QUARTER, BEAM, inner=THICK, outer=THICK + 5, inside=BEAM)
         # ports on the other side: shut
         if s < 0:
@@ -382,14 +430,17 @@ def ship():
             ladder(x[0], x[1], a, b, KEEL, MAIN + 1 if s > 0 and a > -200 else MAIN + RAIL + 6, -40)   # (down to the keel: nobody gets stuck under it)
     # stern and bow
     w0 = RIB[0][1] + THICK
-    for a, z1, b, z2 in cut((-w0, KEEL, w0, QUARTER + RAIL), [(x - 26, MAIN + 38, x + 26, MAIN + 98) for x in (-86, 0, 86)] + [(x - 22, 40, x + 22, 90) for x in (-60, 60)]):
+    with bit():
+        box(-w0, stern - 20, QUARTER + 4, w0, stern, QUARTER + RAIL, HULL, ys=(HULL, INSIDE)); box(-w0 - 4, stern - 27, QUARTER + RAIL, w0 + 4, stern - 20, QUARTER + RAIL + 8, TRIM)
+    for a, z1, b, z2 in cut((-w0, KEEL, w0, QUARTER + 4), [(x - 26, MAIN + 38, x + 26, MAIN + 98) for x in (-86, 0, 86)] + [(x - 22, 40, x + 22, 90) for x in (-60, 60)]):
         box(a, stern - 20, z1, b, stern, z2, HULL if z1 >= 0 else KEELT, ys=(HULL if z1 >= 0 else KEELT, INSIDE))
     for x, z, h, z0 in ((-86, 26, 60, MAIN + 38), (0, 26, 60, MAIN + 38), (86, 26, 60, MAIN + 38), (-60, 22, 50, 40), (60, 22, 50, 40)):
-        box(x - z, stern - 13, z0, x + z, stern - 11, z0 + h, WINDOW, scale=.4)
-        box(x - z - 5, stern - 24, z0 - 6, x + z + 5, stern - 20, z0, TRIM); box(x - z - 5, stern - 24, z0 + h, x + z + 5, stern - 20, z0 + h + 6, TRIM)
-        for d in (-z - 5, z):
-            box(x + d, stern - 24, z0, x + d + 5, stern - 20, z0 + h, TRIM)
-    for z in (MAIN - 2, QUARTER - 4, QUARTER + RAIL):
+        with bit():
+            box(x - z, stern - 13, z0, x + z, stern - 11, z0 + h, WINDOW, scale=.4)
+            box(x - z - 5, stern - 24, z0 - 6, x + z + 5, stern - 20, z0, TRIM); box(x - z - 5, stern - 24, z0 + h, x + z + 5, stern - 20, z0 + h + 6, TRIM)
+            for d in (-z - 5, z):
+                box(x + d, stern - 24, z0, x + d + 5, stern - 20, z0 + h, TRIM)
+    for z in (MAIN - 2, QUARTER - 4):
         box(-w0 - 4, stern - 27, z, w0 + 4, stern - 20, z + 8, TRIM)
     model("figurehead", 0, stern - 34, QUARTER + 2, 270, .8)
     for x in (-118, 0, 118):
@@ -450,39 +501,48 @@ def ship():
         box(r[0], r[1], MAIN, r[2], r[3], MAIN + 10, BEAM)
     box(x1, y1, MAIN - 4, x2, y1 + 30, MAIN + 4, NODRAW_G, GRATE, GRATE, scale=.25)                         # the rest of the lid
     x1, y1, x2, y2 = down
-    railing_y(x1 - 5, y1, y2, MAIN); railing_y(x2 + 5, y1, y2, MAIN); railing(x1 - 8, x2 + 8, y1 - 5, MAIN)
+    with bit():
+        railing_y(x1 - 5, y1, y2, MAIN); railing_y(x2 + 5, y1, y2, MAIN); railing(x1 - 8, x2 + 8, y1 - 5, MAIN)
     stairs(x1, x2, y1, GUN, y2, MAIN)
     x1, y1, x2, y2 = aft
-    railing_y(x2 + 5, y1, y2, MAIN); railing(x1, x2 + 8, y2 + 5, MAIN)
+    with bit():
+        railing_y(x2 + 5, y1, y2, MAIN); railing(x1, x2 + 8, y2 + 5, MAIN)
     stairs(x1, x2, y2, GUN, y1, MAIN)
     ladder(93, 137, 478, 480, GUN, MAIN + 2)
     # up
     for a, b in STAIRS:
         stairs(a, b, -150, MAIN, -318, QUARTER)
         stairs(a, b, 280, MAIN, 400, FORE)
-    railing(-180, 180, -311, QUARTER, STAIRS)
-    railing(-180, 180, 394, FORE, STAIRS)
+    for y, z in ((-311, QUARTER), (394, FORE)):
+        with bit():
+            railing(-180, 180, y, z, STAIRS)
 
     # ------ the cabin and the galley
-    for a, z1, b, z2 in cut((-180, MAIN, 180, QUARTER - SLAB), [(-30, MAIN, 30, MAIN + 84)]):
-        box(a, -340, z1, b, -330, z2, WALL)
+    for s in (-1, 1):
+        with bit():
+            box(s * 34, -340, MAIN, s * 180, -330, QUARTER - SLAB, WALL)
+    box(-34, -340, MAIN + 84, 34, -330, QUARTER - SLAB, WALL)
     for x in (-34, 30):
         box(x, -343, MAIN, x + 4, -327, MAIN + 88, TRIM)
     box(-34, -343, MAIN + 84, 34, -327, MAIN + 90, TRIM)
-    for a, z1, b, z2 in cut((-180, MAIN, 180, FORE - SLAB), [(-30, MAIN, 30, MAIN + 72)]):
-        box(a, 412, z1, b, 420, z2, WALL)
+    for s in (-1, 1):
+        with bit():
+            box(s * 30, 412, MAIN, s * 180, 420, FORE - SLAB, WALL)
+    box(-30, 412, MAIN + 72, 30, 420, FORE - SLAB, WALL)
     box(-34, 409, MAIN + 72, 34, 423, MAIN + 76, TRIM)
     # the captain's desk, a chest, a bed, a carpet, a map on the wall
-    box(-60, -650, MAIN + 30, 60, -606, MAIN + 36, MAST)
-    for x in (-54, 40):
-        box(x, -646, MAIN, x + 14, -610, MAIN + 30, WALL)
-    box(-40, -642, MAIN + 36, 6, -616, MAIN + 37, STRAW)
+    with bit():
+        box(-60, -650, MAIN + 30, 60, -606, MAIN + 36, MAST)
+        for x in (-54, 40):
+            box(x, -646, MAIN, x + 14, -610, MAIN + 30, WALL)
+        box(-40, -642, MAIN + 36, 6, -616, MAIN + 37, STRAW)
     box(-66, -590, MAIN, 66, -420, MAIN + 1, RED, scale=.25)
     box(104, -640, MAIN, 146, -560, MAIN + 18, WALL, RED); box(104, -640, MAIN + 18, 146, -620, MAIN + 24, SACK)
-    lamp(0, -470, MAIN + 84, 210); lamp(60, -628, MAIN + 47, 90, 0); lamp(0, 560, FORE - 34, 130, 4); lamp(60, 470, FORE - 34, 120, 4)
+    lamp(0, -470, MAIN + 84, 210); lamp(0, -640, QUARTER - SLAB - 25, 90, 12); lamp(0, 560, FORE - 34, 130, 4); lamp(60, 470, FORE - 34, 120, 4)
     # the galley: a stove and a table
     box(-120, 470, MAIN, -78, 520, MAIN + 34, IRON); box(-108, 482, MAIN + 34, -90, 502, FORE - SLAB, RUST)
-    box(84, 516, MAIN + 26, 128, 566, MAIN + 31, MAST); box(100, 535, MAIN, 112, 547, MAIN + 26, BEAM)
+    with bit():
+        box(84, 516, MAIN + 26, 128, 566, MAIN + 31, MAST); box(100, 535, MAIN, 112, 547, MAIN + 26, BEAM)
     light(-70, 494, MAIN + 20, 90, "1 0.4 0.12")
     # the wheel and the bell
     # (you stand behind it, and look where the ship goes)
@@ -499,22 +559,39 @@ def ship():
     model("bell", 0, -311, QUARTER + 43, 0, .85); rod((0, -311, QUARTER + 49), (0, -311, QUARTER + 54), 1.4, 1.4, IRON, 6)
 
     # ------ masts, yards, sails
-    sails = []
-    for y, r, z0, top in ((-20, 15, GUN, 960), (350, 13, GUN, 800), (-520, 12, GUN, 720)):
-        rod((0, y, z0), (0, y, top - 200), r, r * .85, MAST, 10)
-        rod((0, y, top - 230), (0, y, top), r * .7, 3, MAST, 8)
-        for z in (MAIN + 60, MAIN + 150, MAIN + 240):
+    # A mast is three pieces: the stump, from there up to the top (with the nest and the spars), and the top with
+    # its sail and flag. SNAP = where the kraken bites it off
+    SNAP = MAIN + 112
+    for y, (r, top) in MASTS.items():
+        rod((0, y, GUN), (0, y, SNAP), r, r * (1 - .15 * (SNAP - GUN) / (top - 200 - GUN)), MAST, 10)
+        poly([((r + .8) * math.cos(i * math.pi / 5 + .3), y + (r + .8) * math.sin(i * math.pi / 5 + .3)) for i in range(10)], MAIN + 60, MAIN + 67, IRON)
+
+    def upper(y):
+        r, top = MASTS[y]
+        rod((0, y, SNAP), (0, y, top - 200), r * (1 - .15 * (SNAP - GUN) / (top - 200 - GUN)), r * .85, MAST, 10)
+        for z in (MAIN + 150, MAIN + 240):
             poly([((r + .8) * math.cos(i * math.pi / 5 + .3), y + (r + .8) * math.sin(i * math.pi / 5 + .3)) for i in range(10)], z, z + 7, IRON)
+        for ry in ROPES[me]:                                    # the ropes to the other ship hang from these spars
+            if y != -520 and (y == -20) == (ry < 100):
+                rod((0, y, ANCHOR - 14), (MID, ry, ANCHOR + 2), 6, 3.5, MAST, 6)
+                rod((0, y, ANCHOR + 80), (MID - 20, ry, ANCHOR + 4), 1, 1, ROPET, 4)
+
+    def topmast(y):
+        r, top = MASTS[y]
+        rod((0, y, top - 230), (0, y, top), r * .7, 3, MAST, 8)
+
+    def flag(y, z, l, h):
+        rod((0, y, z - 20), (0, y, z + 6), 2, 1.5, IRON)
+        patch([[(0, y - 3 - l * i / 4, z - h * j / 2) for i in range(5)] for j in range(3)], FLAG, flip=me == 1)
 
     def thick(y, z):
         """the mast there, half as wide as it is thick"""
-        r, high = {-20: (15, 960), 350: (13, 800), -520: (12, 720)}[y]
+        r, high = MASTS[y]
         k = lambda z0, z1, a, b: a + (b - a) * min(1, max(0, (z - z0) / (z1 - z0)))
         return k(GUN, high - 200, r, r * .85) if z < high - 200 else k(high - 230, high, r * .7, 3)
 
     def square(y, top, bottom, w1, w2, tex, belly=54, flip=False, low=False, to=None, below=0, w3=0):
         """A yard with its sail. The wind comes from behind"""
-        global into
         f = thick(y, top) + 4.5
         rod((-w1 - 22, y + f, top), (0, y + f, top), 3, 6, MAST); rod((0, y + f, top), (w1 + 22, y + f, top), 6, 3, MAST)
         for z in (-7, 5):                                       # what holds it
@@ -524,71 +601,66 @@ def ship():
         h, f0 = top - bottom, f + 4
         rows = [[(x, y + f0 + b, z) for x, b in ((-w, 4 + e), (-w / 2, e + belly * f), (0, e + belly * f * 1.25), (w / 2, e + belly * f), (w, 4 + e))]
                 for z, w, e, f in ((top - 3, w1, 0, .1), (top - h / 2, (w1 + w2) / 2, belly * .7, 1), (bottom, w2, belly * .5, .5))]
-        if low:                                                 # (an axe can bring this one down)
-            into = sail = []
         patch(rows, tex, flip=flip ^ (me == 1))
-        if low:
-            sails.append(sail)
-            into = hull
         for s in (-1, 1):
             # its lower corners: tied to the rail, or to the ends of the yard below
             x, z = to[s] if to else (0, 0)
             rod((s * (w2 - 1), y + f0 + 4 + belly * .5, bottom + 3), (s * (width(x) + 14), x, z) if low else (s * w3, y + thick(y, below) + 4.5, below), .8, .8, ROPET, 4)
-    square(-20, 596, 366, 178, 196, SAIL, low=True, to={1: (138, MAIN + RAIL + 5), -1: (180, MAIN + RAIL + 5)}); square(-20, 900, 742, 120, 150, SAIL, 40, below=596, w3=194)
-    square(350, 570, 330, 150, 168, SKULL, 60, low=True, to={1: (470, FORE + RAIL), -1: (470, FORE + RAIL)}); square(350, 760, 600, 96, 126, SAIL, 36, below=570, w3=164)
+    with bit(1):
+        square(-20, 596, 366, 178, 196, SAIL, low=True, to={1: (138, MAIN + RAIL + 5), -1: (180, MAIN + RAIL + 5)})
+    with bit(1):
+        square(350, 570, 330, 150, 168, SKULL, 60, low=True, to={1: (470, FORE + RAIL), -1: (470, FORE + RAIL)})
+    with bit(1):
+        topmast(-20); square(-20, 900, 742, 120, 150, SAIL, 40, below=596, w3=194); flag(-20, 958, 150, 92)
+        # (over the crow's nest, not through it)
+        rod((0, 350, 800), (0, -16, 940), .9, .9, ROPET, 4); rod((0, -24, 800), (0, -520, 700), .9, .9, ROPET, 4)
+    with bit(1):
+        topmast(350); square(350, 760, 600, 96, 126, SAIL, 36, below=570, w3=164)
     # the mizzen: a sail along the ship
-    rod((0, -524, 420), (0, -790, 452), 5, 3, MAST); rod((0, -526, 650), (0, -730, 712), 5, 3, MAST)
-    patch([[(0, -532, 648), (14, -630, 676), (0, -726, 706)], [(16, -532, 535), (44, -650, 556), (16, -756, 580)], [(4, -532, 426), (16, -660, 440), (4, -782, 456)]], SAIL)
+    with bit(1):
+        rod((0, -524, 420), (0, -790, 452), 5, 3, MAST); rod((0, -526, 650), (0, -730, 712), 5, 3, MAST)
+        patch([[(0, -532, 648), (14, -630, 676), (0, -726, 706)], [(16, -532, 535), (44, -650, 556), (16, -756, 580)], [(4, -532, 426), (16, -660, 440), (4, -782, 456)]], SAIL)
+        rod((0, -520, 716), (0, -716, QUARTER + RAIL), .9, .9, ROPET, 4)
     # in front: two triangles
-    for (ya, za), (yb, zb), (yc, zc) in (((476, 640), (950, 405), (610, 384)), ((512, 491), (826, 338), (566, 374))):
-        m = lambda p, q, x=0.0: (x, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-        a, b, c = (ya, za), (yb, zb), (yc, zc)
-        patch([[(0, *a), (0, *a), (0, *a)], [m(a, c), (24, (ya + yb + yc * 2) / 4, (za + zb + zc * 2) / 4), m(a, b)], [(0, *c), m(c, b, 12), (0, *b)]], SAIL)
-    rod((0, 361, 696), (0, 1000, 380), .9, .9, ROPET, 4); rod((0, 361, 565), (0, 842, 330), .9, .9, ROPET, 4)
-    for (y, z), to in (((610, 384), 600), ((566, 374), 540)):   # (to the side where nobody fights)
-        rod((0, y, z), (-width(to) - 14, to, FORE + RAIL), .7, .7, ROPET, 4)
-    # (over the crow's nest, not through it)
-    rod((0, 350, 800), (0, -16, 940), .9, .9, ROPET, 4); rod((0, -24, 800), (0, -520, 700), .9, .9, ROPET, 4)
-    rod((0, -520, 716), (0, -716, QUARTER + RAIL), .9, .9, ROPET, 4)
-    # flags
-    for y, z, l, h in ((-20, 958, 150, 92), (-520, 720, 96, 60)):
-        rod((0, y, z - 20), (0, y, z + 6), 2, 1.5, IRON)
-        patch([[(0, y - 3 - l * i / 4, z - h * j / 2) for i in range(5)] for j in range(3)], FLAG, flip=me == 1)
-    # shrouds: the slanting nets, from the rail to a band round the mast. You go right through them.
-    # On the side of the other ship they stand between the openings: nothing hangs where you swing or step over
-    for y, top, x1, half1, feet in ((-20, NEST - 12, 53, 7, {1: (39, 24), -1: (-22, 44)}), (350, 548, 13, 2.5, {1: (365, 29), -1: (358, 36)}), (-520, 548, 12, 2.5, {1: (-512, 36), -1: (-512, 36)})):
-        z0 = QUARTER + RAIL if y < -330 else MAIN + RAIL + 5
-        for s in (-1, 1):
-            shroud(s, y, z0, top, x1, half1, *feet[s])
-        if x1 < 50:
-            poly([((x1 + 1) * math.cos(i * math.pi / 5), y + (x1 + 1) * math.sin(i * math.pi / 5)) for i in range(10)], top - 5, top + 5, IRON)
+    with bit(1):
+        for (ya, za), (yb, zb), (yc, zc) in (((476, 640), (950, 405), (610, 384)), ((512, 491), (826, 338), (566, 374))):
+            m = lambda p, q, x=0.0: (x, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+            a, b, c = (ya, za), (yb, zb), (yc, zc)
+            patch([[(0, *a), (0, *a), (0, *a)], [m(a, c), (24, (ya + yb + yc * 2) / 4, (za + zb + zc * 2) / 4), m(a, b)], [(0, *c), m(c, b, 12), (0, *b)]], SAIL)
+        rod((0, 361, 696), (0, 1000, 380), .9, .9, ROPET, 4); rod((0, 361, 565), (0, 842, 330), .9, .9, ROPET, 4)
+        for (y, z), to in (((610, 384), 600), ((566, 374), 540)):   # (to the side where nobody fights)
+            rod((0, y, z), (-width(to) - 14, to, FORE + RAIL), .7, .7, ROPET, 4)
 
-    # ------ the crow's nest
-    r = 56
-    oct_ = [(r / math.cos(math.pi / 8) * math.cos((i + .5) * math.pi / 4), -20 + r / math.cos(math.pi / 8) * math.sin((i + .5) * math.pi / 4)) for i in range(8)]
-    poly(oct_, NEST - 10, NEST, BEAM, DECK, CEIL)
-    poly([(x * .55, -20 + (y + 20) * .55) for x, y in oct_], NEST - 30, NEST - 10, BEAM)
-    for i in range(8):
-        (ax, ay), (bx, by) = oct_[i - 1], oct_[i]
-        if i in (0, 4, 6):
-            continue                                            # open behind (the ladder) and at the two big nets
-        k = .92
-        poly([(ax, ay), (bx, by), (bx * k, -20 + (by + 20) * k), (ax * k, -20 + (ay + 20) * k)], NEST, NEST + 17, WALL, TRIM)
-    ladder(-22, 22, -77.5, -76, MAIN, NEST)
-    # a locker fills the gap behind it: you'd get caught there
+    # ------ the masts, and the crow's nest
+    for my in (350, -520):
+        with bit(2):
+            upper(my)
+            r = NETS[1 if my > 0 else 2][2]
+            poly([((r + 1) * math.cos(i * math.pi / 5), my + (r + 1) * math.sin(i * math.pi / 5)) for i in range(10)], 543, 553, IRON)
+            if my < 0:
+                topmast(my); flag(my, 720, 96, 60)
+    with bit(2):
+        upper(-20)
+        r = 56
+        oct_ = [(r / math.cos(math.pi / 8) * math.cos((i + .5) * math.pi / 4), -20 + r / math.cos(math.pi / 8) * math.sin((i + .5) * math.pi / 4)) for i in range(8)]
+        poly(oct_, NEST - 10, NEST, BEAM, DECK, CEIL)
+        poly([(x * .55, -20 + (y + 20) * .55) for x, y in oct_], NEST - 30, NEST - 10, BEAM)
+        for i in range(8):
+            (ax, ay), (bx, by) = oct_[i - 1], oct_[i]
+            if i in (0, 4, 6):
+                continue                                        # open behind (the ladder) and at the two big nets
+            k = .92
+            poly([(ax, ay), (bx, by), (bx * k, -20 + (by + 20) * k), (ax * k, -20 + (ay + 20) * k)], NEST, NEST + 17, WALL, TRIM)
+        ladder(-22, 22, -77.5, -76, MAIN, NEST)
+        for z in range(MAIN + 62, NEST - 40, 96):               # it's held by the mast
+            for x in (-12.8, 12.8):
+                box(x - 1.3, -76, z, x + 1.3, -24, z + 3, BEAM)
+        for s in (-1, 1):
+            box(min(s * 26, s * 28), -78, NEST, max(s * 26, s * 28), -76, NEST + 22, BEAM)
+    # a locker fills the gap behind the ladder: you'd get caught there
     box(-15, -75, MAIN, 15, -33, MAIN + 24, WALL); box(-17, -75.5, MAIN + 24, 17, -32, MAIN + 27, TRIM)
     box(-15, -75, MAIN + 27, 15, -33, MAIN + 64, CLIP)
-    for z in range(MAIN + 62, NEST - 40, 96):                   # it's held by the mast
-        for x in (-12.8, 12.8):
-            box(x - 1.3, -76, z, x + 1.3, -24, z + 3, BEAM)
-    for s in (-1, 1):
-        box(min(s * 26, s * 28), -78, NEST, max(s * 26, s * 28), -76, NEST + 22, BEAM)
-
-    # ------ the ropes to the other ship hang from these spars
     for y in ROPES[me]:
-        my = -20 if y < 100 else 350
-        rod((0, my, ANCHOR - 14), (MID, y, ANCHOR + 2), 6, 3.5, MAST, 6)
-        rod((0, my, ANCHOR + 80), (MID - 20, y, ANCHOR + 4), 1, 1, ROPET, 4)
         ent("misc_shiprope", origin=at(MID, y, ANCHOR), ship=me)
 
     # ------ the plank
@@ -628,17 +700,11 @@ def ship():
 
     # ------ what moves by itself
     ent("func_ship", hull, ship=me, part="hull", targetname="ship%d" % me, _cs=1, _rs=1)
-    for i, sail in enumerate(sails):
-        ent("func_ship", sail, ship=me, part="sail", count=i, _cs=1, _rs=1)
     into = []
     for a, b in ribs(stern - 12, bow) + [(bow, bow + 16)]:
         wa, wb = (width(max(a, stern)) + HOLE, width(b) + HOLE) if a < bow else (width(bow) + HOLE, 4)
         poly([(-wa, a), (wa, a), (wb, b), (-wb, b)], -14, 0, SEAVOL, (SEA, 1.0), SEAVOL)
     ent("func_ship", into, ship=me, part="flood")
-    for i, y in enumerate(PANELS):
-        into = []
-        box(180, y - 32, PANEL[0], 180 + THICK, y + 32, PANEL[1], TRIM, xs=(INSIDE, TRIM))
-        ent("func_ship", into, ship=me, part="panel", count=i, _cs=1, _rs=1)
     into = []
     for x in range(-28, 32, 14):
         box(x - 1.7, y2 - 8, GUN, x + 1.7, y2 - 4.6, GUN + 92, RUST)
@@ -648,6 +714,11 @@ def ship():
     into = []
     box(66, y2 + 20, GUN + 28, 70, y2 + 24, GUN + 56, IRON); box(64, y2 + 18, GUN + 54, 72, y2 + 26, GUN + 62, RED)
     ent("func_ship", into, ship=me, part="lever")
+    assert len(bits) < 80, len(bits)
+    for i, (kind, brushes) in enumerate(bits):                  # (all in a row: the game counts on that)
+        ent("func_ship", brushes, ship=me, part="bit", count=i, kind=kind, _cs=1, _rs=1)
+    if not me:
+        print("pieces that break off a ship:", len(bits))
     into = world
 
     # ------ the guns of the ship (yaw = where they point)

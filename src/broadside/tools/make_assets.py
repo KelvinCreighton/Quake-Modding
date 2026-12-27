@@ -1111,7 +1111,7 @@ for k_, (r_, z_, n, l_) in enumerate(((1.0, 8, 46, 46), (.925, -6, 40, 32), (.85
         p_ = np.array((RX * r_ * np.cos(a), RY * r_ * np.sin(a), z_))
         o = np.array((np.cos(a) / RX, np.sin(a) / RY, 0)); o /= np.linalg.norm(o)
         teeth.append(path([p_ - (0, 0, 5), p_ + o * 2 + (0, 0, l2 * .5), p_ - o * l2 * .34 + (0, 0, l2)], [6.4 * l_ / 36, 4.4 * l_ / 36, .25], 5))
-md3("mouth", [(S("tentaclebig"), rep(lip, 14, 2)), (S("gullet"), rep(throat, 9, 1)), (S("oldbone"), join(*teeth))])
+# (that was its first mouth. "krakenbody" at the end of this file has taken its place)
 
 # ------------------------------------------------------------ sounds
 swish = lambda t, at_, w_, lo, hi: noise(t, lo, hi) * np.exp(-((t - at_) / w_) ** 2)
@@ -1590,3 +1590,27 @@ y, x = np.mgrid[0:64, 0:64].astype(float)
 tga("ray", mix(C(0, 0, 0), C(1, .84, .66), np.sin(np.pi * x / 63) ** 2 * np.clip(1 - y / 63, 0, 1) ** .8 * (.8 + .2 * np.sin(x * .9))))
 sb_ = blob((0, 0, 0), (4, 3.2, 2.8), 6)
 md3("stonebit", [(S("stonev"), (sb_[0] * (1 + .18 * np.sin(sb_[0][:, :1] * 3 + sb_[0][:, 1:2] * 2)),) + sb_[1:])])
+
+# ------------------------------------------------------------ the whole kraken: a body like a sack, the mouth on top
+# (the game draws it 3 times as wide and 4 times as high; 0 = its lips)
+RX, RY = 178, 412
+A_ = np.linspace(0, 2 * np.pi, 73)
+bump = lambda a, z: 1 + .018 * np.sin(a * 11 + z * .05) * np.clip(-z / 60, 0, 1) + .03 * np.sin(a * 4 + z * .021) * np.clip(-z / 90, 0, 1)
+skin_ = []
+for r_, z_ in ((.985, 12), (1.05, 11), (1.09, -4), (1.075, -20), (1.13, -44), (1.19, -80), (1.20, -120), (1.15, -165), (1.04, -208), (.85, -248), (.58, -280), (.28, -298), (.01, -302)):
+    skin_.append([(RX * r_ * bump(a, z_) * np.cos(a), RY * r_ * bump(a, z_) * np.sin(a), z_ + (3.4 * np.sin(a * 9) if z_ > -10 else 0)) for a in A_])
+    skin_[-1][-1] = skin_[-1][0]
+gullet_ = [skin_[0]] + [[(RX * r_ * np.cos(a), RY * r_ * np.sin(a), z_) for a in A_] for r_, z_ in ((.93, -2), (.86, -34), (.74, -84), (.6, -140), (.4, -190), (.2, -225), (.01, -236))]
+for r_ in gullet_:
+    r_[-1] = r_[0]
+md3("krakenbody", [(S("tentaclebig"), rep(sheet(skin_), 16, 6)), (S("gullet"), rep(sheet(gullet_), 9, 1))])
+# a tooth, 100 long, x = outwards; it bends inwards a little
+md3("krakentooth", [(S("oldbone"), path([(0, 0, -14), (1.5, 0, 10), (3.2, 0, 34), (2.6, 0, 62), (-1, 0, 84), (-5, 0, 100)], [12.5, 12.2, 9.8, 6.6, 3.6, .3], 9)),
+                    (S("tentaclebig"), path([(0, 0, -12), (0, 0, 2), (.4, 0, 9), (.8, 0, 11)], [18, 18.5, 15.5, 11.5], 10))])
+t = T(1.7)
+wav("jaws", np.tanh((noise(t, 30, 260) * np.exp(-t * 5) * 1.6 + sweep(120, 34, .25, t) * np.exp(-t * 4) * 1.3 + noise(t, 900, 5000) * np.exp(-t * 34)
+                     + sum(late(noise(t, 300, 3600) * np.exp(-t * 26), s_) * k_ for s_, k_ in ((.05, .9), (.13, .7), (.2, .8), (.34, .5), (.52, .4)))) * 1.7), .95)
+t = T(1.9)                                                                  # a mast: it groans, cracks twice, and comes down
+creak_ = np.sign(np.sin(2 * np.pi * np.cumsum(38 + 60 * np.clip(t / .5, 0, 1) ** 2) / RATE)) * np.exp(-((t - .3) / .22) ** 2)
+wav("mastsnap", np.tanh((band(creak_, 200, 2600) * .8 + late(noise(t, 200, 5200) * np.exp(-t * 30), .42) * 1.7 + late(noise(t, 120, 2800) * np.exp(-t * 13), .55) * 1.2
+                         + late(noise(t, 400, 6000) * np.exp(-t * 40), .74) * .7) * 1.6), .85)

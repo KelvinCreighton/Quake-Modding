@@ -148,6 +148,7 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 			return;
 		}
 	}
+	CG_ShipBitsClip( start, mins, maxs, end, lo, hi, skipNumber, mask, tr );		// broadside
 }
 
 /*

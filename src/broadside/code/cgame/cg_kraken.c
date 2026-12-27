@@ -2,20 +2,34 @@
 broadside: the kraken. What it does is in game/g_kraken.c
 
 A tentacle is a chain of round pieces along a curve, thinner to the end, the suckers on the inside
-of the bend.
+of the bend. They all grow out of its body, that's as big as the ship and waits under it, with the mouth
+upwards. When nobody has beaten it the body comes up around the ship. The ship sinks into it, the jaws
+shut with a snap (JAWS_SHUT), what stuck out breaks off, and both go down.
 */
 #include "cg_ships.h"
 
 #define PIECES		TENT_PIECES
 
 static struct {
-	qhandle_t	piece, tip, stump, mouth;
+	qhandle_t	piece, tip, stump, body, tooth;
 	qhandle_t	puff, splash, dark, eye, slime;
-	sfxHandle_t	roar, slam, grab, cut, rise, gulp;
+	sfxHandle_t	roar, slam, grab, cut, rise, gulp, jaws;
 } kk;
 
 static int		comes[2], leaves[2], eats[2];	// when it did that at a ship
 static int		cutOff, grips;
+static struct {
+	float		lip;			// how high its mouth is, 0 = nothing there
+	float		wide, longer, lean;
+	int			arms, mouth;	// when we saw those last
+	int			since, shut;	// of the mouth
+	float		hullThen;		// when they were shut the ship was here
+} body[2];
+
+#define BODY_X			534.0f	// half as wide and as long as its mouth is, open
+#define BODY_Y			1236.0f
+#define BODY_WAITS		-640.0f	// under the ship
+#define BODY_DEEP		-2100.0f
 static float	shake;
 static int		shakeTime;
 
@@ -23,7 +37,10 @@ void CG_KrakenRegister( void ) {
 	kk.piece = MODEL( "tentacle" );
 	kk.tip = MODEL( "tentacle_tip" );
 	kk.stump = MODEL( "tentacle_cut" );
-	kk.mouth = MODEL( "mouth" );
+	kk.body = MODEL( "krakenbody" );
+	kk.tooth = MODEL( "krakentooth" );
+	kk.jaws = SOUND( "jaws" );
+	memset( body, 0, sizeof( body ) );
 	kk.puff = SHADER( "puff" );
 	kk.splash = SHADER( "splash" );
 	kk.dark = SHADER( "darkwater" );
@@ -59,15 +76,45 @@ static float Ease( float f ) {
 	return f * f * ( 3 - 2 * f );
 }
 
+// one piece of an arm. The suckers look down, or to the ship
+static void ArmPiece( qhandle_t model, const vec3_t from, const vec3_t to, float side, float thick, const vec3_t light ) {
+	vec3_t		q, d, x, y;
+	float		f;
+	refEntity_t	re;
+
+	VectorSubtract( to, from, d );
+	f = VectorNormalize( d );
+	VectorSet( q, -side * 0.5f, 0, -1 );
+	VectorMA( q, -DotProduct( q, d ), d, y );
+	if ( VectorNormalize( y ) < 0.05f ) {
+		VectorSet( y, -side, 0, 0 );
+	}
+	CrossProduct( y, d, x );
+	memset( &re, 0, sizeof( re ) );
+	re.hModel = model;
+	re.renderfx = RF_NOSHADOW | RF_LIGHTING_ORIGIN;
+	VectorCopy( from, re.origin );
+	VectorCopy( from, re.oldorigin );
+	VectorCopy( light, re.lightingOrigin );
+	// the model is 32 long (z) and 24 thick; it reaches a bit into the next
+	VectorScale( x, -thick, re.axis[0] );
+	VectorScale( y, -thick, re.axis[1] );
+	VectorScale( d, f / 32 * 1.06f, re.axis[2] );
+	re.nonNormalizedAxes = qtrue;
+	Colour( re.shaderRGBA, 1, 1, 1, 1 );
+	trap_R_AddRefEntityToScene( &re );
+}
+
+#define ROOTS			7
+
 void CG_Tentacle( centity_t *cent ) {
 	entityState_t	*es = &cent->currentState;
-	int				state = es->frame, age = cg.time - es->time, i, last;
-	float			side, t, f, thick;
-	vec3_t			at[TENT_PIECES + 1], held, p, q, old, d, x, y;
-	refEntity_t		re;
+	int				state = es->frame, age = cg.time - es->time, i, last, ship = es->generic1 & 1;
+	float			side, t, f;
+	vec3_t			at[TENT_PIECES + 1], held, p, old, d, light, a, b, c;
 	qboolean		cut = state == TENT_LEAVES && !es->time2;
 
-	side = cent->lerpOrigin[0] > ( es->generic1 & 1 ? SHIP_GAP : -SHIP_GAP ) ? 1 : -1;		// it bends to -side
+	side = cent->lerpOrigin[0] > ( ship ? SHIP_GAP : -SHIP_GAP ) ? 1 : -1;		// it bends to -side
 	if ( state == TENT_HOLDS && es->otherEntityNum < MAX_CLIENTS ) {
 		if ( es->otherEntityNum == cg.predictedPlayerState.clientNum ) {
 			VectorCopy( cg.predictedPlayerState.origin, held );
@@ -78,41 +125,44 @@ void CG_Tentacle( centity_t *cent ) {
 		VectorCopy( es->origin2, held );
 	}
 	BG_Tentacle( es, cent->lerpOrigin, held, cg.time, at );		// (the server knows where it is, too: it can be shot there)
+	VectorCopy( cent->lerpOrigin, light );
+	light[2] += SHIP_MAIN + 200;
+	if ( state != TENT_LEAVES || cut ) {
+		body[ship].arms = cg.time;
+	}
 
 	last = cut ? 9 : PIECES;
 	VectorCopy( at[0], old );
 	for ( i = 1 ; i <= last ; i++ ) {
 		t = i / (float)PIECES;
-		VectorCopy( at[i], p );
-		thick = 2.2f * ( 1 - 0.86f * t );
-		VectorSubtract( p, old, d );
-		f = VectorNormalize( d );
-		// the suckers look down, or to the ship
-		VectorSet( q, -side * 0.5f, 0, -1 );
-		VectorMA( q, -DotProduct( q, d ), d, y );
-		if ( VectorNormalize( y ) < 0.05f ) {
-			VectorSet( y, -side, 0, 0 );
+		ArmPiece( i == last ? ( cut ? kk.stump : kk.tip ) : kk.piece, old, at[i], side, 2.2f * ( 1 - 0.86f * t ), light );
+		VectorCopy( at[i], old );
+	}
+	// from the water down to where it grows out of the body
+	if ( body[ship].lip ) {
+		VectorCopy( at[0], a );
+		VectorSet( c, ( ship ? SHIP_GAP : -SHIP_GAP ) + side * BODY_X * 1.02f * body[ship].wide * sqrt( 1 - ( at[0][1] / BODY_Y ) * ( at[0][1] / BODY_Y ) ), at[0][1], body[ship].lip - 90 );
+		if ( Distance( a, c ) > 60 ) {
+			// (first on in the direction in which it comes, then in from the side)
+			VectorSubtract( at[0], at[1], d );
+			VectorNormalize( d );
+			f = Distance( a, c ) * 0.4f;
+			VectorMA( a, f, d, b );
+			b[0] += side * f * 0.55f;
+			b[1] += sin( cg.time * 0.0011f + es->number ) * 26;
+			VectorCopy( a, p );
+			for ( i = 1 ; i <= ROOTS ; i++ ) {
+				int		k;
+				vec3_t	q;
+
+				t = i / (float)ROOTS;
+				for ( k = 0 ; k < 3 ; k++ ) {
+					q[k] = a[k] * ( 1 - t ) * ( 1 - t ) + b[k] * 2 * t * ( 1 - t ) + c[k] * t * t;
+				}
+				ArmPiece( kk.piece, q, p, side, 2.2f + 1.9f * t * t, light );
+				VectorCopy( q, p );
+			}
 		}
-		CrossProduct( y, d, x );
-		memset( &re, 0, sizeof( re ) );
-		re.hModel = i == last ? ( cut ? kk.stump : kk.tip ) : kk.piece;
-		re.renderfx = RF_NOSHADOW | RF_LIGHTING_ORIGIN;
-		VectorCopy( old, re.origin );
-		VectorCopy( old, re.oldorigin );
-		VectorCopy( cent->lerpOrigin, re.lightingOrigin );
-		re.lightingOrigin[2] += SHIP_MAIN + 200;
-		// the model is 32 long (z) and 24 thick; it reaches a bit into the next
-		VectorScale( x, thick, re.axis[0] );
-		VectorScale( y, thick, re.axis[1] );
-		VectorScale( d, f / 32 * 1.06f, re.axis[2] );
-		VectorInverse( re.axis[1] );
-		VectorInverse( re.axis[0] );
-		re.nonNormalizedAxes = qtrue;
-		Colour( re.shaderRGBA, 1, 1, 1, 1 );
-		if ( p[2] > -120 || old[2] > -120 ) {
-			trap_R_AddRefEntityToScene( &re );
-		}
-		VectorCopy( p, old );
 	}
 	if ( cut && age < 900 && cg.time - cent->miscTime > 40 ) {
 		cent->miscTime = cg.time;
@@ -127,49 +177,161 @@ void CG_Tentacle( centity_t *cent ) {
 	}
 }
 
-// ------------------------------------------------------------ the mouth
+// ------------------------------------------------------------ the body and its mouth
 
 void CG_KrakenMouth( centity_t *cent ) {
 	entityState_t	*es = &cent->currentState;
-	int				age = cg.time - es->time;
-	refEntity_t		re;
-	float			f, wide, sink = -bg_ships[es->generic1 & 1].org[2];
+	int				ship = es->generic1 & 1;
 
-	// it comes up around the ship, and closes over what's left of it
-	f = Ease( age / 3400.0f );
-	wide = 1;
-	if ( bg_ships[es->generic1 & 1].state == SHIP_GOING ) {
-		wide = 1 - 0.55f * Ease( ( sink - 200 ) / 1500.0f );
-	} else if ( bg_ships[es->generic1 & 1].state == SHIP_LOST ) {
-		wide = 0.45f;
-	}
-	memset( &re, 0, sizeof( re ) );
-	re.hModel = kk.mouth;
-	VectorCopy( cent->lerpOrigin, re.origin );
-	re.origin[2] = -720 + 890 * f - ( 1 - wide ) * 220;
-	if ( bg_ships[es->generic1 & 1].state == SHIP_LOST ) {
-		re.origin[2] -= ( cg.time - eats[es->generic1 & 1] > 9000 ? 0.12f : 0.05f ) * ( cg.time - eats[es->generic1 & 1] - 6000 );
-	}
-	VectorCopy( re.origin, re.oldorigin );
-	VectorCopy( cent->lerpOrigin, re.lightingOrigin );
-	re.lightingOrigin[2] = 160;
-	re.renderfx = RF_NOSHADOW | RF_LIGHTING_ORIGIN;
-	VectorSet( re.axis[0], 3 * wide, 0, 0 );
-	VectorSet( re.axis[1], 0, 3 * wide, 0 );
-	VectorSet( re.axis[2], 0, 0, 4 );
-	re.nonNormalizedAxes = qtrue;
-	Colour( re.shaderRGBA, 1, 1, 1, 1 );
-	if ( re.origin[2] > -900 ) {
-		trap_R_AddRefEntityToScene( &re );
-	}
-	if ( cg.time - cent->trailTime > 30 ) {
+	body[ship].mouth = cg.time;
+	body[ship].since = es->time;
+	body[ship].shut = es->time2;
+	if ( cg.time - cent->trailTime > 30 && body[ship].lip > -250 ) {
 		vec3_t	p, v;
 		float	w = random() * M_PI * 2;
 
 		cent->trailTime = cg.time;
-		VectorSet( p, cent->lerpOrigin[0] + cos( w ) * 555 * wide, sin( w ) * 1230 * wide, 4 );
+		VectorSet( p, cent->lerpOrigin[0] + cos( w ) * ( BODY_X + 20 ) * body[ship].wide, sin( w ) * BODY_Y * body[ship].longer, 4 );
 		VectorSet( v, crandom() * 50, crandom() * 50 - 40, 90 + rand() % 160 );
 		Puff( kk.splash, p, v, 26 + rand() % 34, 0.85f, 0.9f, 0.95f, 0.75f, 1100 );
+	}
+}
+
+// a ring of teeth. lean = degrees inwards
+static void Teeth( int ship, int num, float ring, float down, float size, float lean ) {
+	int			i;
+	float		a, s, c, mid = ship ? SHIP_GAP : -SHIP_GAP, k;
+	vec3_t		out, up;
+	refEntity_t	re;
+
+	for ( i = 0 ; i < num ; i++ ) {
+		// (they stand closer where the ring is long and straight)
+		a = ( i + 0.5f ) * 2 * M_PI / num;
+		a -= 0.24f * sin( 2 * a );
+		k = size * ( 0.82f + 0.36f * ( ( i * 7 + num ) % 11 ) / 10.0f );
+		VectorSet( out, cos( a ) / ( BODY_X * body[ship].wide ), sin( a ) / ( BODY_Y * body[ship].longer ), 0 );
+		VectorNormalize( out );
+		s = sin( ( lean + ( i * 5 ) % 7 - 3 ) * M_PI / 180 );
+		c = cos( ( lean + ( i * 5 ) % 7 - 3 ) * M_PI / 180 );
+		memset( &re, 0, sizeof( re ) );
+		re.hModel = kk.tooth;
+		VectorSet( re.origin, mid + cos( a ) * BODY_X * ring * body[ship].wide, sin( a ) * BODY_Y * ring * body[ship].longer, body[ship].lip - down );
+		VectorCopy( re.origin, re.oldorigin );
+		VectorSet( re.lightingOrigin, mid, re.origin[1], 420 );
+		re.renderfx = RF_NOSHADOW | RF_LIGHTING_ORIGIN;
+		// x of the model = outwards
+		VectorSet( up, -out[0] * s, -out[1] * s, c );
+		VectorSet( re.axis[0], out[0] * c * k, out[1] * c * k, s * k );
+		VectorSet( re.axis[1], -out[1] * k, out[0] * k, 0 );
+		VectorScale( up, k, re.axis[2] );
+		re.nonNormalizedAxes = qtrue;
+		Colour( re.shaderRGBA, 1, 1, 1, 1 );
+		trap_R_AddRefEntityToScene( &re );
+	}
+}
+
+static void Body( int ship ) {
+	float		to, f, step = cg.frametime * 0.001f, sunk = -bg_ships[ship].org[2], mid = ship ? SHIP_GAP : -SHIP_GAP;
+	int			age, i, k;
+	refEntity_t	re;
+	vec3_t		p[4], at;
+	byte		c[4];
+
+	if ( cg.time - body[ship].mouth < 300 && cg.time >= body[ship].mouth ) {
+		age = cg.time - body[ship].since;
+		f = Ease( age / 3400.0f );
+		body[ship].lip = BODY_WAITS + ( 20 - BODY_WAITS ) * f;
+		body[ship].lean = 48 - 60 * f;
+		body[ship].wide = 0.92f + 0.08f * f;
+		body[ship].longer = 1;
+		if ( bg_ships[ship].state == SHIP_GOING || body[ship].shut ) {
+			f = Ease( ( sunk - 40 ) / ( JAWS_DEPTH - 40.0f ) );
+			body[ship].wide -= 0.2f * f;
+			body[ship].lean += 26 * f;
+		}
+		if ( body[ship].shut ) {
+			f = ( cg.time - body[ship].shut ) / (float)JAWS_SHUT;
+			f = f < 0 ? 0 : f > 1 ? 1 : f * f;
+			body[ship].lean += ( 76 - body[ship].lean ) * f;
+			body[ship].wide += ( 0.67f - body[ship].wide ) * f;
+			body[ship].longer = 1 - 0.07f * f;
+			if ( f < 1 ) {
+				body[ship].hullThen = bg_ships[ship].org[2];
+			} else {
+				if ( !body[ship].hullThen ) {
+					body[ship].hullThen = -JAWS_DEPTH;
+				}
+				if ( bg_ships[ship].state == SHIP_LOST ) {
+					body[ship].lip += bg_ships[ship].org[2] - body[ship].hullThen;		// both together
+				}
+			}
+		}
+	} else {
+		body[ship].hullThen = 0;
+		body[ship].wide = 0.92f;
+		body[ship].longer = 1;
+		body[ship].lean = 48;
+		to = BODY_DEEP;
+		if ( ( cg.time - body[ship].arms < 300 && cg.time >= body[ship].arms ) || ( comes[ship] && !leaves[ship] && cg.time - comes[ship] < KRAKEN_WARNS + 1500 ) ) {
+			to = BODY_WAITS;
+			if ( !body[ship].lip ) {
+				body[ship].lip = BODY_DEEP;
+			}
+		}
+		if ( !body[ship].lip ) {
+			return;
+		}
+		if ( body[ship].lip < to ) {
+			body[ship].lip += 700 * step;
+			if ( body[ship].lip > to ) {
+				body[ship].lip = to;
+			}
+		} else {
+			body[ship].lip -= 480 * step;
+			if ( body[ship].lip < to ) {
+				body[ship].lip = to;
+			}
+		}
+		if ( body[ship].lip <= BODY_DEEP && to <= BODY_DEEP ) {
+			body[ship].lip = 0;
+			return;
+		}
+	}
+	if ( body[ship].lip < BODY_DEEP ) {
+		return;
+	}
+	memset( &re, 0, sizeof( re ) );
+	re.hModel = kk.body;
+	VectorSet( re.origin, mid, 0, body[ship].lip );
+	VectorCopy( re.origin, re.oldorigin );
+	VectorSet( re.lightingOrigin, mid, 0, 420 );
+	re.renderfx = RF_NOSHADOW | RF_LIGHTING_ORIGIN;
+	// (it breathes)
+	f = 1 + 0.012f * sin( cg.time * 0.0016f );
+	VectorSet( re.axis[0], 3 * body[ship].wide * f, 0, 0 );
+	VectorSet( re.axis[1], 0, 3 * body[ship].longer, 0 );
+	VectorSet( re.axis[2], 0, 0, 4 );
+	re.nonNormalizedAxes = qtrue;
+	Colour( re.shaderRGBA, 1, 1, 1, 1 );
+	trap_R_AddRefEntityToScene( &re );
+	Teeth( ship, 46, 1, 6, 4.3f, body[ship].lean );
+	Teeth( ship, 34, 0.90f, 60, 2.5f, body[ship].lean * 0.8f );
+
+	// two eyes on each side of it
+	for ( i = -1 ; i < 2 ; i += 2 ) {
+		for ( k = -1 ; k < 2 ; k += 2 ) {
+			f = sin( cg.time * 0.0009f + i * 2 + k + ship );
+			f = Ease( ( f + 0.93f ) * 9 );			// (it blinks)
+			VectorSet( at, mid + i * ( BODY_X * 1.19f * body[ship].wide * 0.955f + 16 ), k * 420 * body[ship].longer, body[ship].lip - 330 );
+			Colour( c, 1, 1, 1, 1 );
+			for ( age = 0 ; age < 4 ; age++ ) {
+				VectorCopy( at, p[age] );
+				p[age][1] += age == 0 || age == 3 ? -115 : 115;
+				p[age][0] -= i * ( ( age == 0 || age == 3 ) == ( k < 0 ) ? 26 : -8 );
+				p[age][2] += ( age < 2 ? -92 : 92 ) * f;
+			}
+			Quad( kk.eye, p[0], p[1], p[2], p[3], 0, 1, c, c );
+		}
 	}
 }
 
@@ -212,6 +374,15 @@ qboolean CG_KrakenEvent( centity_t *cent, int event, vec3_t position ) {
 			eats[ship] = cg.time;
 			leaves[ship] = cg.time + 14000;
 			trap_S_StartLocalSound( kk.gulp, CHAN_LOCAL_SOUND );
+			break;
+		case KRAKEN_SNAPS:
+			trap_S_StartLocalSound( kk.jaws, CHAN_LOCAL_SOUND );
+			VectorSet( p, position[0], 0, 100 );
+			Shake( p, 14, 3200 );
+			for ( i = 0 ; i < 14 ; i++ ) {
+				VectorSet( p, position[0] + cos( i * 0.45f ) * 380, sin( i * 0.45f ) * 1100, 6 );
+				Splash( p, 190 );
+			}
 			break;
 		}
 		return qtrue;
@@ -259,6 +430,7 @@ void CG_AddKraken( void ) {
 	static int	next;
 
 	for ( ship = 0 ; ship < 2 ; ship++ ) {
+		Body( ship );
 		if ( !comes[ship] ) {
 			continue;
 		}

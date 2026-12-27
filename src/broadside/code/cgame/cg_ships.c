@@ -21,6 +21,7 @@ static const char	*shipNames[] = { "Black Marlin", "Rusty Mermaid", "Widow's Gri
 static struct {
 	qhandle_t	carriage, cannon, ball, isle[4], drift[2], shark, keg, harpoon, splinter, plank;
 	qhandle_t	glow, puff, splash, gull, wake, ballhole, line, white, feather, smoketrail, sail[2];
+	sfxHandle_t	snap;
 	sfxHandle_t	bell, bite, cannonShot, cannonFar, coin, crash, creak, flood, fuse, groan, gullCry, horn, kegBounce, reel, sea, splashSound, stab, rip, whoosh, steal;
 } sh;
 
@@ -39,6 +40,24 @@ static int			nextMark;
 static int			hullNum[2], floodNum[2], seaNum, isleNum;
 static float		sailed = 0;			// so far
 static float		hullTilt[2];
+
+// what has broken off, on its way into the sea
+#define MAX_FLYING		60
+typedef struct {
+	qhandle_t	model;
+	int			start;
+	vec3_t		mid, from, vel, axis;
+	float		spin, pull, size;
+	qboolean	wet;
+} flying_t;
+
+static flying_t		flying[MAX_FLYING];
+static int			nextFlying;
+static struct {
+	int			first;				// model of the first piece, 0 = we don't know the ship yet
+	int			gone[3];
+	vec3_t		mins[MAX_BITS], maxs[MAX_BITS];
+} seen[2];
 
 void CG_ShipsRegister( void ) {
 	int		i;
@@ -101,6 +120,9 @@ void CG_ShipsRegister( void ) {
 		marks[i].ship = -1;
 	}
 	memset( bg_ships, 0, sizeof( bg_ships ) );
+	memset( seen, 0, sizeof( seen ) );
+	memset( flying, 0, sizeof( flying ) );
+	sh.snap = SOUND( "mastsnap" );
 	hullNum[0] = hullNum[1] = floodNum[0] = floodNum[1] = seaNum = isleNum = 0;
 	bg_ships[2].state = SHIP_LOST;
 	CG_PourKey( qtrue );
@@ -222,9 +244,6 @@ qboolean CG_ShipPartSolid( const entityState_t *es ) {
 		hullNum[ship] = es->number;
 	} else if ( part == PART_FLOOD ) {
 		floodNum[ship] = es->number;
-		return qfalse;
-	}
-	if ( part == PART_SAIL ) {
 		return qfalse;
 	}
 	return !hullNum[ship] || cg_entities[hullNum[ship]].currentState.weapon != SHIP_LOST;
@@ -722,6 +741,172 @@ void CG_ShipRope( centity_t *cent ) {
 	}
 }
 
+// ------------------------------------------------------------ the pieces of the ships
+
+static const entityState_t *Hull( int ship ) {
+	const entityState_t	*es = &cg_entities[hullNum[ship]].currentState;
+
+	return hullNum[ship] && cg_entities[hullNum[ship]].currentValid && es->otherEntityNum && es->legsAnim <= MAX_BITS ? es : NULL;
+}
+
+// (from CG_ClipMoveToEntities) you bump into those that are still there
+void CG_ShipBitsClip( const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const vec3_t lo, const vec3_t hi, int skipNumber, int mask, trace_t *tr ) {
+	int					ship, i;
+	const entityState_t	*es;
+	vec3_t				org;
+	trace_t				t;
+
+	for ( ship = 0 ; ship < 2 ; ship++ ) {
+		es = Hull( ship );
+		if ( !es || !seen[ship].first || es->weapon == SHIP_LOST || es->number == skipNumber ) {
+			continue;
+		}
+		BG_EvaluateTrajectory( &es->pos, cg.physicsTime, org );
+		for ( i = 0 ; i < es->legsAnim ; i++ ) {
+			if ( lo[0] > org[0] + seen[ship].maxs[i][0] || hi[0] < org[0] + seen[ship].mins[i][0] || lo[1] > org[1] + seen[ship].maxs[i][1]
+				|| hi[1] < org[1] + seen[ship].mins[i][1] || lo[2] > org[2] + seen[ship].maxs[i][2] || hi[2] < org[2] + seen[ship].mins[i][2] || BIT_GONE( es, i ) ) {
+				continue;
+			}
+			trap_CM_TransformedBoxTrace( &t, start, end, mins, maxs, trap_CM_InlineModel( es->otherEntityNum + i ), mask, org, vec3_origin );
+			if ( t.allsolid || t.fraction < tr->fraction ) {
+				t.entityNum = es->number;		// (as in G_ShipTrace)
+				*tr = t;
+			} else if ( t.startsolid ) {
+				tr->startsolid = qtrue;
+			}
+			if ( tr->allsolid ) {
+				return;
+			}
+		}
+	}
+}
+
+static void BitFlies( int ship, int num ) {
+	flying_t	*p = &flying[nextFlying];
+	vec3_t		size, dir, at, v;
+	int			i, k;
+	float		out;
+	qboolean	bitten = bg_ships[ship].state == SHIP_LOST || bg_ships[ship].org[2] < -JAWS_DEPTH + 10;
+
+	nextFlying = ( nextFlying + 1 ) % MAX_FLYING;
+	memset( p, 0, sizeof( *p ) );
+	p->model = cgs.inlineDrawModel[seen[ship].first + num];
+	p->start = cg.time;
+	VectorSubtract( seen[ship].maxs[num], seen[ship].mins[num], size );
+	VectorAdd( seen[ship].maxs[num], seen[ship].mins[num], p->mid );
+	VectorScale( p->mid, 0.5f, p->mid );
+	VectorAdd( p->mid, bg_ships[ship].org, p->from );
+	p->size = VectorLength( size );
+
+	// away from the middle of the ship. What's in the middle: to one side or the other
+	out = p->mid[0] - ( ship ? SHIP_GAP : -SHIP_GAP );
+	out = fabs( out ) < 60 ? crandom() : out < 0 ? -0.7f - 0.3f * random() : 0.7f + 0.3f * random();
+	VectorSet( dir, out, crandom() * 0.5f, 0 );
+	if ( p->size > 420 ) {						// a mast, a sail
+		VectorSet( p->vel, ( out < 0 ? -1 : 1 ) * ( 110 + rand() % 110 ), crandom() * 90, bitten ? 170 + rand() % 160 : 40 );
+		p->pull = 420;
+		p->spin = 24 + rand() % 30;
+		VectorSet( p->axis, crandom() * 0.4f, out < 0 ? -1 : 1, 0 );		// it topples
+		trap_S_StartSound( p->from, ENTITYNUM_WORLD, CHAN_AUTO, sh.snap );
+	} else {
+		VectorSet( p->vel, dir[0] * ( 170 + rand() % 150 ), dir[1] * 200, 150 + rand() % 170 );
+		p->pull = 760;
+		p->spin = 90 + rand() % 200;
+		VectorSet( p->axis, crandom(), crandom(), crandom() * 0.5f );
+	}
+	VectorNormalize( p->axis );
+	if ( VectorLength( p->axis ) < 0.5f ) {
+		VectorSet( p->axis, 0, 1, 0 );
+	}
+	k = 5 + p->size / 45;
+	for ( i = 0 ; i < k && i < 16 ; i++ ) {
+		at[0] = p->from[0] + crandom() * size[0] * 0.4f;
+		at[1] = p->from[1] + crandom() * size[1] * 0.4f;
+		at[2] = p->from[2] + crandom() * size[2] * 0.4f;
+		Junk( i % 3 ? sh.splinter : sh.plank, at, dir, 240, 1, 2600 );
+		if ( i % 3 == 0 ) {
+			VectorSet( v, dir[0] * 40, dir[1] * 40, 20 );
+			Puff( sh.puff, at, v, 18 + rand() % 14, 0.62f, 0.52f, 0.40f, 0.5f, 900 );
+		}
+	}
+	trap_S_StartSound( p->from, ENTITYNUM_WORLD, CHAN_AUTO, sh.crash );
+
+	// the holes in it go as well
+	for ( i = 0 ; i < MAX_SHIP_MARKS ; i++ ) {
+		if ( marks[i].ship == ship && marks[i].at[0] > seen[ship].mins[num][0] - 3 && marks[i].at[0] < seen[ship].maxs[num][0] + 3 && marks[i].at[1] > seen[ship].mins[num][1] - 3
+			&& marks[i].at[1] < seen[ship].maxs[num][1] + 3 && marks[i].at[2] > seen[ship].mins[num][2] - 3 && marks[i].at[2] < seen[ship].maxs[num][2] + 3 ) {
+			marks[i].ship = -1;
+		}
+	}
+}
+
+// what has come off since the last time, and what's in the air
+static void Bits( void ) {
+	int					ship, i, gone[3];
+	const entityState_t	*es;
+	flying_t			*p;
+	refEntity_t			re;
+	float				t;
+	vec3_t				at;
+
+	for ( ship = 0 ; ship < 2 ; ship++ ) {
+		es = Hull( ship );
+		if ( !es ) {
+			continue;
+		}
+		gone[0] = es->time;
+		gone[1] = es->time2;
+		gone[2] = es->powerups;
+		if ( seen[ship].first != es->otherEntityNum ) {
+			seen[ship].first = es->otherEntityNum;
+			for ( i = 0 ; i < es->legsAnim ; i++ ) {
+				trap_R_ModelBounds( cgs.inlineDrawModel[es->otherEntityNum + i], seen[ship].mins[i], seen[ship].maxs[i] );
+			}
+		} else if ( gone[0] != seen[ship].gone[0] || gone[1] != seen[ship].gone[1] || gone[2] != seen[ship].gone[2] ) {
+			for ( i = 0 ; i < es->legsAnim ; i++ ) {
+				if ( ( ( gone[i >> 5] & ~seen[ship].gone[i >> 5] ) >> ( i & 31 ) ) & 1 ) {
+					BitFlies( ship, i );
+				}
+			}
+		}
+		memcpy( seen[ship].gone, gone, sizeof( gone ) );
+	}
+
+	for ( i = 0, p = flying ; i < MAX_FLYING ; i++, p++ ) {
+		if ( !p->model ) {
+			continue;
+		}
+		t = ( cg.time - p->start ) * 0.001f;
+		VectorMA( p->from, t, p->vel, at );
+		at[2] -= 0.5f * p->pull * t * t;
+		if ( t < 0 || t > 9 || at[2] < -p->size * 0.5f - 40 ) {
+			p->model = 0;
+			continue;
+		}
+		if ( !p->wet && at[2] < 10 ) {
+			p->wet = qtrue;
+			at[2] = 0;
+			Splash( at, p->size > 420 ? 260 : 90 );
+			trap_S_StartSound( at, ENTITYNUM_WORLD, CHAN_AUTO, sh.splashSound );
+			at[2] = p->from[2] + t * p->vel[2] - 0.5f * p->pull * t * t;
+		}
+		memset( &re, 0, sizeof( re ) );
+		re.hModel = p->model;
+		re.renderfx = RF_NOSHADOW;
+		Colour( re.shaderRGBA, 1, 1, 1, 1 );
+		RotatePointAroundVector( re.axis[0], p->axis, axisDefault[0], p->spin * t );
+		RotatePointAroundVector( re.axis[1], p->axis, axisDefault[1], p->spin * t );
+		RotatePointAroundVector( re.axis[2], p->axis, axisDefault[2], p->spin * t );
+		// (it turns around its own middle)
+		VectorMA( at, -p->mid[0], re.axis[0], at );
+		VectorMA( at, -p->mid[1], re.axis[1], at );
+		VectorMA( at, -p->mid[2], re.axis[2], at );
+		VectorCopy( at, re.origin );
+		VectorCopy( at, re.oldorigin );
+		trap_R_AddRefEntityToScene( &re );
+	}
+}
+
 // a sea that can stand still, and an island that comes up over the horizon
 void CG_ShipPartDraw( const entityState_t *es, refEntity_t *re ) {
 	int		part = es->generic1 & 15, i;
@@ -730,6 +915,16 @@ void CG_ShipPartDraw( const entityState_t *es, refEntity_t *re ) {
 
 	re->shaderRGBA[3] = 255;
 	CG_Dimmed( re->shaderRGBA );
+	if ( part == PART_HULL && es->otherEntityNum ) {
+		refEntity_t	bit = *re;
+
+		for ( i = 0 ; i < es->legsAnim ; i++ ) {
+			if ( !BIT_GONE( es, i ) ) {
+				bit.hModel = cgs.inlineDrawModel[es->otherEntityNum + i];
+				trap_R_AddRefEntityToScene( &bit );
+			}
+		}
+	}
 	if ( part == PART_SEA || part == PART_FLOOD ) {
 		re->shaderTime = cg.time * 0.001f - sailed / SAIL_SPEED;
 		AxisClear( re->axis );		// (apos isn't an angle here)
@@ -1127,14 +1322,6 @@ qboolean CG_ShipEvent( centity_t *cent, int event, vec3_t position ) {
 			}
 		}
 		return qtrue;
-	case EV_PANEL:
-		VectorSet( dir, es->generic1 ? -1 : 1, 0, 0.2f );
-		for ( i = 0 ; i < 18 ; i++ ) {
-			VectorSet( p, position[0], position[1] + crandom() * 28, position[2] + crandom() * 26 );
-			Junk( i % 3 ? sh.plank : sh.splinter, p, dir, 300, 1, 3000 );
-		}
-		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, sh.crash );
-		return qtrue;
 	case EV_HARPOON_HIT:
 		ByteToDir( es->eventParm, dir );
 		trap_S_StartSound( position, ENTITYNUM_WORLD, CHAN_AUTO, sh.stab );
@@ -1407,6 +1594,7 @@ void CG_AddShips( void ) {
 		Foam( i );
 		ShipSmoke( i );
 	}
+	Bits();
 	Marks();
 	CG_AddSkeletons();
 	CG_AddKraken();

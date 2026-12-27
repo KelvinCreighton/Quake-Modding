@@ -613,6 +613,9 @@ qboolean G_LivePlayer( gentity_t *ent, vec3_t origin, vec3_t angles ) {
 		return qfalse;
 	}
 	if ( lp->mover >= 0 ) {		// the platform has moved on in the meantime
+#ifdef LIVE_STATE
+		lp->mover = G_StateMover( lp->mover );
+#endif
 		mover = Live_Mover( lp->mover );
 		if ( !mover ) {
 			return qfalse;

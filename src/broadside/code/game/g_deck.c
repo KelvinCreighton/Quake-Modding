@@ -361,16 +361,19 @@ void G_TreasureDrop( gentity_t *ent ) {
 
 // map k turns up, not where the other one lies
 static qboolean PlaceMap( int k ) {
-	int			i, m, n;
+	int			i = -1, m, n;
 	vec3_t		at;
 	gentity_t	*map, *e;
 
 	for ( n = 0 ; n < 20 ; n++ ) {
-		i = PickSpot( qfalse );
-		if ( i < 0 ) {
-			return qfalse;
+		// anywhere on the open decks of the ship that's there
+		if ( !G_ShipTopPlace( bg_ships[0].state != SHIP_AFLOAT, at ) ) {
+			i = PickSpot( qfalse );
+			if ( i < 0 ) {
+				return qfalse;
+			}
+			SpotAt( i, at );
 		}
-		SpotAt( i, at );
 		at[2] += 24;
 		for ( m = 0, e = g_entities ; m < level.num_entities ; m++, e++ ) {
 			if ( e->inuse && e->s.eType == ET_ITEM && e->item && e->item->giType == IT_WEAPON && e->item->giTag == WP_MAP && Distance( e->r.currentOrigin, at ) < 200 ) {
@@ -384,7 +387,7 @@ static qboolean PlaceMap( int k ) {
 	map = LaunchItem( BG_FindItemForWeapon( WP_MAP ), at, vec3_origin );
 	map->nextthink = 0;			// it stays until somebody finds it
 	map->mapNum = k;
-	G_LogPrintf( "TreasureMap: %i at %i, X at %i\n", k, i, target[k] );
+	G_LogPrintf( "TreasureMap: %i at %i %i %i, X at %i\n", k, (int)at[0], (int)at[1], (int)at[2], target[k] );
 	return qtrue;
 }
 
@@ -652,6 +655,16 @@ qboolean G_DeckCommand( const char *cmd ) {
 	char	s[32];
 	int		i, w;
 
+	if ( !Q_stricmp( cmd, "shipmapspots" ) ) {	// where a treasure map could lie, on both ships
+		vec3_t	at;
+
+		for ( i = 0 ; i < 60 ; i++ ) {
+			if ( G_ShipTopPlace( i & 1, at ) ) {
+				G_Printf( "MAPSPOT %i %i %i %i\n", i & 1, (int)( at[0] - bg_ships[i & 1].org[0] ), (int)( at[1] - bg_ships[i & 1].org[1] ), (int)( at[2] - bg_ships[i & 1].org[2] ) );
+			}
+		}
+		return qtrue;
+	}
 	if ( !Q_stricmp( cmd, "shipmap" ) ) {
 		nextMap[0] = nextMap[1] = level.time;
 		return qtrue;

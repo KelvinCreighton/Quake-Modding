@@ -245,12 +245,13 @@ int BG_ShipContents( const vec3_t p, int contents );
 // what a func_ship is (s.generic1 of it, + 16 for the second ship)
 #define PART_HULL			1		// s.weapon = state, s.frame = how whole it still is (%), s.otherEntityNum2 = its name
 #define PART_FLOOD			2
-#define PART_PANEL			3
 #define PART_GATE			4
 #define PART_LEVER			5
 #define PART_SEA			7		// what you see of the sea. s.apos = how far the ships have come (along y)
 #define PART_ISLE			8
-#define PART_SAIL			6		// s.time = when it came down
+#define PART_BIT			6		// a piece that can break off. Nobody is told about them one by one: the hull has them all.
+#define MAX_BITS			80		// Its s.time, s.time2, s.powerups = which ones are gone, s.otherEntityNum = model of the first, s.legsAnim = how many
+#define BIT_GONE( es, i )	( ( ( i ) < 32 ? ( es )->time >> ( i ) : ( i ) < 64 ? ( es )->time2 >> ( ( i ) - 32 ) : ( es )->powerups >> ( ( i ) - 64 ) ) & 1 )
 
 #define TR_COURSE			7		// along y, trDelta[1] a second at first, trDelta[0] a second after trDuration
 #define TR_SAIL				6		// a trajectory: comes from trBase + trDelta, slower and slower, and stops at trBase
@@ -297,7 +298,10 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define KRAKEN_GRIPS		1
 #define KRAKEN_LEAVES		2
 #define KRAKEN_EATS			3
+#define KRAKEN_SNAPS		4
 #define KRAKEN_WARNS		6000	// ms
+#define JAWS_DEPTH			340		// so deep a ship is when they shut (ET_MOUTH: s.time2 = when they start to)
+#define JAWS_SHUT			300		// ms, so long that takes
 #define KRAKEN_TENTACLES	6
 #define TENT_PIECES			17
 #define TENT_RISES			0
@@ -402,8 +406,8 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define CANNON_DAMAGE		98
 #define CANNON_BLAST		60		// near it
 #define CANNON_RADIUS		240
-#define KEG_AMMO			10		// (a box of them has 4)
-#define KEG_MAX				10		// more nobody can carry
+#define KEG_AMMO			20		// (a box of them has 4)
+#define KEG_MAX				20		// more nobody can carry
 #define KEG_HEAPS			15		// so many heaps of powder are in one (40 or more apart)
 #define GUN_STRENGTH		0.75f	// all guns together: so much of their damage reaches a player (g_combat.c)
 #define BIG_GUNS			( ( 1 << WP_BFG ) | ( 1 << WP_TRIDENT ) | ( 1 << WP_CONCH ) | ( 1 << WP_GEODE ) )	// nobody carries two of these
@@ -690,7 +694,6 @@ typedef enum {
 	EV_BLUNDER,				// broadside: origin2 = direction, eventParm = seed, otherEntityNum = who
 	EV_SHIPGUN_FIRE,		// eventParm = ByteToDir
 	EV_BALL_HIT,			// eventParm = direction, generic1: 0 = wood, 1 = somebody, 2 = the sea
-	EV_PANEL,				// a piece of the hull breaks out
 	EV_HARPOON_HIT,			// generic1: 1 = in somebody
 	EV_KEG_BOUNCE,
 	EV_KEG_BLAST,

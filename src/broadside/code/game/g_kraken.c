@@ -298,6 +298,10 @@ static void RunArm( gentity_t *arm ) {
 		VectorCopy( arm->s.origin2, at );
 		at[2] += 16;
 		ArmEvent( arm, arm->s.origin2, 1 );
+		G_ShipBreak( kr.ship, arm->s.origin2, 380, ENTITYNUM_NONE );
+		if ( rand() & 1 ) {
+			G_ShipBreak( kr.ship, arm->s.origin2, 380, ENTITYNUM_NONE );
+		}
 		for ( i = 0 ; i < level.num_entities ; i++ ) {
 			who = &g_entities[i];
 			if ( !who->inuse || !who->takedamage || who->s.eType == ET_TENTACLE || who->s.eType == ET_MISSILE ) {
@@ -472,6 +476,31 @@ static void MouthOpens( int since ) {
 	trap_LinkEntity( kr.mouth );
 }
 
+// it has the ship in its mouth: 0 = that's still open, 1 = it shuts, 2 = shut
+int G_KrakenJaws( int ship ) {
+	int		i;
+
+	if ( !kr.mouth || kr.state != K_MOUTH || kr.ship != ship ) {
+		return 0;
+	}
+	if ( !kr.mouth->s.time2 ) {
+		if ( bg_ships[ship].org[2] > -JAWS_DEPTH ) {
+			return 0;
+		}
+		kr.mouth->s.time2 = level.time;
+		Tell( KRAKEN_SNAPS );
+		for ( i = 0 ; i < KRAKEN_TENTACLES ; i++ ) {
+			if ( kr.arm[i] ) {
+				ArmState( kr.arm[i], TENT_LEAVES );		// (out of the way)
+				kr.arm[i]->think = G_FreeEntity;
+				kr.arm[i]->nextthink = level.time + 2500;
+				kr.arm[i] = NULL;
+			}
+		}
+	}
+	return level.time - kr.mouth->s.time2 < JAWS_SHUT ? 1 : 2;
+}
+
 void G_KrakenFrame( void ) {
 	int		i, age = level.time - kr.since;
 
@@ -611,6 +640,9 @@ void G_KrakenSave( livePut_t put ) {
 			put( va( "arm %i %i %i\n", i, arm->health, arm->count ) );
 		}
 	}
+	if ( kr.mouth && kr.mouth->s.time2 ) {
+		put( va( "jaws %i\n", level.time - kr.mouth->s.time2 ) );
+	}
 	for ( i = 0 ; i < level.maxclients ; i++ ) {
 		if ( kr.by[i] && kr.state != K_SLEEPS ) {
 			put( va( "armby %i %f\n", i, kr.by[i] ) );
@@ -661,6 +693,13 @@ qboolean G_KrakenLine( const char *token, char **p ) {
 			if ( kr.state == K_MOUTH ) {
 				arm->takedamage = qfalse;
 			}
+		}
+		return qtrue;
+	}
+	if ( !strcmp( token, "jaws" ) ) {
+		i = G_StateInt( p );
+		if ( kr.mouth ) {
+			kr.mouth->s.time2 = level.time - i;
 		}
 		return qtrue;
 	}

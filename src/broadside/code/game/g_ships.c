@@ -33,7 +33,8 @@ Where they are and where it's wet: bg_ships.c. What you see and hear: cgame/cg_s
 #define SHIP_SCORE		2		// for whoever hurt it most
 
 #define MAX_SHIPGUNS	24
-#define PANELS			4
+#define BREAKS_AT		420		// a ball breaks something off that isn't further away
+#define BIT_BIG			2		// a mast (kind): only the kraken bites that off
 #define MAX_SHIPROPES	8
 #define MAX_SHARKS		3
 #define SHARK_AFTER		5500	// ms in the sea before they come
@@ -41,7 +42,8 @@ Where they are and where it's wet: bg_ships.c. What you see and hear: cgame/cg_s
 #define SHARK_BITE		45
 
 typedef struct {
-	gentity_t	*hull, *flood, *gate, *lever, *panel[4], *sail[2];
+	gentity_t	*hull, *flood, *gate, *lever, *bit[MAX_BITS];
+	int			kind[MAX_BITS], gone[3], numBits;	// of the pieces (kind: broadside.py, bit())
 	qboolean	eaten;
 	int			contents;
 	int			since;			// in this state
@@ -50,7 +52,7 @@ typedef struct {
 	float		deep;			// and how deep it wants to be
 	float		by[MAX_CLIENTS];
 	int			name;
-	int			nextCrew;
+	int			nextCrew, nextCreak;
 	int			gateShut;		// until then
 	qboolean	leverHeld;
 	int			warned;
@@ -64,6 +66,8 @@ static int			numGuns, numRopes;
 static gentity_t	*lands[LANDS];		// ships[2].hull = the one whose turn it is
 static int			landContents[LANDS], nextLand;
 static qboolean		things;				// what lies on the island is there
+static qboolean		liveOld;			// it was saved by a version before the ships had pieces
+static int			frames;				// since the start
 static int			liveSince;			// a new version during the match, then
 
 const char	*shipNames[] = { "Black Marlin", "Rusty Mermaid", "Widow's Grin", "Salty Kraken", "Gilded Rat", "Drowned Duke", "Crimson Gull", "Leaky Lady",
@@ -75,10 +79,11 @@ const char	*shipNames[] = { "Black Marlin", "Rusty Mermaid", "Widow's Grin", "Sa
 /*QUAKED func_ship (0 .5 .8) ?
 "ship"	0 or 1
 "land"	which one of the places where a ship puts in (part isle)
-"part"	hull, flood, panel, gate, lever or sail; sea or isle
+"part"	hull, flood, gate, lever or bit; sea or isle
+"count"	which bit, "kind" what it is
 */
 void SP_func_ship( gentity_t *ent ) {
-	static const char	*names[] = { "", "hull", "flood", "panel", "gate", "lever", "sail", "sea", "isle" };
+	static const char	*names[] = { "", "hull", "flood", "", "gate", "lever", "bit", "sea", "isle" };
 	char	*part;
 	int		i, k, ship;
 	ship_t	*s;
@@ -127,10 +132,6 @@ void SP_func_ship( gentity_t *ent ) {
 		s->flood = ent;
 		ent->r.contents = 0;
 		break;
-	case PART_PANEL:
-		G_SpawnInt( "count", "0", &k );
-		s->panel[k & 3] = ent;
-		break;
 	case PART_GATE:
 		s->gate = ent;
 		break;
@@ -139,12 +140,24 @@ void SP_func_ship( gentity_t *ent ) {
 		break;
 	default:
 		G_SpawnInt( "count", "0", &k );
-		s->sail[k & 1] = ent;
-		ent->r.contents = 0;
-		ent->s.angles2[0] = k & 1 ? 525 : -30;		// its mast
+		k = k < 0 || k >= MAX_BITS ? 0 : k;
+		s->bit[k] = ent;
+		G_SpawnInt( "kind", "0", &s->kind[k] );
+		if ( k >= s->numBits ) {
+			s->numBits = k + 1;
+		}
+		ent->shipBit = k + 1;
+		ent->count = ent->r.contents;
+		ent->s.eType = ET_GENERAL;
+		ent->s.groundEntityNum = ENTITYNUM_NONE;
+		ent->r.svFlags = SVF_USE_CURRENT_ORIGIN | SVF_NOCLIENT;
 		break;
 	}
-	trap_LinkEntity( ent );
+	if ( ent->shipBit ) {
+		trap_UnlinkEntity( ent );	// (see LinkBit)
+	} else {
+		trap_LinkEntity( ent );
+	}
 }
 
 /*QUAKED misc_shipgun (0 .5 .8) (-16 -16 0) (16 16 32)
@@ -205,6 +218,7 @@ void G_ShipsClear( void ) {
 	memset( lands, 0, sizeof( lands ) );
 	numGuns = numRopes = 0;
 	liveSince = 0;
+	frames = 0;
 	things = qfalse;
 	nextLand = LAND_CAVE;
 	bg_land = 0;
@@ -258,6 +272,14 @@ static void SetHull( ship_t *s, int type, const vec3_t base, const vec3_t delta,
 }
 
 // something that isn't a player goes with its ship
+// The server tells everybody who joins about all the things that were there after its first frames. With the pieces of
+// the ships that's too much for one message (nobody could join): they come a moment later, nobody needs to hear of them
+static void LinkBit( gentity_t *ent ) {
+	if ( frames >= 9 ) {
+		trap_LinkEntity( ent );
+	}
+}
+
 static void Carry( gentity_t *ent, ship_t *s ) {
 	vec3_t	was;
 
@@ -266,7 +288,11 @@ static void Carry( gentity_t *ent, ship_t *s ) {
 	BG_EvaluateTrajectory( &ent->s.pos, level.time, ent->r.currentOrigin );
 	VectorCopy( ent->r.currentOrigin, ent->s.origin );
 	if ( ent->r.linked && !VectorCompare( was, ent->r.currentOrigin ) ) {
+		if ( ent->shipBit ) {
+		LinkBit( ent );
+	} else {
 		trap_LinkEntity( ent );
+	}
 	}
 }
 
@@ -327,28 +353,116 @@ static void HideThings( int ship, qboolean hide ) {
 	}
 }
 
-static void Panel( ship_t *s, int i, qboolean there ) {
-	gentity_t	*ent = s->panel[i];
+// ------------------------------------------------------------ the pieces
 
-	if ( !ent || there == ( ent->r.contents != 0 ) ) {
-		return;
+static void TellBits( ship_t *s ) {
+	if ( s->bit[0] ) {
+		s->hull->s.time = s->gone[0];
+		s->hull->s.time2 = s->gone[1];
+		s->hull->s.powerups = s->gone[2];
+		s->hull->s.otherEntityNum = s->bit[0]->s.modelindex;
+		s->hull->s.legsAnim = s->numBits;
 	}
-	if ( there ) {
-		ent->r.contents = CONTENTS_SOLID;
-		ent->r.svFlags &= ~SVF_NOCLIENT;
-	} else {
-		gentity_t	*te;
-		vec3_t		at;
+}
 
-		VectorAdd( ent->r.absmin, ent->r.absmax, at );
-		VectorScale( at, 0.5f, at );
-		te = G_TempEntity( at, EV_PANEL );
-		te->s.generic1 = ent->ship - 1;
-		te->r.svFlags |= SVF_BROADCAST;
-		ent->r.contents = 0;
-		ent->r.svFlags |= SVF_NOCLIENT;
+static qboolean BitGone( const ship_t *s, int i ) {
+	return ( s->gone[i >> 5] >> ( i & 31 ) ) & 1;
+}
+
+// what's still there can be bumped into, unless the whole ship is under water
+static void BitsThere( ship_t *s, qboolean lost ) {
+	int		i;
+
+	for ( i = 0 ; i < s->numBits ; i++ ) {
+		if ( s->bit[i] ) {
+			s->bit[i]->r.contents = lost || BitGone( s, i ) ? 0 : s->bit[i]->count;
+			LinkBit( s->bit[i] );
+		}
 	}
-	trap_LinkEntity( ent );
+	TellBits( s );
+}
+
+static void BitOff( ship_t *s, int i ) {
+	int			k;
+	gentity_t	*e, *bit = s->bit[i];
+
+	s->gone[i >> 5] |= 1 << ( i & 31 );
+	bit->r.contents = 0;
+	LinkBit( bit );
+	TellBits( s );
+	for ( k = MAX_CLIENTS, e = g_entities + k ; k < level.num_entities ; k++, e++ ) {
+		if ( e->inuse && e->item && e->s.eType == ET_ITEM && e->s.groundEntityNum == bit->s.number && ( e->flags & FL_DROPPED_ITEM ) ) {
+			e->s.groundEntityNum = ENTITYNUM_NONE;		// (it lay on it)
+			e->ship = 0;
+			e->s.pos.trType = TR_GRAVITY;
+			e->s.pos.trTime = level.time;
+			VectorCopy( e->r.currentOrigin, e->s.pos.trBase );
+			VectorClear( e->s.pos.trDelta );
+		}
+	}
+}
+
+/*
+Something heavy hit the ship at this place: the piece it hit breaks off, or else the closest one.
+hit = the entity it ran into. qfalse = nothing left there
+*/
+qboolean G_ShipBreak( int ship, const vec3_t at, float range, int hit ) {
+	ship_t		*s = &ships[ship];
+	int			i, k, best = -1;
+	gentity_t	*bit;
+	float		d, dist;
+
+	if ( bg_ships[ship].state != SHIP_AFLOAT && bg_ships[ship].state != SHIP_GOING ) {
+		return qfalse;
+	}
+	for ( i = 0 ; i < s->numBits ; i++ ) {
+		bit = s->bit[i];
+		if ( !bit || BitGone( s, i ) || s->kind[i] == BIT_BIG ) {
+			continue;
+		}
+		dist = 0;
+		for ( k = 0 ; k < 3 ; k++ ) {
+			d = at[k] < bit->r.absmin[k] ? bit->r.absmin[k] - at[k] : at[k] > bit->r.absmax[k] ? at[k] - bit->r.absmax[k] : 0;
+			dist += d * d;
+		}
+		dist = sqrt( dist );
+		if ( s->kind[i] ) {
+			dist = dist * 1.4f + 60;		// (sails take up a lot of room)
+		}
+		if ( bit->s.number == hit ) {
+			best = i;
+			break;
+		}
+		if ( dist < range ) {
+			range = dist;
+			best = i;
+		}
+	}
+	if ( best < 0 ) {
+		return qfalse;
+	}
+	BitOff( s, best );
+	return qtrue;
+}
+
+// the jaws are shut: everything that sticks out of them comes off, the masts as well
+static void BiteOff( int ship ) {
+	ship_t	*s = &ships[ship];
+	int		i;
+
+	for ( i = 0 ; i < s->numBits ; i++ ) {
+		if ( s->bit[i] && !BitGone( s, i ) && ( s->bit[i]->r.absmin[2] + s->bit[i]->r.absmax[2] ) * 0.5f > 10 ) {
+			BitOff( s, i );
+		}
+	}
+}
+
+// trap_Trace for players: a piece of a ship is the ship (that's what they stand on)
+void G_ShipTrace( trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, int contentmask ) {
+	trap_Trace( results, start, mins, maxs, end, passEntityNum, contentmask );
+	if ( results->entityNum < ENTITYNUM_MAX_NORMAL && g_entities[results->entityNum].shipBit ) {
+		results->entityNum = ships[g_entities[results->entityNum].ship - 1].hull->s.number;
+	}
 }
 
 // a small line in the corner. Nothing big across the screen: things just happen
@@ -368,6 +482,9 @@ static void SetState( int ship, int state ) {
 		s->gate->r.contents = state == SHIP_LOST ? 0 : CONTENTS_SOLID;
 		trap_LinkEntity( s->gate );
 	}
+	if ( ship < 2 ) {
+		BitsThere( s, state == SHIP_LOST );
+	}
 }
 
 static int NewName( int not1, int not2 ) {
@@ -381,20 +498,13 @@ static int NewName( int not1, int not2 ) {
 
 static void Whole( int ship ) {
 	ship_t	*s = &ships[ship];
-	int		i;
 
 	s->broken = s->sunk = s->deep = 0;
 	s->eaten = qfalse;
-	for ( i = 0 ; i < 2 ; i++ ) {
-		if ( s->sail[i] ) {
-			s->sail[i]->s.time = 0;
-		}
-	}
 	s->warned = 0;
 	memset( s->by, 0, sizeof( s->by ) );
-	for ( i = 0 ; i < 4 ; i++ ) {
-		Panel( s, i, qtrue );
-	}
+	memset( s->gone, 0, sizeof( s->gone ) );
+	BitsThere( s, qfalse );
 	s->nextCrew = level.time + 6000 + rand() % 6000;
 }
 
@@ -454,8 +564,6 @@ static void GoDown( int ship ) {
 
 void G_ShipsHurt( int ship, float damage, gentity_t *by, const vec3_t at ) {
 	ship_t		*s = &ships[ship];
-	vec3_t		v;
-	int			i;
 
 	if ( !s->hull || bg_ships[ship].state != SHIP_AFLOAT || level.intermissiontime ) {
 		return;
@@ -469,19 +577,6 @@ void G_ShipsHurt( int ship, float damage, gentity_t *by, const vec3_t at ) {
 	s->broken += damage / SHIP_HEALTH;
 	if ( bg_ships[!ship].state != SHIP_AFLOAT && s->broken > SPARE ) {
 		s->broken = SPARE;
-	}
-	if ( at && damage >= HURT_CREW ) {
-		// a hole where it hit
-		BG_ToShip( ship, at, v );
-		if ( v[0] > SHIP_SIDE - 40 && v[2] > SHIP_GUN - 30 && v[2] < SHIP_GUN + 160 ) {
-			for ( i = 0 ; i < 4 ; i++ ) {
-				static const int	y[4] = { -300, 0, 300, 517 };		// PANELS in broadside.py
-
-				if ( fabs( v[1] - y[i] ) < 70 ) {
-					Panel( s, i, qfalse );
-				}
-			}
-		}
 	}
 	if ( s->broken >= 1 ) {
 		s->broken = 1;
@@ -579,6 +674,7 @@ void G_BallImpact( gentity_t *ball, trace_t *tr ) {
 	ship = BG_ShipAt( tr->endpos, 30 );
 	if ( ship >= 0 && !other->client && other->s.eType != ET_BOARDER ) {
 		G_ShipsHurt( ship, ball->count ? HURT_BALL : HURT_CREW, by, tr->endpos );
+		G_ShipBreak( ship, tr->endpos, BREAKS_AT, tr->entityNum );
 	}
 }
 
@@ -1315,7 +1411,7 @@ static void Swallow( int ship ) {
 
 	for ( i = 0, ent = g_entities ; i < level.maxclients ; i++, ent++ ) {
 		if ( ent->inuse && ent->client && ent->health > 0 && ent->client->sess.sessionTeam != TEAM_SPECTATOR && BG_ShipAt( ent->client->ps.origin, 0 ) == ship
-			&& ent->client->ps.origin[2] < 60 ) {
+			&& ent->client->ps.origin[2] < 420 ) {
 			G_Damage( ent, ships[ship].hull, ships[ship].hull, NULL, NULL, 1000, DAMAGE_NO_PROTECTION, MOD_KRAKEN );
 		}
 	}
@@ -1347,7 +1443,7 @@ static void RunShip( int ship ) {
 	bgShip_t	*bs = &bg_ships[ship];
 	vec3_t		at, delta, base;
 	float		speed, inside, was, t;
-	int			i, msec, age = level.time - s->since;
+	int			msec, jaws, age = level.time - s->since;
 
 	// where it got to since the last time (a new course starts from there, however long that was)
 	BG_EvaluateTrajectory( &s->hull->s.pos, level.time, at );
@@ -1371,19 +1467,29 @@ static void RunShip( int ship ) {
 		break;
 	case SHIP_GOING:
 		// slowly at first
+		jaws = s->eaten ? G_KrakenJaws( ship ) : 0;
+		if ( !s->eaten && level.time >= s->nextCreak ) {
+			// it comes apart
+			s->nextCreak = level.time + 450 + rand() % 500;
+			VectorSet( at, ( ship ? SHIP_GAP : -SHIP_GAP ) + crandom() * SHIP_SIDE, crandom() * SHIP_BOW, 40 + rand() % 300 );
+			G_ShipBreak( ship, at, BREAKS_AT, ENTITYNUM_NONE );
+		}
 		if ( level.time - s->hull->s.pos.trTime >= 250 ) {
 			t = age * 0.001f;
 			VectorSet( base, 0, 0, -s->sunk );
-			VectorSet( delta, 0, 0, s->eaten ? -( 34 + 19 * t ) : -( 8 + 2.9f * t ) );
+			VectorSet( delta, 0, 0, jaws == 1 ? -30 : s->eaten ? -( 34 + 19 * t ) : -( 8 + 2.9f * t ) );
 			SetHull( s, TR_LINEAR, base, delta, 0 );
 		}
-		if ( s->sunk > DROWNED ) {
+		if ( s->sunk > DROWNED || jaws == 2 ) {
 			if ( s->eaten ) {
 				Swallow( ship );
+				BiteOff( ship );
 			}
 			SetState( ship, SHIP_LOST );
 			HideThings( ship, qtrue );
-			VectorCopy( s->hull->s.pos.trBase, base );
+			if ( s->eaten ) {
+				break;			// (straight down with the kraken)
+			}
 			s->hull->s.apos.trType = TR_LINEAR_STOP;
 			s->hull->s.apos.trTime = level.time;
 			s->hull->s.apos.trDuration = 16000;
@@ -1397,7 +1503,13 @@ static void RunShip( int ship ) {
 				t = age * 0.001f;
 				VectorSet( base, 0, at[1], -s->sunk );
 				speed = 40 + 8 * t;
-				VectorSet( delta, 0, t < 4 ? 0 : -12 * ( t - 4 ), -( speed > 170 ? 170 : speed ) );
+				if ( speed > 170 ) {
+					speed = 170;
+				}
+				if ( s->eaten ) {
+					speed = t < 1.3f ? 14 : t > 4.5f ? 460 : 14 + 110 * ( t - 1.3f );
+				}
+				VectorSet( delta, 0, t < 4 || s->eaten ? 0 : -12 * ( t - 4 ), -speed );
 				SetHull( s, TR_LINEAR, base, delta, 0 );
 			}
 		} else if ( isle == ISLE_LEFT && level.time - isleSince > 9000 ) {
@@ -1478,7 +1590,7 @@ static void CarryAll( int ship ) {
 				Carry( ent, s );
 			}
 		} else if ( !ent->ship && ent->item && ent->s.eType == ET_ITEM && ent->s.pos.trType == TR_STATIONARY
-			&& ent->s.groundEntityNum == s->hull->s.number && ( bs->state == SHIP_AFLOAT || bs->state == SHIP_GOING ) ) {
+			&& ( ent->s.groundEntityNum == s->hull->s.number || ( g_entities[ent->s.groundEntityNum].shipBit && g_entities[ent->s.groundEntityNum].ship == ship + 1 ) ) && ( bs->state == SHIP_AFLOAT || bs->state == SHIP_GOING ) ) {
 			// lies on the ship: it belongs to it now, what somebody dropped as well
 			ent->ship = ship + 1;
 			VectorSubtract( ent->r.currentOrigin, bs->org, ent->shipOffset );
@@ -1707,6 +1819,10 @@ void G_ShipsFrame( void ) {
 	for ( i = 0 ; i < 2 ; i++ ) {
 		RunShip( i );
 	}
+	if ( ++frames == 9 ) {				// (see LinkBit)
+		BitsThere( &ships[0], bg_ships[0].state == SHIP_LOST );
+		BitsThere( &ships[1], bg_ships[1].state == SHIP_LOST );
+	}
 	while ( ( spot = G_Find( spot, FOFS( classname ), "info_player_deathmatch" ) ) != NULL ) {
 		if ( !spot->ship ) {
 			spot->ship = fabs( spot->s.origin[1] ) > -ISLE_Y - ISLE_LONG ? 3 : 1 + ( spot->s.origin[0] > 0 );
@@ -1794,7 +1910,7 @@ static void GetCourse( char **p, trajectory_t *tr ) {
 }
 
 void G_StateSave( livePut_t put ) {
-	int		i, k, holes;
+	int		i, k;
 	ship_t	*s;
 
 	if ( !ships[0].hull || !ships[1].hull || !ships[2].hull || !sea ) {
@@ -1802,16 +1918,11 @@ void G_StateSave( livePut_t put ) {
 	}
 	for ( i = 0 ; i < 2 ; i++ ) {
 		s = &ships[i];
-		for ( k = holes = 0 ; k < 4 ; k++ ) {
-			if ( s->panel[k] && !s->panel[k]->r.contents ) {
-				holes |= 1 << k;
-			}
-		}
 		put( va( "ship %i %i %i %i %f %f %f %i %i %i %i %f", i, bg_ships[i].state, level.time - s->since, s->name, s->broken, s->sunk, s->deep,
-			s->eaten, s->warned, s->nextCrew - level.time, holes, s->flood->r.currentOrigin[2] ) );
+			s->eaten, s->warned, s->nextCrew - level.time, 0, s->flood->r.currentOrigin[2] ) );
 		PutCourse( put, &s->hull->s.pos );
 		PutCourse( put, &s->hull->s.apos );
-		put( "\n" );
+		put( va( "\nbits %i %i %i %i\n", i, s->gone[0], s->gone[1], s->gone[2] ) );
 		for ( k = 0 ; k < level.maxclients ; k++ ) {
 			if ( s->by[k] ) {
 				put( va( "shipby %i %i %f\n", i, k, s->by[k] ) );
@@ -1876,6 +1987,7 @@ void G_StateBegin( void ) {
 		return;
 	}
 	liveSince = level.time;
+	liveOld = qtrue;
 	FindThings();
 	CarryAll( 0 );
 	CarryAll( 1 );
@@ -1890,7 +2002,7 @@ void G_StateBegin( void ) {
 }
 
 static void ShipBack( char **p ) {
-	int		ship = G_StateInt( p ) & 1, state = G_StateInt( p ), age = G_StateInt( p ), i, holes;
+	int		ship = G_StateInt( p ) & 1, state = G_StateInt( p ), age = G_StateInt( p ), i;
 	ship_t	*s = &ships[ship];
 
 	if ( state < 0 || state > SHIP_COMING ) {
@@ -1907,14 +2019,8 @@ static void ShipBack( char **p ) {
 	s->eaten = G_StateInt( p );
 	s->warned = G_StateInt( p );
 	s->nextCrew = level.time + G_StateInt( p );
-	holes = G_StateInt( p );
-	for ( i = 0 ; i < 4 ; i++ ) {
-		if ( s->panel[i] && ( holes & ( 1 << i ) ) ) {
-			s->panel[i]->r.contents = 0;
-			s->panel[i]->r.svFlags |= SVF_NOCLIENT;
-			trap_LinkEntity( s->panel[i] );
-		}
-	}
+	s->gone[0] = G_StateInt( p );		// (only in old ones: the first four pieces)
+	BitsThere( s, state == SHIP_LOST );
 	VectorSet( s->flood->r.currentOrigin, 0, 0, atof( COM_Parse( p ) ) );
 	VectorCopy( s->flood->r.currentOrigin, s->flood->s.pos.trBase );
 	bg_ships[ship].flood = state == SHIP_COMING ? -9999 : s->flood->r.currentOrigin[2];
@@ -1971,6 +2077,13 @@ qboolean G_StateLine( const char *token, char **p ) {
 	}
 	if ( !strcmp( token, "ship" ) ) {
 		ShipBack( p );
+	} else if ( !strcmp( token, "bits" ) ) {
+		liveOld = qfalse;
+		i = G_StateInt( p ) & 1;
+		for ( k = 0 ; k < 3 ; k++ ) {
+			ships[i].gone[k] = G_StateInt( p );
+		}
+		BitsThere( &ships[i], bg_ships[i].state == SHIP_LOST );
 	} else if ( !strcmp( token, "shipby" ) ) {
 		i = G_StateInt( p ) & 1;
 		k = G_StateInt( p ) & ( MAX_CLIENTS - 1 );
@@ -1983,6 +2096,16 @@ qboolean G_StateLine( const char *token, char **p ) {
 		return G_KrakenLine( token, p ) || G_BoardersLine( token, p ) || G_DeckLine( token, p );
 	}
 	return qtrue;
+}
+
+// which moving thing a player stood on: there were more of them, when a ship had few pieces
+int G_StateMover( int number ) {
+	static const int	now[10] = { 0, 0, 0, 1, 0, 0, 0, 0, 2, 3 };
+
+	if ( !liveOld ) {
+		return number;
+	}
+	return number < 20 ? number / 10 * 4 + now[number % 10] : number - 12;
 }
 
 void G_StateEnd( void ) {
@@ -2123,6 +2246,32 @@ qboolean G_ShipsCommand( const char *cmd ) {
 		}
 		return qtrue;
 	}
+	if ( !Q_stricmp( cmd, "shipbreak" ) ) {	// ship [so many, or piece -n]
+		trap_Argv( 1, s, sizeof( s ) );
+		i = atoi( s ) & 1;
+		trap_Argv( 2, s, sizeof( s ) );
+		if ( s[0] == '-' ) {
+			if ( atoi( s + 1 ) < ships[i].numBits ) {
+				BitOff( &ships[i], atoi( s + 1 ) );
+			}
+		} else {
+			int		n;
+
+			for ( n = atoi( s ) ; n > 0 ; n-- ) {
+				VectorSet( v, ( i ? SHIP_GAP : -SHIP_GAP ) + crandom() * SHIP_SIDE, crandom() * SHIP_BOW, 40 + rand() % 500 );
+				G_ShipBreak( i, v, 3000, ENTITYNUM_NONE );
+			}
+		}
+		{
+			int		n, k;
+
+			for ( n = k = 0 ; k < ships[i].numBits ; k++ ) {
+				n += BitGone( &ships[i], k );
+			}
+			G_Printf( "BITS %i: %i of %i gone %x %x %x\n", i, n, ships[i].numBits, ships[i].gone[0], ships[i].gone[1], ships[i].gone[2] );
+		}
+		return qtrue;
+	}
 	if ( !Q_stricmp( cmd, "shipitems" ) ) {		// how high over its ship each thing lies, and is it there?
 		gentity_t	*ent;
 
@@ -2150,6 +2299,15 @@ qboolean G_ShipsCommand( const char *cmd ) {
 					(int)cl->ps.viewangles[YAW], (int)cl->ps.viewangles[PITCH], cl->ps.groundEntityNum, g_entities[i].waterlevel, cl->ps.stats[STAT_ROPE],
 					cl->ps.stats[STAT_SHIPGUN], cl->ps.stats[STAT_LINE], cl->seaTime, cl->ps.stats[STAT_HEALTH], level.time, cl->ps.weapon, cl->ps.persistant[PERS_SCORE],
 					( g_entities[i].r.svFlags & SVF_BOT ) ? G_ShipBotSays( i ) : "" );
+				if ( cl->ps.stats[STAT_HEALTH] > 0 && cl->sess.sessionTeam != TEAM_SPECTATOR ) {
+					trace_t	tr;
+
+					trap_Trace( &tr, cl->ps.origin, g_entities[i].r.mins, g_entities[i].r.maxs, cl->ps.origin, i, MASK_PLAYERSOLID );
+					if ( tr.startsolid ) {
+						G_Printf( "INSIDE %i at %i %i %i of %i %s %s bit %i t %i\n", i, (int)cl->ps.origin[0], (int)cl->ps.origin[1], (int)( cl->ps.origin[2] - bg_ships[0].org[2] ),
+							tr.entityNum, g_entities[tr.entityNum].classname, g_entities[tr.entityNum].model ? g_entities[tr.entityNum].model : "", g_entities[tr.entityNum].shipBit, level.time );
+					}
+				}
 			}
 		}
 		return qtrue;

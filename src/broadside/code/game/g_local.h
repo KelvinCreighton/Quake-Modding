@@ -178,6 +178,7 @@ struct gentity_s {
 	int			mapNum;				// broadside: which one of the treasure maps
 	int			ship;				// broadside: it belongs to a ship (number + 1)...
 	vec3_t		shipOffset;			// ...and is here when the ship is where it belongs
+	int			shipBit;			// a piece that can break off: which one + 1
 	qboolean	shipHidden;			// the ship is under water
 	int			land;				// ship = 3: which one of the places where a ship puts in (LANDS)
 	int			heard[2];			// a sound of the conch: who it went through since the last wall
@@ -572,6 +573,11 @@ void G_ShipsPlayer( gentity_t *ent );
 qboolean G_ShipsCommand( const char *cmd );
 int G_ShipsPointContents( const vec3_t p, int passEntityNum );
 qboolean G_ShipsSpotOk( gentity_t *spot, int team );
+void G_ShipTrace( trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, int contentmask );
+qboolean G_ShipBreak( int ship, const vec3_t at, float range, int hit );
+int G_KrakenJaws( int ship );
+int G_StateMover( int number );
+qboolean G_ShipTopPlace( int ship, vec3_t out );
 void G_ShipsBlast( const vec3_t at, float damage, float radius, gentity_t *attacker, int mod );
 void G_ShipsHurt( int ship, float damage, gentity_t *by, const vec3_t at );
 void G_BallImpact( gentity_t *ball, trace_t *tr );

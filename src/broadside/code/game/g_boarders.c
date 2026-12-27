@@ -428,6 +428,9 @@ static void BoardRuns( boarder_t *b, float dt ) {
 			if ( !b->hit && age >= SWING_HITS ) {
 				b->hit = qtrue;
 				BoardEvent( ent->r.currentOrigin, BOARD_CHOP, ent->s.number );
+				if ( rand() % 6 == 0 ) {
+					G_ShipBreak( bd.ship, ent->r.currentOrigin, 220, ENTITYNUM_NONE );
+				}
 				G_ShipsHurt( bd.ship, CHOP_HURTS, NULL, NULL );
 				if ( b->ent != ent ) {
 					return;

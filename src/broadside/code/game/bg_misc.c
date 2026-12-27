@@ -1522,7 +1522,6 @@ char *eventnames[] = {
 	"EV_BLUNDER",
 	"EV_SHIPGUN_FIRE",
 	"EV_BALL_HIT",
-	"EV_PANEL",
 	"EV_HARPOON_HIT",
 	"EV_KEG_BOUNCE",
 	"EV_KEG_BLAST",

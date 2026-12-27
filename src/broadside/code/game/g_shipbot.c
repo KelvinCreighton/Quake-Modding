@@ -57,6 +57,8 @@ typedef struct {
 	int			strafeNode, strafeUntil, noStrafe;
 	vec3_t		err, lastPos;
 	int			stuckCheck, stuck;
+	vec3_t		hangPos, outDir;		// hasn't moved from there since; then this way for a moment
+	int			hangSince, outUntil;
 	int			shots, ropes, climbs;		// for the tests
 } shipBot_t;
 
@@ -626,6 +628,43 @@ int G_BoardWay( const vec3_t at, vec3_t out, vec3_t land ) {
 }
 
 // a place at the rail where they can climb on board, and the one in the sea below it. Without the ship's own place
+// anywhere on the open decks of a ship, for a treasure map
+qboolean G_ShipTopPlace( int ship, vec3_t out ) {
+	int		i;
+	node_t	*n;
+	vec3_t	mins, maxs, from, to;
+	trace_t	tr;
+
+	VectorSet( mins, -12, -12, -4 );
+	VectorSet( maxs, 12, 12, 12 );
+	for ( i = 0 ; i < 200 && numNodes ; i++ ) {
+		n = &nodes[( rand() * 7 + rand() ) % numNodes];
+		if ( n->ship != ship || Special( n ) || !n->num || n->p[2] < SHIP_MAIN || n->p[2] > SHIP_QUARTER + 40 ) {
+			continue;
+		}
+		VectorAdd( n->p, bg_ships[ship].org, from );
+		from[0] += crandom() * 100;
+		from[1] += crandom() * 100;
+		// no deck above it...
+		VectorCopy( from, to );
+		to[2] += 200;
+		trap_Trace( &tr, from, mins, maxs, to, ENTITYNUM_NONE, MASK_PLAYERSOLID );
+		if ( tr.startsolid || tr.fraction < 1 ) {
+			continue;
+		}
+		// ... and a floor below it that isn't slanted or a stair
+		to[2] = from[2] - 60;
+		trap_Trace( &tr, from, mins, maxs, to, ENTITYNUM_NONE, MASK_PLAYERSOLID );
+		if ( tr.fraction == 1 || tr.plane.normal[2] < 0.9f || tr.endpos[2] < bg_ships[ship].flood + 4
+			|| from[2] - tr.endpos[2] < 14 ) {		// (on the deck, not on a rail)
+			continue;
+		}
+		VectorCopy( tr.endpos, out );
+		return qtrue;
+	}
+	return qfalse;
+}
+
 qboolean G_BoardLanding( int ship, vec3_t in, vec3_t out ) {
 	int		i;
 	node_t	*n;
@@ -1177,6 +1216,31 @@ qboolean G_ShipBot( bot_state_t *bs, float thinktime ) {
 			}
 			VectorCopy( cl->ps.origin, b->lastPos );
 		}
+	}
+	// nowhere for a while (behind a ladder...): off to where there's most room
+	if ( Distance( b->hangPos, cl->ps.origin ) > 40 || cl->ps.stats[STAT_SHIPGUN] || b->ride ) {
+		VectorCopy( cl->ps.origin, b->hangPos );
+		b->hangSince = level.time;
+	} else if ( level.time - b->hangSince > 3500 && level.time >= b->outUntil ) {
+		trace_t	tr;
+		vec3_t	to;
+		float	most = 0;
+
+		for ( i = 0 ; i < 8 ; i++ ) {
+			VectorSet( to, cos( i * M_PI / 4 ), sin( i * M_PI / 4 ), 0 );
+			VectorMA( cl->ps.origin, 200, to, at );
+			trap_Trace( &tr, cl->ps.origin, self->r.mins, self->r.maxs, at, self->s.number, MASK_PLAYERSOLID );
+			if ( tr.fraction + random() * 0.2f > most ) {
+				most = tr.fraction + random() * 0.2f;
+				VectorCopy( to, b->outDir );
+			}
+		}
+		b->outUntil = level.time + 700;
+		b->hangSince = level.time;
+		b->length = 0;
+	}
+	if ( level.time < b->outUntil && !cl->ps.stats[STAT_SHIPGUN] ) {
+		trap_EA_Move( bs->client, b->outDir, 400 );
 	}
 	if ( enemy ) {
 		Fight( bs, self, b, enemy, eye, skill );

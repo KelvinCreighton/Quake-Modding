@@ -1750,6 +1750,7 @@ qboolean	CG_GoreGibStuck( localEntity_t *le );
 void		CG_ShipsRegister( void );
 void		CG_PirateGunRegister( weaponInfo_t *w, int weaponNum );
 qboolean	CG_ShipPartSolid( const entityState_t *es );
+void CG_ShipBitsClip( const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const vec3_t lo, const vec3_t hi, int skipNumber, int mask, trace_t *tr );
 void		CG_PourKey( qboolean stop );
 void		CG_ShipPartDraw( const entityState_t *es, refEntity_t *re );
 void		CG_ShipsNewFrame( void );
