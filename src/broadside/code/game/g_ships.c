@@ -512,7 +512,9 @@ void G_ShipsBlast( const vec3_t at, float damage, float radius, gentity_t *attac
 	int		ship = BG_ShipAt( at, 40 );
 	vec3_t	v;
 
-	G_DeckBlast( at, radius, attacker );
+	if ( mod == MOD_KEG ) {
+		G_DeckBlast( at, radius, attacker );
+	}
 	if ( ship < 0 || mod == MOD_CANNON ) {
 		return;
 	}
@@ -707,6 +709,7 @@ static void SitInGun( gentity_t *gun, gentity_t *ent ) {
 	}
 	cl->fireLatch = 0;
 	OutOfGun( ent );
+	cl->ps.stats[STAT_HELD] |= HELD_TRIGGER;
 	AngleVectors( angles, dir, NULL, NULL );
 	VectorCopy( gun->r.currentOrigin, at );
 	at[0] += gun->s.generic1 ? -FLY_FROM : FLY_FROM;
@@ -854,6 +857,7 @@ static void RunGuns( void ) {
 				cl->fireLatch = 1;
 			} else if ( level.time - gun->s.time >= SHIPGUN_RELOAD && !( cl->ps.pm_flags & PMF_RESPAWNED ) && ( cl->fireLatch || ( gunner->r.svFlags & SVF_BOT ) ) ) {
 				cl->fireLatch = 0;
+				cl->ps.stats[STAT_HELD] |= HELD_TRIGGER;
 				FireShipGun( gun, gunner, angles, cl->ps.powerups[PW_QUAD] ? 240 : 120 );
 				cl->ps.velocity[0] += gun->s.generic1 ? 110 : -110;
 				cl->ps.pm_flags |= PMF_TIME_KNOCKBACK;
@@ -1169,6 +1173,47 @@ static qboolean WashAshore( gentity_t *ent, int most ) {
 	return qfalse;
 }
 
+/*
+Somebody alive is where a ship or the island comes: next to where they are, there's room somewhere. And if
+not, onto a ship that lies still
+*/
+static void Squeeze( gentity_t *ent ) {
+	vec3_t		was, in, out;
+	int			r, up, k;
+	float		w;
+
+	VectorCopy( ent->client->ps.origin, was );
+	for ( r = 0 ; r <= 160 ; r += 20 ) {
+		for ( up = 0 ; up <= 96 ; up += 12 ) {
+			for ( k = 0 ; k < ( r ? 12 : 1 ) ; k++ ) {
+				w = k * M_PI / 6;
+				VectorSet( ent->client->ps.origin, was[0] + r * cos( w ), was[1] + r * sin( w ), was[2] + up );
+				if ( !G_TestEntityPosition( ent ) ) {
+					VectorCopy( ent->client->ps.origin, ent->r.currentOrigin );
+					trap_LinkEntity( ent );
+					return;
+				}
+			}
+		}
+	}
+	for ( k = 0 ; k < 20 ; k++ ) {
+		r = bg_ships[0].state != SHIP_AFLOAT || ( bg_ships[1].state == SHIP_AFLOAT && was[0] > 0 );
+		if ( !G_BoardLanding( r, in, out ) ) {
+			break;
+		}
+		VectorAdd( in, bg_ships[r].org, ent->client->ps.origin );
+		ent->client->ps.origin[2] += 2;
+		if ( !G_TestEntityPosition( ent ) ) {
+			ent->client->ps.eFlags ^= EF_TELEPORT_BIT;
+			VectorClear( ent->client->ps.velocity );
+			VectorCopy( ent->client->ps.origin, ent->r.currentOrigin );
+			trap_LinkEntity( ent );
+			return;
+		}
+	}
+	VectorCopy( was, ent->client->ps.origin );
+}
+
 static void MoveIsle( const vec3_t to ) {
 	gentity_t	*hull = ships[2].hull, *ent;
 	vec3_t		move, was;
@@ -1212,7 +1257,9 @@ static void MoveIsle( const vec3_t to ) {
 				VectorCopy( was, ent->client->ps.origin );
 			}
 			if ( G_TestEntityPosition( ent ) == hull && !( ent->client && ent->health > 0 && WashAshore( ent, 1000 ) ) ) {
-				if ( ent->client ) {
+				if ( ent->client && ent->health > 0 ) {
+					Squeeze( ent );
+				} else if ( ent->client ) {
 					G_Damage( ent, hull, hull, NULL, NULL, 1000, 0, MOD_CRUSH );
 				} else {
 					G_FreeEntity( ent );
@@ -1228,7 +1275,8 @@ static void MoveIsle( const vec3_t to ) {
 static void MoveHull( int ship, const vec3_t to ) {
 	ship_t		*s = &ships[ship];
 	vec3_t		move;
-	gentity_t	*obstacle;
+	gentity_t	*obstacle, *ent;
+	int			i;
 
 	VectorSubtract( to, s->hull->r.currentOrigin, move );
 	if ( VectorLength( move ) < 0.001f ) {
@@ -1240,12 +1288,26 @@ static void MoveHull( int ship, const vec3_t to ) {
 		return;
 	}
 	if ( !G_ShipPush( s->hull, move, &obstacle ) ) {
-		// it goes on anyway. Whoever is in between is unlucky
-		if ( obstacle && obstacle->client && bg_ships[ship].state == SHIP_COMING ) {
-			G_Damage( obstacle, s->hull, s->hull, NULL, NULL, 1000, 0, MOD_CRUSH );
-		}
+		// it goes on anyway
 		VectorCopy( to, s->hull->r.currentOrigin );
 		trap_LinkEntity( s->hull );
+		if ( bg_ships[ship].state != SHIP_COMING ) {
+			return;
+		}
+		// with everybody on it, and whoever is in its way gets out of the way
+		for ( i = 0, ent = g_entities ; i < level.maxclients ; i++, ent++ ) {
+			if ( !ent->inuse || !ent->client || !ent->r.linked || ent->health <= 0 || ent->client->ps.pm_type != PM_NORMAL ) {
+				continue;
+			}
+			if ( ent->s.groundEntityNum == s->hull->s.number ) {
+				VectorAdd( ent->client->ps.origin, move, ent->client->ps.origin );
+				VectorCopy( ent->client->ps.origin, ent->r.currentOrigin );
+				trap_LinkEntity( ent );
+			}
+			if ( G_TestEntityPosition( ent ) == s->hull ) {
+				Squeeze( ent );
+			}
+		}
 	}
 }
 
@@ -1481,6 +1543,11 @@ static void IsleState( int phase, int state ) {
 		ent->r.svFlags &= ~SVF_NOCLIENT;
 	}
 	trap_LinkEntity( ent );
+}
+
+// (for the treasure map)
+int G_IslePhase( void ) {
+	return isle;
 }
 
 // (after the first moments, when its things have found their places)

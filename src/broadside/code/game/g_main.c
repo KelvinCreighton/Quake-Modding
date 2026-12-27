@@ -492,6 +492,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	G_KrakenClear();
 	G_GhostsClear();
 	G_BoardersClear();
+	G_CrowsClear();
 
 	// parse the key/value pairs and spawn gentities
 	G_SpawnEntitiesFromString();
@@ -1818,6 +1819,7 @@ void G_RunFrame( int levelTime ) {
 
 	G_ShipsFrame();		// broadside
 	G_KrakenFrame();
+	G_CrowsFrame();
 	G_DeckFrame();
 
 	//

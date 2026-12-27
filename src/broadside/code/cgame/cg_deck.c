@@ -8,7 +8,7 @@ What the server does: game/g_deck.c
 
 static struct {
 	qhandle_t	skeleton[3], box[3], plank, splinter;
-	qhandle_t	glow, puff, powder, cross, parchment, dot;
+	qhandle_t	glow, puff, powder, cross, parchment, islemap, dot;
 	sfxHandle_t	smash, burn, treasure;
 } dk;
 
@@ -29,6 +29,7 @@ void CG_DeckRegister( void ) {
 	dk.powder = SHADER( "powder" );
 	dk.cross = SHADER( "cross" );
 	dk.parchment = trap_R_RegisterShaderNoMip( "broadside/parchment" );
+	dk.islemap = trap_R_RegisterShaderNoMip( "broadside/islemap" );
 	dk.dot = trap_R_RegisterShaderNoMip( "broadside/dot" );
 	dk.smash = SOUND( "smash" );
 	dk.burn = SOUND( "burn" );
@@ -203,10 +204,12 @@ qboolean CG_DeckEvent( centity_t *cent, int event, vec3_t position ) {
 #define MAP_W	208
 #define MAP_H	144
 
-// where that is on the parchment: the ships lie next to each other, bows to the right
+// where that is on the parchment, a picture of the island (d_isle in tools/make_assets.py). Not on it: at its edge
 static void OnMap( const vec3_t at, float *x, float *y ) {
-	*x = MAP_X + MAP_W * ( 0.5f + at[1] / 3900 );
-	*y = MAP_Y + MAP_H * ( 0.5f + at[0] / 2300 );
+	float	a = 0.5f + ( at[1] - bg_ships[2].org[1] - ISLE_Y ) / 4000, b = 0.5f + ( at[0] - bg_ships[2].org[0] ) / 2700;
+
+	*x = MAP_X + MAP_W * ( a < 0.04f ? 0.04f : a > 0.96f ? 0.96f : a );
+	*y = MAP_Y + MAP_H * ( b < 0.05f ? 0.05f : b > 0.95f ? 0.95f : b );
 }
 
 // the right mouse button, whatever it's bound to: with kegs in your hands it pours powder
@@ -233,7 +236,7 @@ void CG_DrawDeck( void ) {
 	int			w, dist;
 
 	if ( cg.snap->ps.weapon == WP_KEG && cg.snap->ps.stats[STAT_HEALTH] > 0 && cg.time - cg.weaponSelectTime < 5000 ) {
-		text = "Hold the right mouse button and walk: a trail of powder. A shot lights it";
+		text = "Hold the right mouse button and walk: a trail of powder. A keg that blows up lights it";
 		w = CG_DrawStrlen( text ) * 6;
 		CG_DrawStringExt( 320 - w / 2, 330, text, colorYellow, qtrue, qtrue, 6, 11, 0 );
 	}
@@ -252,7 +255,7 @@ void CG_DrawDeck( void ) {
 		return;
 	}
 	trap_R_SetColor( NULL );
-	CG_DrawPic( MAP_X, MAP_Y, MAP_W, MAP_H, dk.parchment );
+	CG_DrawPic( MAP_X, MAP_Y, MAP_W, MAP_H, dk.islemap );
 	VectorCopy( cg.predictedPlayerState.origin, me );
 	if ( cg.time - crossTime > 400 ) {
 		return;
@@ -295,14 +298,16 @@ void CG_DrawDeck( void ) {
 
 	// which way, in words
 	d[2] = crossAt[2] + 24 - me[2];
-	if ( ( crossAt[0] > 0 ) != ( me[0] > 0 ) ) {
-		text = "It's on the other ship";
+	if ( bg_ships[2].state == SHIP_COMING && !BG_OnIsle( me ) ) {
+		text = "It's on the island ahead";
+	} else if ( !BG_OnIsle( me ) ) {
+		text = "It's on the island";
 	} else if ( d[2] > 70 ) {
 		text = "It's further up";
 	} else if ( d[2] < -70 ) {
 		text = "It's further down";
 	} else {
-		text = "It's on this deck";
+		text = "It's close to this height";
 	}
 	w = CG_DrawStrlen( text ) * 7;
 	CG_DrawStringExt( MAP_X + ( MAP_W - w ) / 2, MAP_Y - 13, text, colorYellow, qtrue, qtrue, 7, 11, 0 );

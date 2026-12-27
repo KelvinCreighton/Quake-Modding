@@ -313,6 +313,10 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define BOARD_BURST			6
 #define BOARD_OVER			7
 
+#define CROW_CAWS			0		// generic1 of EV_CROW (g_crows.c)
+#define CROW_PECKS			1
+#define CROW_DIES			2
+
 // the drowned dead (g_ghosts.c). ET_GHOST: origin2 = where on the island, frame = GHOST_* since time
 #define GHOST_LOOKS			4		// generic1
 #define GHOST_RISES			0
@@ -325,6 +329,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 // what has got you (STAT_HELD)
 #define HELD_CANNON			1		// you sit in a gun of the ship, and are the ball
 #define HELD_TENTACLE		2
+#define HELD_TRIGGER		4		// you fired a gun of the ship: your own not until you let the button go
 #define FLY_SPEED			1150	// out of the gun
 #define FLY_UP				62		// so steep at most
 #define FLY_LIFT			13		// higher than you look, so that what you look at is about where you land
@@ -333,6 +338,8 @@ int BG_ShipContents( const vec3_t p, int contents );
 
 // broadside: the guns (g_pirateguns.c)
 #define HOOK_FIRE_TIME		500
+#define HOOK_REACH			104
+#define HOOK_WIDE			15		// so far next to somebody still gets them
 #define MAP_REACH			100		// so close to the X, with the map in your hands
 #define POWDER_BURNS		4000	// ms, one heap of it
 #define BLUNDER_AMMO		8
@@ -653,6 +660,7 @@ typedef enum {
 	EV_TENTACLE,			// generic1: 0 = comes up, 1 = hits the deck, 2 = grabs, 3 = is cut off
 	EV_GHOST,				// generic1: 0 = comes up, 1 = swings, 2 = goes back
 	EV_BOARD,				// generic1 = BOARD_COMES ...
+	EV_CROW,				// generic1 = CROW_CAWS ...
 	EV_FLYING				// somebody was fired out of a cannon
 
 } entity_event_t;
@@ -816,7 +824,8 @@ typedef enum {
 	MOD_KRAKEN,
 	MOD_POWDER,
 	MOD_MAROONED,
-	MOD_BOARDER
+	MOD_BOARDER,
+	MOD_CROWS
 } meansOfDeath_t;
 
 
@@ -913,6 +922,7 @@ typedef enum {
 	ET_MOUTH,
 	ET_GHOST,
 	ET_BOARDER,
+	ET_CROW,				// frame = 1: comes down at somebody
 
 	ET_EVENTS				// any of the EV_* events can be added freestanding
 							// by setting eType to ET_EVENTS + eventNum

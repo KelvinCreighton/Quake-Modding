@@ -1181,7 +1181,7 @@ broadside/ghost_bones
 	{
 		map textures/broadside/ghost.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
-		rgbGen const ( .16 .34 .32 )
+		rgbGen const ( .03 .13 .12 )
 		alphaGen entity
 		depthWrite
 	}
@@ -1205,7 +1205,7 @@ broadside/ghost_biker
 	{
 		map textures/broadside/ghost.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
-		rgbGen const ( .16 .34 .32 )
+		rgbGen const ( .03 .13 .12 )
 		alphaGen entity
 		depthWrite
 	}
@@ -1229,7 +1229,7 @@ broadside/ghost_biker_h
 	{
 		map textures/broadside/ghost.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
-		rgbGen const ( .16 .34 .32 )
+		rgbGen const ( .03 .13 .12 )
 		alphaGen entity
 		depthWrite
 	}
@@ -1253,7 +1253,7 @@ broadside/ghost_ranger
 	{
 		map textures/broadside/ghost.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
-		rgbGen const ( .16 .34 .32 )
+		rgbGen const ( .03 .13 .12 )
 		alphaGen entity
 		depthWrite
 	}
@@ -1277,7 +1277,7 @@ broadside/ghost_ranger_h
 	{
 		map textures/broadside/ghost.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
-		rgbGen const ( .16 .34 .32 )
+		rgbGen const ( .03 .13 .12 )
 		alphaGen entity
 		depthWrite
 	}
@@ -1302,7 +1302,7 @@ broadside/ghosthat
 	{
 		map textures/broadside/ghost.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
-		rgbGen const ( .16 .34 .32 )
+		rgbGen const ( .03 .13 .12 )
 		alphaGen entity
 		depthWrite
 	}
@@ -1327,7 +1327,7 @@ broadside/ghoststeel
 	{
 		map textures/broadside/ghost.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
-		rgbGen const ( .16 .34 .32 )
+		rgbGen const ( .03 .13 .12 )
 		alphaGen entity
 		depthWrite
 	}
@@ -1468,5 +1468,51 @@ broadside/undead_steel
 		blendFunc GL_ONE GL_ONE
 		rgbGen const ( .55 .55 .55 )
 		tcGen environment
+	}
+}
+
+broadside/islemap
+{
+	nopicmip
+	{
+		clampmap textures/broadside/islemap.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+broadside/crow
+{
+	cull none
+	{
+		map textures/broadside/crow.tga
+		rgbGen identity
+	}
+	{
+		map textures/broadside/ghostrim.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen const ( .22 .25 .38 )
+		tcGen environment
+	}
+}
+
+broadside/cursefire
+{
+	cull none
+	{
+		map textures/broadside/ghost.tga
+		rgbGen wave sin .8 .2 0 1.3
+		tcMod scroll .3 .5
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_DST_COLOR GL_ONE
+		rgbGen const ( .15 1 .3 )
+	}
+	{
+		map textures/broadside/white.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen const ( .05 .5 .14 )
 	}
 }

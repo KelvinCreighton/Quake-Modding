@@ -1219,3 +1219,70 @@ wav("bones", sum(late(tone(t, ((f_, 1), (f_ * 2.7, .5), (f_ * 4.3, .25)), 46) + 
 t = T(4)
 n = np.sin(np.clip(t / 3.3, 0, 1) * np.pi) ** .6
 wav("deadhorn", hall(sum(np.tanh(2.2 * np.sin(2 * np.pi * f_ * t + .6 * np.sin(t * 2.2))) * a for f_, a in ((58, 1), (87.4, .6), (116.5, .35))) * n + voice(t, 66 + 5 * np.sin(t * 2), ((300, 1, 1.3), (640, .5, 2.2))) * n * 1.4, (.21, .45), (.43, .3)), .85)
+
+# ------------------------------------------------------------ the island on the treasure map, crows, and the cursed cannon
+IY, IX = lambda v: .5 + v / 4000, lambda v: .5 + v / 2700                   # as OnMap in cg_deck.c
+
+
+def d_isle(d, n):
+    lw = int(n * .008)
+    shore = lambda k_: [(IY(1755 * k_ * np.sin(a_)) * n, IX(970 * k_ * np.cos(a_)) * n) for a_ in np.linspace(0, 2 * np.pi, 60)]
+    wob = [(p[0] + n * .006 * np.sin(i_ * 1.7), p[1] + n * .012 * np.cos(i_ * 1.1)) for i_, p in enumerate(shore(.92))]
+    d.line(wob + wob[:1], fill=255, width=lw, joint="curve")
+    d.line(shore(1.02), fill=90, width=lw // 2)
+    for s_ in (-1, 1):                                                      # the piers
+        for y_ in (-105, 375):
+            d.line((IY(y_) * n, IX(s_ * 760) * n, IY(y_) * n, IX(s_ * 1220) * n), fill=230, width=int(lw * 1.6))
+    for y_, r_ in ((1026, 260), (-1066, 210)):                              # the two hills
+        for k_ in (1, .62, .3):
+            d.arc(((IY(y_ - r_ * k_)) * n, IX(-r_ * k_) * n, IY(y_ + r_ * k_) * n, IX(r_ * k_) * n), 150 + 40 * k_, 400, fill=200, width=int(lw * .7))
+    d.rectangle((IY(80) * n, IX(-130) * n, IY(260) * n, IX(130) * n), outline=255, width=lw)      # the hut
+    d.line((IY(170) * n, IX(-130) * n, IY(170) * n, IX(130) * n), fill=200, width=lw // 2)
+    d.ellipse((IY(-1080) * n - 9, IX(0) * n - 9, IY(-1080) * n + 9, IX(0) * n + 9), fill=255)       # the idol
+    for x_, y_ in ((-540, 324), (405, 446), (338, -702), (-635, -648), (513, 1215), (-526, 1147), (650, -445), (-405, 945), (-810, 54), (445, -1255)):      # palms
+        for a_ in np.linspace(0, 2 * np.pi, 6)[:5]:
+            d.line((IY(y_) * n, IX(x_) * n, IY(y_ + 95 * np.cos(a_)) * n, IX(x_ + 62 * np.sin(a_)) * n), fill=190, width=int(lw * .6))
+    for i_ in range(6):                                                     # waves
+        a_ = -1900 + i_ * 700
+        for x_ in (-1200, 1090):
+            d.arc((IY(a_) * n, IX(x_) * n, IY(a_ + 160) * n, IX(x_ + 110) * n), 200, 340, fill=150, width=lw // 2)
+
+
+tga("islemap", mix(paper, C(.22, .11, .05), poly_mask(256, d_isle) * .82), poly_mask(256, d_paper))
+y, x = np.mgrid[0:64, 0:64].astype(float)
+tga("crow", mix(C(.018, .018, .024), C(.10, .10, .13), np.clip(.5 + .5 * np.sin(x / 64 * 2 * np.pi * 7 + 2 * np.sin(y / 9)), 0, 1) * clouds(64, 64, 6)))
+crow = [blob((0, 0, 0), (6.4, 2.5, 2.4), 10), blob((6.2, 0, 1.5), (2.3, 1.8, 1.9), 9),
+        sheet([[(-4, w_ * 1.2, .4) for w_ in (-1, 0, 1)], [(-8, w_ * 2.1, .5) for w_ in (-1, 0, 1)], [(-12.5, w_ * 3.4, .1) for w_ in (-1, 0, 1)]])]
+md3("crow", [(S("crow"), join(*crow)), (S("iron"), join(rod((8, 0, 1.4), (11.6, 0, .7), .8, .08, 6))), (S("redflat"), join(*[blob((7.5, 1.35 * s_, 2.2), (.42, .42, .42), 6) for s_ in (-1, 1)]))])
+md3("crowwing", [(S("crow"), sheet([[(4.4 - .3 * t_ * 9, 15 * t_, .9 * np.sin(t_ * 2.6)), (0, 15.5 * t_, 1.1 * np.sin(t_ * 2.6)), (-5.2 - 1.5 * np.sin(t_ * 3) + 1.4 * t_ + .9 * (i_ % 2), 15 * t_, .5 * np.sin(t_ * 2.6))] for i_, t_ in enumerate(np.linspace(0, 1, 9))]))])
+md3("crowfeather", [(S("crow"), sheet([[(-3 + 6 * t_, w_ * .9 * np.sin(t_ * np.pi) ** .6, .5 * np.sin(t_ * 3)) for w_ in (-1, 0, 1)] for t_ in np.linspace(0, 1, 6)]))])
+
+
+def p_curse(d):
+    d.polygon([(8, 108), (120, 84), (120, 168), (8, 150)], fill=255); d.polygon([(22, 146), (62, 140), (44, 232), (6, 222)], fill=255)
+    d.ellipse((104, 44, 232, 172), fill=255); d.rectangle((140, 150, 214, 200), fill=255)
+    for a in (150, 194):
+        d.ellipse((a - 4, 92, a + 28, 128), fill=0)
+    d.polygon([(184, 132), (176, 150), (194, 150)], fill=0)
+    for a in (156, 174, 192):
+        d.line((a, 170, a, 200), fill=0, width=6)
+
+
+icon("curse", C(.42, 1, .50), p_curse)
+# a fat old gun: a skull bites on its mouth, and something green lives in it
+stock = join(rod((-12, 0, -9), (-6, 0, -2), 2.3, 2.0), rod((-6, 0, -2), (8, 0, -2.4), 2.1, 2.3), blob((-12.4, 0, -9.6), (2.7, 2.4, 2.4), 10))
+tube = tox(lathe([(.01, -11), (1.6, -10.4), (2.0, -9.4), (1.3, -8.6), (4.6, -7.2), (5.2, -5), (4.8, -4), (4.6, 5), (5.1, 5.6), (5.1, 7), (4.5, 7.6), (4.3, 13), (.01, 13)], 16))
+bones_, eyes_ = skull((15, 0, 2.6), 1.2)
+fit = lambda m_: move(big(m_, .72), (2, 0, 0))
+md3("curse", [(n_, fit(m_)) for n_, m_ in ((S("gunwood"), stock), (S("cannon"), move(tube, (0, 0, 2))), (S("oldbone"), join(*bones_)), (S("cursefire"), join(*eyes_, move(tox(hoop(4.72, 0, .8, .12, 16)), (-1.5, 0, 2)), move(tox(hoop(4.6, 0, .8, .12, 16)), (3.2, 0, 2)))),
+              (S("brassgun"), join(*[move(tox(hoop(r_, 0, 1.5, .5, 16)), (x_, 0, 2)) for x_, r_ in ((-6, 4.9), (1, 4.7), (9.5, 4.4))])))], [("tag_flash", (19, 0, 1.4))])
+bones_, eyes_ = skull((0, 0, 1), 1.5)
+md3("curseskull", [(S("oldbone"), join(*bones_)), (S("cursefire"), join(*eyes_, blob((-5, 0, 1), (4.5, 3.6, 3.8), 9)))])
+t = T(1.5)
+howl = voice(t, 420 - 190 * np.clip(t / .9, 0, 1) + 25 * np.sin(t * 31), ((620, 1, 3), (1250, .8, 5), (2700, .4, 7)), .35) * np.exp(-t * 3.2)
+wav("curse", hall(np.tanh((noise(t, 35, 300) * np.exp(-t * 9) * 1.4 + sweep(170, 40, .2, t) * np.exp(-t * 9)) * 1.8) + howl * 2.2, (.11, .3), (.23, .18)), .9)
+for i_, (f_, l_) in enumerate(((620, .42), (540, .55))):                    # caw
+    t = T(l_)
+    e_ = np.clip(t / .03, 0, 1) * np.clip((l_ - t) / .16, 0, 1)
+    c_ = np.sign(np.sin(2 * np.pi * np.cumsum(f_ * (1.05 - .28 * t / l_) * (1 + .10 * rng.normal(size=len(t)))) / RATE)) * (.6 + .4 * np.sin(2 * np.pi * 74 * t))
+    wav("caw%d" % (i_ + 1), (band(c_, 900, 1700) + band(c_, 2100, 3400) * .7 + noise(t, 1000, 4000) * .3) * e_, .7)

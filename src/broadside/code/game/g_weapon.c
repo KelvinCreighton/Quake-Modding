@@ -78,9 +78,22 @@ qboolean CheckGauntletAttack( gentity_t *ent ) {
 
 	CalcMuzzlePoint ( ent, forward, right, up, muzzle );
 
-	VectorMA (muzzle, 46, forward, end);		// broadside: an arm and a hook
+	VectorMA (muzzle, HOOK_REACH, forward, end);		// broadside: an arm and a hook
 
 	trap_Trace (&tr, muzzle, NULL, NULL, end, ent->s.number, MASK_SHOT);
+	if ( tr.entityNum >= ENTITYNUM_MAX_NORMAL || !g_entities[tr.entityNum].takedamage ) {
+		// just past them? It's a wide hook. (As far as nothing else is in the way)
+		vec3_t	mins, maxs;
+		trace_t	wide;
+
+		VectorSet( mins, -HOOK_WIDE, -HOOK_WIDE, -HOOK_WIDE );
+		VectorSet( maxs, HOOK_WIDE, HOOK_WIDE, HOOK_WIDE );
+		trap_Trace( &wide, muzzle, mins, maxs, end, ent->s.number, CONTENTS_BODY | CONTENTS_CORPSE );
+		if ( wide.entityNum < ENTITYNUM_MAX_NORMAL && g_entities[wide.entityNum].takedamage && wide.fraction <= tr.fraction ) {
+			tr = wide;
+			tr.surfaceFlags = 0;
+		}
+	}
 	if ( tr.surfaceFlags & SURF_NOIMPACT ) {
 		return qfalse;
 	}
@@ -206,7 +219,6 @@ void Bullet_Fire (gentity_t *ent, float spread, int damage, int mod ) {
 				ent->client->accuracy_hits++;
 			}
 		} else {
-			G_DeckSpark( tr.endpos, ent );		// broadside
 			tent = G_TempEntity( tr.endpos, EV_BULLET_HIT_WALL );
 			tent->s.eventParm = DirToByte( tr.plane.normal );
 		}

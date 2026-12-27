@@ -589,7 +589,7 @@ void G_DeckFrame( void );
 void G_DeckHide( gentity_t *ent, qboolean hide );
 void G_DeckBlast( const vec3_t at, float radius, gentity_t *attacker );
 void G_DeckPowder( gentity_t *by, const vec3_t a, const vec3_t b );
-void G_DeckSpark( const vec3_t at, gentity_t *attacker );
+int G_IslePhase( void );
 void G_PourPowder( gentity_t *ent );
 void G_DeckPrecache( void );
 void G_TreasureDrop( gentity_t *ent );
@@ -600,6 +600,9 @@ void G_GhostsClear( void );
 void G_GhostsGone( void );
 void G_GhostsFrame( int age );
 qboolean G_Marooned( gentity_t *ent );
+// g_crows.c
+void G_CrowsClear( void );
+void G_CrowsFrame( void );
 // g_boarders.c
 void G_BoardersClear( void );
 void G_BoardersCome( int ship );

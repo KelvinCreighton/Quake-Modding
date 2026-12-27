@@ -735,17 +735,9 @@ void CG_RegisterWeapon( int weaponNum ) {
 		break;
 #endif
 
-	case WP_BFG:
-		weaponInfo->readySound = trap_S_RegisterSound( "sound/weapons/bfg/bfg_hum.wav", qfalse );
-		MAKERGB( weaponInfo->flashDlightColor, 1, 0.7f, 1 );
-		weaponInfo->flashSound[0] = trap_S_RegisterSound( "sound/weapons/bfg/bfg_fire.wav", qfalse );
-		cgs.media.bfgExplosionShader = trap_R_RegisterShader( "bfgExplosion" );
-		weaponInfo->missileModel = trap_R_RegisterModel( "models/weaphits/bfg.md3" );
-		weaponInfo->missileSound = trap_S_RegisterSound( "sound/weapons/rocket/rockfly.wav", qfalse );
-		break;
-
 	case WP_GAUNTLET:		// broadside
 	case WP_BLUNDER:
+	case WP_BFG:
 	case WP_ROCKET_LAUNCHER:
 	case WP_RAILGUN:
 	case WP_MAP:
@@ -1781,6 +1773,11 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 	case WP_BFG:
 		mod = cgs.media.dishFlashModel;
 		shader = cgs.media.bfgExplosionShader;
+		CG_CurseBlast( origin, dir );		// broadside
+		light = 320;
+		lightColor[0] = 0.25f;
+		lightColor[1] = 1;
+		lightColor[2] = 0.4f;
 		sfx = cgs.media.sfx_rockexp;
 		mark = cgs.media.burnMarkShader;
 		radius = 32;

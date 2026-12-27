@@ -146,6 +146,9 @@ static void CG_Obituary( entityState_t *ent ) {
 	case MOD_MAROONED:
 		message = "was taken by the drowned dead";
 		break;
+	case MOD_CROWS:
+		message = "was picked clean by the crows";
+		break;
 	case MOD_BOARDER:
 		message = "was cut down by the undead crew";
 		break;
@@ -206,7 +209,7 @@ static void CG_Obituary( entityState_t *ent ) {
 				message = "melted himself";
 			break;
 		case MOD_BFG_SPLASH:
-			message = "should have used a smaller gun";
+			message = "woke Davy Jones";
 			break;
 		case MOD_KEG:	// broadside
 			message = "forgot about the fuse";
@@ -358,8 +361,7 @@ static void CG_Obituary( entityState_t *ent ) {
 			break;
 		case MOD_BFG:
 		case MOD_BFG_SPLASH:
-			message = "was blasted by";
-			message2 = "'s BFG";
+			message = "was sent to Davy Jones by";
 			break;
 #ifdef MISSIONPACK
 		case MOD_NAIL:

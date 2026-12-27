@@ -640,7 +640,7 @@ def things():
     item("weapon_kegs", 40, 470, GUN); item("ammo_kegs", 0, 500, GUN); item("ammo_kegs", -95, -268, GUN)
     item("item_health", 60, 0, GUN); item("item_health", 60, 20, GUN); item("item_health_large", 60, 60, GUN); item("item_health", 135, 350, MAIN); item("item_health", 90, -280, MAIN)
     item("item_armor_body", 0, -630, GUN); item("item_health_mega", -290, 51, MAIN + 5)
-    for p in TREASURE:                                          # where the X of a treasure map can be
+    for p in TREASURE:                                          # where a treasure map can lie
         ent("info_treasure", origin=at(*p), ship=me)
     for x, y, z, a in ((-70, -240, MAIN, 45), (-120, 0, MAIN, 0), (90, 40, MAIN, 180), (0, 60, MAIN, 270), (-80, 380, MAIN, 270), (0, -440, MAIN, 90), (90, -640, MAIN, 120), (0, 470, MAIN, 90),
                        (-60, -430, QUARTER, 60), (60, -620, QUARTER, 90), (-60, 460, FORE, 270), (40, 620, FORE, 270), (60, -240, GUN, 180), (-60, 200, GUN, 0), (0, -460, GUN, 90), (60, 420, GUN, 270)):
@@ -886,6 +886,9 @@ for x, y, h, a in ((330, -940, 60, 0), (-250, 620, 70, 1), (240, 640, 58, 2), (-
     poly([(ix + x + (p - ix - x) * .66, iy + y + (q - iy - y) * .66) for p, q in pts], g + h * .55, g + h, ROCK, scale=1)
 # (what lies there belongs to it, g_ships.c)
 stuff = lambda name, x, y, h=0: ent(name, origin="%d %d %d" % (ix + x, iy + y, up(x, y) + 24 + h))
+ent("weapon_bfg", origin="%d %d %d" % (ix - 70, iy - 960, up(-70, -960) + 24), wait=120)      # Davy Jones' cannon, below the idol
+for x, y in ((210, -330), (-430, -640), (400, 480), (-470, 930), (230, 1180), (-640, -90), (420, -1040), (-230, 700)):       # where the X of a treasure map can be
+    ent("info_treasure", origin="%d %d %d" % (ix + x, iy + y, up(x, y)), ship=2)
 stuff("item_armor_body", 0, 170, 28)                            # in the hut
 for args in (("item_health_mega", 0, 760), ("weapon_rocketlauncher", 0, -640), ("ammo_rockets", 40, -620), ("weapon_blunderbuss", 300, 170),
              ("ammo_blunderbuss", -330, 60), ("weapon_harpoon", -300, -130), ("weapon_kegs", 260, -300), ("ammo_kegs", -200, 330), ("weapon_railgun", 90, 800), ("ammo_slugs", -70, 720),

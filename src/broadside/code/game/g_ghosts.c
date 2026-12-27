@@ -3,7 +3,8 @@ broadside: the drowned dead.
 
 Whoever is still on the island when the ship has sailed isn't alone there for long. Skeletons and drowned
 sailors come up out of the sea all around, with cutlasses. They are ghosts: nothing hits them (they aren't
-in anybody's way, and take no damage), and they walk through rocks and trees. They get faster all the time.
+in anybody's way, and take no damage), and they walk through rocks and trees. They're faster than you, and
+each blow takes half of what you had: after the second one you're dead.
 
 A ghost isn't solid and has no weight. s.origin2 = where it is on the island (its own numbers, so it
 goes along with the island smoothly), s.angles2[YAW], s.generic1 = what it looks like, s.frame = GHOST_*
@@ -17,7 +18,7 @@ since s.time. What you see: cgame/cg_ghosts.c
 #define COME_AFTER		1200	// ms after the anchor is up
 #define ONE_EACH		170		// ms from one to the next
 #define GHOST_REACH		84
-#define GHOST_DAMAGE	11
+#define GHOST_SPEED		400		// 1.25 times a player
 #define SWING_HITS		360		// ms after it starts...
 #define SWING_TIME		850		// ...and so long it takes
 
@@ -30,11 +31,12 @@ typedef struct {
 
 static ghost_t	ghosts[MAX_GHOSTS];
 static int		ghostNext, ghostCount;
-static int		ghostWarned[MAX_CLIENTS];
+static int		ghostWarned[MAX_CLIENTS], ghostHalf[MAX_CLIENTS];	// half = what one blow takes
 
 void G_GhostsClear( void ) {
 	memset( ghosts, 0, sizeof( ghosts ) );
 	memset( ghostWarned, 0, sizeof( ghostWarned ) );
+	memset( ghostHalf, 0, sizeof( ghostHalf ) );
 	ghostNext = ghostCount = 0;
 }
 
@@ -107,7 +109,7 @@ static void GhostComes( ghost_t *g, gentity_t *prey, int num ) {
 	VectorCopy( p, g->at );
 	g->prey = prey;
 	g->side = a;
-	g->speed = 215 + random() * 70;
+	g->speed = GHOST_SPEED * ( 0.95f + random() * 0.1f );
 	g->yaw = atan2( -dir[1], -dir[0] ) * 180 / M_PI;
 	g->ent = G_Spawn();
 	g->ent->classname = "ghost";
@@ -121,7 +123,7 @@ static void GhostComes( ghost_t *g, gentity_t *prey, int num ) {
 	GhostEvent( g, 0 );
 }
 
-static void GhostRuns( ghost_t *g, int age, float dt ) {
+static void GhostRuns( ghost_t *g, float dt ) {
 	entityState_t	*s = &g->ent->s;
 	gentity_t		*p, *best = NULL;
 	vec3_t			to, d, at;
@@ -168,7 +170,7 @@ static void GhostRuns( ghost_t *g, int age, float dt ) {
 		to[1] += sin( g->side ) * 42;
 		VectorSubtract( to, g->at, d );
 		d[2] = 0;
-		speed = g->speed + ( age > 3000 ? ( age - 3000 ) * 0.028f : 0 );
+		speed = g->speed;
 		if ( s->frame == GHOST_RISES ) {
 			speed *= 0.35f;
 			if ( since > GHOST_RISE_TIME ) {
@@ -201,7 +203,11 @@ static void GhostRuns( ghost_t *g, int age, float dt ) {
 				GhostEvent( g, 1 );
 				if ( dist < GHOST_REACH + 14 ) {
 					// (cold steel from the other side: armor doesn't help)
-					G_Damage( g->prey, NULL, NULL, NULL, NULL, GHOST_DAMAGE + ( age > 9000 ? 8 : 0 ), DAMAGE_NO_ARMOR | DAMAGE_NO_KNOCKBACK, MOD_MAROONED );
+					i = g->prey->s.number;
+					if ( !ghostHalf[i] ) {
+						ghostHalf[i] = ( g->prey->health + 1 ) / 2;
+					}
+					G_Damage( g->prey, NULL, NULL, NULL, NULL, ghostHalf[i], DAMAGE_NO_ARMOR | DAMAGE_NO_KNOCKBACK, MOD_MAROONED );
 				}
 			}
 			if ( since > SWING_TIME ) {
@@ -240,7 +246,7 @@ void G_GhostsFrame( int age ) {
 	}
 	for ( i = 0 ; i < MAX_GHOSTS ; i++ ) {
 		if ( ghosts[i].ent ) {
-			GhostRuns( &ghosts[i], age, dt );
+			GhostRuns( &ghosts[i], dt );
 		} else if ( i < want && level.time >= ghostNext ) {
 			GhostComes( &ghosts[i], &g_entities[prey[ghostCount % n]], ghostCount );
 			ghostCount++;

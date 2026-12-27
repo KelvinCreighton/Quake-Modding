@@ -357,7 +357,7 @@ static float Worth( gentity_t *self, gentity_t *it ) {
 		if ( cl->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) {
 			return cl->ps.ammo[w] >= 0 && cl->ps.ammo[w] < 5 ? 35 : 4;
 		}
-		return ( w == WP_MAP ? 150 : w == WP_ROCKET_LAUNCHER || w == WP_RAILGUN ? 95 : 80 )
+		return ( w == WP_MAP ? 150 : w == WP_BFG ? 140 : w == WP_ROCKET_LAUNCHER || w == WP_RAILGUN ? 95 : 80 )
 			* ( cl->ps.stats[STAT_WEAPONS] >> WP_SHOTGUN ? 1 : 2.5f );
 	case IT_AMMO:
 		return ( cl->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) && cl->ps.ammo[w] < 12 ? 32 : 2;
@@ -681,13 +681,14 @@ static int BestGun( bot_state_t *bs, float dist ) {
 	static const struct {
 		int		gun, near, far, worth;
 	} guns[] = {
-		{ WP_GAUNTLET, 0, 60, 12 },
+		{ WP_GAUNTLET, 0, 95, 12 },
 		{ WP_MACHINEGUN, 0, 4000, 20 },
 		{ WP_ROCKET_LAUNCHER, 230, 1000, 80 },
 		{ WP_RAILGUN, 250, 8000, 82 },
 		{ WP_BLUNDER, 0, 380, 80 },
 		{ WP_HARPOON, 180, 950, 66 },
-		{ WP_KEG, 220, 560, 62 } };
+		{ WP_KEG, 220, 560, 62 },
+		{ WP_BFG, 190, 4000, 100 } };
 	int		i, w, worth, best = WP_MACHINEGUN, bestWorth = 0;
 
 	for ( i = 0 ; i < ARRAY_LEN( guns ) ; i++ ) {
@@ -760,7 +761,7 @@ static void Fight( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t *en
 	if ( ( weapon == WP_ROCKET_LAUNCHER && dist < 210 ) || ( weapon == WP_KEG && dist < 130 ) ) {
 		return;
 	}
-	if ( ( weapon == WP_GAUNTLET && dist > 80 ) || weapon == WP_MAP ) {
+	if ( ( weapon == WP_GAUNTLET && dist > 110 ) || weapon == WP_MAP ) {
 		return;
 	}
 	VectorSubtract( at, eye, d );

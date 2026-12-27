@@ -260,11 +260,11 @@ gitem_t	bg_itemlist[] =
 	{
 		"weapon_bfg",
 		"sound/misc/w_pkup.wav",
-        { "models/weapons2/bfg/bfg.md3", 
+        { "models/broadside/curse.md3", 
 		NULL, NULL, NULL},
-/* icon */		"icons/iconw_bfg",
-/* pickup */	"BFG10K",
-		20,
+/* icon */		"icons/iconw_curse",
+/* pickup */	"Davy Jones' Cannon",
+		15,
 		IT_WEAPON,
 		WP_BFG,
 /* precache */ "",
@@ -1431,6 +1431,7 @@ char *eventnames[] = {
 	"EV_TENTACLE",
 	"EV_GHOST",
 	"EV_BOARD",
+	"EV_CROW",
 	"EV_FLYING"
 };
 

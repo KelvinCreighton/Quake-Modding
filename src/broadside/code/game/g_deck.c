@@ -2,23 +2,24 @@
 broadside: what lies around on the decks. Barrels and crates that break (maps/broadside.py puts them
 there), powder that burns along, and the treasure map.
 
-There is one treasure map in the whole match. Whoever has it in their hands sees an X somewhere on the
-ships. Close to that X, with the map in their hands, the quad damage comes up. What you see of all
+There is one treasure map for each island. When somebody has seen land it turns up on the ship that goes
+there. Whoever has it in their hands sees an X on the island. Close to that X, with the map in their hands,
+the quad damage comes up. What you see of all
 this: cgame/cg_deck.c
 */
 #include "g_local.h"
 
-#define MAX_POWDER		60
-#define POWDER_STAYS	45000
+#define MAX_POWDER		120
+#define POWDER_STAYS	300000
 #define BREAK_BACK		40000
-#define MAP_FIRST		60000
-#define MAP_AGAIN		90000		// after somebody used it
-#define MAP_LOST		20000		// it's gone some other way
+#define MAP_AFTER		2500		// ms after "land ho"
+#define MAP_LOST		5000		// it fell into the sea: another one
 #define MAP_LIES		180000		// so long it stays where somebody died with it
 
 static gentity_t	*powder[MAX_POWDER];
 static gentity_t	*spots[32], *cross;
 static int			numSpots, target = -1, nextMap;
+static qboolean		mapUsed, barrelBlast;		// used: there's one for each island
 
 // ------------------------------------------------------------ barrels and crates
 
@@ -83,7 +84,9 @@ static void Break_Die( gentity_t *ent, gentity_t *inflictor, gentity_t *attacker
 	if ( ent->s.generic1 == BREAK_RED ) {
 		VectorCopy( ent->r.currentOrigin, at );
 		at[2] += 18;
+		barrelBlast = qtrue;
 		G_RadiusDamage( at, attacker && attacker->client ? attacker : ent, 120, 185, ent, MOD_KEG );
+		barrelBlast = qfalse;
 	} else {
 		Loot( ent );
 	}
@@ -226,34 +229,14 @@ void G_DeckPowder( gentity_t *by, const vec3_t a, const vec3_t b ) {
 	trap_LinkEntity( p );
 }
 
-// a shot hits the wood: a spark
-void G_DeckSpark( const vec3_t at, gentity_t *attacker ) {
-	int			i;
-	gentity_t	*e;
-	vec3_t		d, v;
-	float		f, len;
-
-	for ( i = 0 ; i < MAX_POWDER ; i++ ) {
-		e = powder[i];
-		if ( !e || !e->inuse || e->s.eType != ET_POWDER || e->s.time2 ) {
-			continue;
-		}
-		VectorSubtract( at, e->r.currentOrigin, v );
-		len = DotProduct( e->s.origin2, e->s.origin2 );
-		f = len > 1 ? DotProduct( v, e->s.origin2 ) / len : 0;
-		f = f < 0 ? 0 : f > 1 ? 1 : f;
-		VectorScale( e->s.origin2, f, d );
-		if ( Distance( v, d ) < 22 ) {
-			Powder_Light( e, attacker );
-		}
-	}
-}
-
-// something blew up
+// a keg blew up. (Nothing else lights it)
 void G_DeckBlast( const vec3_t at, float radius, gentity_t *attacker ) {
 	int			i;
 	gentity_t	*e;
 
+	if ( barrelBlast ) {
+		return;
+	}
 	for ( i = 0 ; i < MAX_POWDER ; i++ ) {
 		e = powder[i];
 		if ( e && e->inuse && e->s.eType == ET_POWDER && Distance( e->r.currentOrigin, at ) < ( radius > 130 ? 130 : radius ) ) {
@@ -265,7 +248,7 @@ void G_DeckBlast( const vec3_t at, float radius, gentity_t *attacker ) {
 // ------------------------------------------------------------ the treasure map
 
 /*QUAKED info_treasure (.3 .3 1) (-8 -8 0) (8 8 8)
-where the X can be, and where the map can lie
+where the map can lie, and on the island where the X can be
 */
 void SP_info_treasure( gentity_t *ent ) {
 	int		ship;
@@ -283,15 +266,18 @@ void SP_info_treasure( gentity_t *ent ) {
 static qboolean SpotGood( int i ) {
 	int		ship = spots[i]->ship - 1;
 
+	if ( ship == 2 ) {
+		return bg_ships[2].state != SHIP_LOST;
+	}
 	return bg_ships[ship].state == SHIP_AFLOAT && spots[i]->shipOffset[2] + bg_ships[ship].org[2] > bg_ships[ship].flood + 4;
 }
 
-static int PickSpot( int not ) {
+static int PickSpot( qboolean ashore ) {
 	int		i, k;
 
 	for ( i = 0, k = rand() ; i < numSpots * 3 ; i++, k = rand() ) {
 		k %= numSpots;
-		if ( k != not && SpotGood( k ) ) {
+		if ( ( spots[k]->ship == 3 ) == ashore && SpotGood( k ) ) {
 			return k;
 		}
 	}
@@ -319,11 +305,11 @@ void G_TreasureDrop( gentity_t *ent ) {
 }
 
 static void NewMap( void ) {
-	int			i = PickSpot( target );
+	int			i = PickSpot( qfalse ), x = PickSpot( qtrue );
 	vec3_t		at;
 	gentity_t	*map;
 
-	if ( i < 0 ) {
+	if ( i < 0 || x < 0 ) {
 		nextMap = level.time + 3000;
 		return;
 	}
@@ -331,8 +317,8 @@ static void NewMap( void ) {
 	at[2] += 24;
 	map = LaunchItem( BG_FindItemForWeapon( WP_MAP ), at, vec3_origin );
 	map->nextthink = 0;			// it stays until somebody finds it
-	target = PickSpot( i );
-	trap_SendServerCommand( -1, "print \"^3A treasure map has turned up somewhere on the ships!\n\"" );
+	target = x;
+	trap_SendServerCommand( -1, "cp \"^3A treasure map is somewhere on the ship!\n^7The X is on the island\n\"" );
 	G_LogPrintf( "TreasureMap: at %i, X at %i\n", i, target );
 }
 
@@ -362,7 +348,7 @@ static void DigUp( gentity_t *who ) {
 	cl->ps.weaponstate = WEAPON_RAISING;
 	cl->ps.weaponTime = 250;
 	target = -1;
-	nextMap = level.time + MAP_AGAIN;
+	mapUsed = qtrue;
 	G_ShipSay( va( "%s" S_COLOR_WHITE " found the treasure!", cl->pers.netname ) );
 	G_LogPrintf( "Treasure: %i\n", who->s.number );
 }
@@ -375,6 +361,15 @@ static void RunTreasure( void ) {
 
 	if ( !numSpots || level.intermissiontime ) {
 		return;
+	}
+	i = G_IslePhase();
+	if ( i != ISLE_NEAR && i != ISLE_HERE ) {
+		if ( target >= 0 ) {
+			G_ShipSay( "The treasure stays on the island" );
+		}
+		target = -1;
+		mapUsed = qfalse;
+		nextMap = level.time + MAP_AFTER;
 	}
 	for ( i = 0, e = g_entities ; i < level.num_entities ; i++, e++ ) {
 		if ( !e->inuse ) {
@@ -401,7 +396,7 @@ static void RunTreasure( void ) {
 			G_FreeEntity( cross );
 			cross = NULL;
 		}
-		if ( level.time >= nextMap && level.numPlayingClients > 0 ) {
+		if ( !mapUsed && level.time >= nextMap && level.numPlayingClients > 0 ) {
 			NewMap();
 		}
 		return;
@@ -410,13 +405,6 @@ static void RunTreasure( void ) {
 		target = -1;
 		nextMap = level.time + MAP_LOST;
 		return;
-	}
-	if ( !SpotGood( target ) ) {
-		i = PickSpot( target );
-		if ( i < 0 ) {
-			return;
-		}
-		target = i;
 	}
 	if ( !holder ) {
 		if ( cross ) {
@@ -449,7 +437,7 @@ void G_DeckClear( void ) {
 	cross = NULL;
 	numSpots = 0;
 	target = -1;
-	nextMap = level.time + MAP_FIRST;
+	mapUsed = barrelBlast = qfalse;
 }
 
 void G_DeckFrame( void ) {

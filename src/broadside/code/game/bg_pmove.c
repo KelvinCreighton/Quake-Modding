@@ -356,7 +356,7 @@ PM_CheckJump
 =============
 */
 static qboolean PM_CheckJump( void ) {
-	if ( ( pm->ps->pm_flags & PMF_RESPAWNED ) || pm->ps->stats[STAT_SHIPGUN] || pm->ps->stats[STAT_HELD] ) {	// broadside: jump = into the gun
+	if ( ( pm->ps->pm_flags & PMF_RESPAWNED ) || pm->ps->stats[STAT_SHIPGUN] || ( pm->ps->stats[STAT_HELD] & ~HELD_TRIGGER ) ) {	// broadside: jump = into the gun
 		return qfalse;		// don't allow jump until all buttons are up
 	}
 
@@ -1724,7 +1724,7 @@ static void PM_Weapon( void ) {
 
 	// check for fire
 	// (broadside: not while you fire a gun of the ship, or while your harpoon is out. And a map doesn't shoot)
-	if ( ! (pm->cmd.buttons & BUTTON_ATTACK) || pm->ps->stats[STAT_SHIPGUN] || pm->ps->weapon == WP_MAP
+	if ( ! (pm->cmd.buttons & BUTTON_ATTACK) || pm->ps->stats[STAT_SHIPGUN] || ( pm->ps->stats[STAT_HELD] & HELD_TRIGGER ) || pm->ps->weapon == WP_MAP
 		|| ( pm->ps->weapon == WP_HARPOON && pm->ps->stats[STAT_LINE] ) ) {
 		pm->ps->weaponTime = 0;
 		pm->ps->weaponstate = WEAPON_READY;
@@ -1972,9 +1972,13 @@ void PmoveSingle (pmove_t *pmove) {
 		pm->ps->eFlags &= ~EF_TALK;
 	}
 
+	if ( !( pm->cmd.buttons & BUTTON_ATTACK ) ) {
+		pm->ps->stats[STAT_HELD] &= ~HELD_TRIGGER;		// broadside
+	}
+
 	// set the firing flag for continuous beam weapons
 	if ( !(pm->ps->pm_flags & PMF_RESPAWNED) && pm->ps->pm_type != PM_INTERMISSION && pm->ps->pm_type != PM_NOCLIP
-		&& ( pm->cmd.buttons & BUTTON_ATTACK ) && pm->ps->ammo[ pm->ps->weapon ] && !pm->ps->stats[STAT_SHIPGUN] ) {
+		&& ( pm->cmd.buttons & BUTTON_ATTACK ) && pm->ps->ammo[ pm->ps->weapon ] && !pm->ps->stats[STAT_SHIPGUN] && !( pm->ps->stats[STAT_HELD] & HELD_TRIGGER ) ) {
 		pm->ps->eFlags |= EF_FIRING;
 	} else {
 		pm->ps->eFlags &= ~EF_FIRING;
@@ -2055,7 +2059,7 @@ void PmoveSingle (pmove_t *pmove) {
 	}
 
 	if (pm->ps->pm_type == PM_FREEZE) {
-		if ( pm->ps->stats[STAT_HELD] ) {		// broadside: in a gun, or in a tentacle (you can still fight that)
+		if ( pm->ps->stats[STAT_HELD] & ~HELD_TRIGGER ) {		// broadside: in a gun, or in a tentacle (you can still fight that)
 			PM_CheckDuck();
 			PM_DropTimers();
 			if ( !( pm->ps->stats[STAT_HELD] & HELD_CANNON ) ) {

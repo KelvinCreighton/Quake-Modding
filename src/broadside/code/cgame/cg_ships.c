@@ -10,6 +10,8 @@ What the server does: game/g_ships.c and g_pirateguns.c
 */
 #include "cg_ships.h"
 
+static qhandle_t	curseSkull;
+
 #define SHIP_WAKE		1068.0f
 #define MAX_SHIP_MARKS	96
 
@@ -74,6 +76,8 @@ void CG_ShipsRegister( void ) {
 	CG_KrakenRegister();
 	CG_GhostsRegister();
 	CG_BoardersRegister();
+	CG_CrowsRegister();
+	curseSkull = MODEL( "curseskull" );
 	sh.bell = SOUND( "bell" );
 	sh.bite = SOUND( "bite" );
 	sh.cannonShot = SOUND( "cannon" );
@@ -121,6 +125,12 @@ void CG_PirateGunRegister( weaponInfo_t *w, int weaponNum ) {
 		w->flashSound[0] = SOUND( "blunder" );
 		VectorSet( w->flashDlightColor, 1, 0.75f, 0.35f );
 		break;
+	case WP_BFG:
+		w->flashSound[0] = SOUND( "curse" );
+		w->readySound = SOUND( "ghostwail" );
+		cgs.media.bfgExplosionShader = trap_R_RegisterShader( "bfgExplosion" );
+		VectorSet( w->flashDlightColor, 0.25f, 1, 0.4f );
+		break;
 	case WP_HARPOON:
 		w->flashSound[0] = SOUND( "harpoon" );
 		break;
@@ -139,10 +149,21 @@ static void Turn( vec3_t axis[3], float pitch, float yaw, float roll ) {
 	MatrixMultiply( turn, old, axis );
 }
 
+void CG_CurseBlast( const vec3_t at, const vec3_t dir ) {
+	vec3_t	p, v;
+	int		i;
+
+	for ( i = 0 ; i < 12 ; i++ ) {
+		VectorMA( at, 6 + random() * 14, dir, p );
+		VectorSet( v, dir[0] * 70 + crandom() * 120, dir[1] * 70 + crandom() * 120, dir[2] * 70 + 40 + crandom() * 110 );
+		Puff( i % 3 ? sh.glow : sh.puff, p, v, 24 + rand() % 22, 0.12f, i % 3 ? 0.7f : 0.3f, 0.2f, 0.8f, 450 + rand() % 400 );
+	}
+}
+
 // your own arms: a hook swings, a map you hold up
 void CG_PirateGunSwing( const playerState_t *ps, centity_t *cent, refEntity_t *hand ) {
 	// where it's in the picture: forward, left, up
-	static const float	place[WP_NUM_WEAPONS][3] = { { 0, 0, 0 }, { 9, -2, -5 }, { 0, 0, 0 }, { 0, 0, 0 }, { 20, -7, -13 }, { 5, -2, -1 }, { 7, 1, 3 }, { 5, 3, 3 }, { 13, 6, -3 } };
+	static const float	place[WP_NUM_WEAPONS][3] = { { 0, 0, 0 }, { 9, -2, -5 }, { 0, 0, 0 }, { 0, 0, 0 }, { 20, -7, -13 }, { 5, -2, -1 }, { 7, 1, 3 }, { 5, 3, 3 }, { 13, 6, -3 }, { 12, -2, -5 } };
 	float	f = ( cg.time - cent->muzzleFlashTime ) / 380.0f;
 	int		i;
 
@@ -790,6 +811,20 @@ qboolean CG_ShipMissile( centity_t *cent ) {
 		}
 		return qtrue;
 	}
+	if ( es->weapon == WP_BFG ) {
+		// a skull that burns
+		vectoangles( es->pos.trDelta, angles );
+		angles[ROLL] = ( cg.time - es->pos.trTime ) * 0.9f;
+		Model( curseSkull, cent->lerpOrigin, angles, 1.5f );
+		Sprite( sh.glow, cent->lerpOrigin, 34 + random() * 8, rand() % 360, 0.12f, 0.75f, 0.22f, 1 );
+		trap_R_AddLightToScene( cent->lerpOrigin, 220, 0.25f, 1, 0.4f );
+		if ( cg.time - cent->trailTime > 14 ) {
+			cent->trailTime = cg.time;
+			VectorSet( v, crandom() * 25, crandom() * 25, 15 + random() * 25 );
+			Puff( sh.glow, cent->lerpOrigin, v, 15 + rand() % 8, 0.1f, 0.6f, 0.2f, 1, 420 );
+		}
+		return qtrue;
+	}
 	if ( es->weapon == WP_HARPOON ) {
 		vectoangles( es->pos.trDelta, angles );
 		Model( sh.harpoon, cent->lerpOrigin, angles, 1 );
@@ -1113,7 +1148,7 @@ qboolean CG_ShipEvent( centity_t *cent, int event, vec3_t position ) {
 		trap_S_StartLocalSound( sh.horn, CHAN_LOCAL_SOUND );
 		return qtrue;
 	}
-	return CG_DeckEvent( cent, event, position ) || CG_KrakenEvent( cent, event, position ) || CG_GhostEvent( cent, event, position ) || CG_BoardEvent( cent, event, position );
+	return CG_DeckEvent( cent, event, position ) || CG_KrakenEvent( cent, event, position ) || CG_GhostEvent( cent, event, position ) || CG_BoardEvent( cent, event, position ) || CG_CrowEvent( cent, event, position );
 }
 
 // ------------------------------------------------------------ what sails past

@@ -83,9 +83,9 @@ void CG_Ghost( centity_t *cent ) {
 	there *= 0.86f + 0.14f * sin( t * 7 ) * sin( t * 2.3f );
 	at[2] += 2 + 3 * sin( t * 2.1f );		// (they don't quite touch the ground)
 	if ( bones ) {
-		Colour( colour, 0.58f * there, 0.86f * there, 0.8f * there, 0.6f * there );
+		Colour( colour, 0.8f * there, 1.0f * there, 0.95f * there, there );
 	} else {
-		Colour( colour, 0.5f * there, 0.86f * there, 0.58f * there, 0.62f * there );
+		Colour( colour, 0.72f * there, 1.0f * there, 0.8f * there, there );
 	}
 
 	memset( &legs, 0, sizeof( legs ) );
@@ -149,15 +149,15 @@ void CG_Ghost( centity_t *cent ) {
 		VectorMA( head.origin, bones ? 4.2f : 6.0f, head.axis[0], p );
 		VectorMA( p, ( bones ? 1.3f : 2.0f ) * i, head.axis[1], p );
 		VectorMA( p, bones ? 1.1f : 2.6f, head.axis[2], p );
-		Sprite( gh.glow, p, bones ? 1.9f : 2.3f, 0, 0.6f * there, 1.0f * there, 0.7f * there, 1 );
+		Sprite( gh.glow, p, 4.5f, 0, 0.7f * there, 1.0f * there, 0.8f * there, 1 );
 	}
 	// a cold light in the chest, and around it
 	VectorCopy( torso.origin, p );
 	p[2] += 12;
 	f = 0.8f + 0.2f * sin( t * 5 );
-	Sprite( gh.glow, p, 34, 0, 0.05f * there * f, 0.17f * there * f, 0.13f * there * f, 1 );
+	Sprite( gh.glow, p, 60, 0, 0.06f * there * f, 0.34f * there * f, 0.24f * there * f, 1 );
 	if ( s->number % 3 == 0 ) {
-		trap_R_AddLightToScene( p, 150 * there, 0.25f, 1, 0.75f );
+		trap_R_AddLightToScene( p, 260 * there, 0.25f, 1, 0.75f );
 	}
 
 	// mist about the feet, and water that runs off them

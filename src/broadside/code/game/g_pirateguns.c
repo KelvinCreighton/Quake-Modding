@@ -61,7 +61,6 @@ void Weapon_Blunder_Fire( gentity_t *ent, vec3_t start, vec3_t dir, float quad )
 				G_Damage( hit, ent, ent, d, tr.endpos, BLUNDER_DAMAGE * quad, 0, MOD_BLUNDER );
 				break;
 			}
-			G_DeckSpark( tr.endpos, ent );
 			// off the wall, once. (And now you can hit yourself)
 			left *= 1 - tr.fraction;
 			VectorMA( tr.endpos, 1, tr.plane.normal, from );
