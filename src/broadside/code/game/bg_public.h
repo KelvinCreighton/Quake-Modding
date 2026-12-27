@@ -328,7 +328,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define CANNON_SPEED		1500
 #define CANNON_GRAVITY		600		// its balls fall: aim higher at the other ship
 #define CANNON_DAMAGE		130
-#define CANNON_BLAST		120		// near it
+#define CANNON_BLAST		60		// near it
 #define CANNON_RADIUS		240
 #define KEG_AMMO			10		// (a box of them has 4)
 #define KEG_MAX				10		// more nobody can carry
