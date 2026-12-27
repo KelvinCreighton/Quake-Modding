@@ -1149,3 +1149,27 @@ textures/broadside/i_rock
 		rgbGen identity
 	}
 }
+
+// the rock an island stands on. Further down it's as dark as the sea (z is the picture's height)
+textures/broadside/i_reef
+{
+	qer_editorimage textures/broadside/rock.tga
+	q3map_nonPlanar
+	q3map_shadeAngle 60
+	q3map_lightmapSampleSize 64
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/broadside/rock.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		clampmap textures/broadside/depth.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen identity
+		tcGen vector ( 0 0 0 ) ( 0 0 -0.0007 )
+	}
+}

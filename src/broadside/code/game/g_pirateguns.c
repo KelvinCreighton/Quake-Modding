@@ -250,7 +250,7 @@ qboolean G_HookSteal( gentity_t *ent, gentity_t *from ) {
 		a->ps.ammo[w] = -1;
 	} else {
 		i = b->ps.ammo[w] < 1 ? 1 : b->ps.ammo[w];
-		a->ps.ammo[w] = a->ps.ammo[w] + i > 200 ? 200 : a->ps.ammo[w] + i;
+		Add_Ammo( ent, w, i );
 	}
 	b->ps.ammo[w] = 0;
 	for ( i = WP_MACHINEGUN ; i < WP_NUM_WEAPONS ; i++ ) {
@@ -382,7 +382,10 @@ void G_PourPowder( gentity_t *ent ) {
 	vec3_t		at, to;
 	trace_t		tr;
 
-	if ( ent->health <= 0 || cl->ps.pm_type != PM_NORMAL || cl->ps.weapon != WP_KEG || !( cl->pers.cmd.buttons & BUTTON_POUR ) || cl->ps.stats[STAT_SHIPGUN]
+	if ( cl->ps.ammo[WP_KEG] <= 0 ) {
+		cl->ps.ammo[AMMO_POURED] = 0;
+	}
+	if ( ent->health <= 0 || cl->ps.pm_type != PM_NORMAL || cl->ps.weapon != WP_KEG || cl->ps.ammo[WP_KEG] <= 0 || !( cl->pers.cmd.buttons & BUTTON_POUR ) || cl->ps.stats[STAT_SHIPGUN]
 		|| cl->ps.groundEntityNum == ENTITYNUM_NONE ) {
 		cl->pouring = qfalse;
 		return;
@@ -404,6 +407,11 @@ void G_PourPowder( gentity_t *ent ) {
 	G_DeckPowder( ent, cl->pourAt, tr.endpos );
 	VectorCopy( tr.endpos, cl->pourAt );
 	cl->pouring = qtrue;
+	if ( ++cl->ps.ammo[AMMO_POURED] >= KEG_HEAPS ) {
+		// this one is empty
+		cl->ps.ammo[AMMO_POURED] = 0;
+		cl->ps.ammo[WP_KEG]--;
+	}
 }
 
 // (from G_RunMissile)

@@ -194,6 +194,8 @@ shells = np.clip(clouds(256, 256, 4) * 5 - 3.1, 0, 1) * np.clip(clouds(256, 256,
 tga("keel", mix(mix(k, C(.10, .20, .10), np.clip(clouds(256, 256, 24) * 2 - .8, 0, 1) * .7), C(.62, .62, .52), shells))
 tga("beam", planks(128, 2, C(.13, .085, .05), C(.33, .23, .14), 1, nails=False, butt=1))
 tga("mast", planks(128, 3, C(.30, .20, .11), C(.62, .45, .27), 1, nails=False, gap=.6, butt=1))
+k = np.linspace(0, 1, 128)[:, None].repeat(8, 1)                 # the deeper, the darker (i_reef in the shader file)
+tga("depth", np.ones((128, 8, 3)) * C(3, 15, 19) / 255, np.where(k > .02, .12 + .9 * (1 - (1 - k) ** 1.7), 0))
 y, x = np.mgrid[0:128, 0:128].astype(float)
 b = planks(128, 4, C(.24, .16, .09), C(.55, .39, .23), 1)
 e = np.minimum(np.minimum(x, 127 - x), np.minimum(y, 127 - y))

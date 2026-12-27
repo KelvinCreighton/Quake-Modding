@@ -215,6 +215,10 @@ void CG_PourKey( qboolean stop ) {
 	qboolean		want = !stop && cg.snap && !cg.demoPlayback && cg.snap->ps.weapon == WP_KEG && cg.snap->ps.stats[STAT_HEALTH] > 0 && !( cg.snap->ps.pm_flags & PMF_FOLLOW )
 						&& !trap_Key_GetCatcher() && trap_Key_IsDown( K_MOUSE2 );
 
+	if ( !stop && cg.snap && !cg.demoPlayback && !( cg.snap->ps.pm_flags & PMF_FOLLOW ) && cg.snap->ps.stats[STAT_HEALTH] > 0
+		&& cg.snap->ps.weapon == WP_KEG && cg.weaponSelect == WP_KEG && !cg.snap->ps.ammo[WP_KEG] ) {
+		CG_OutOfAmmoChange();		// all poured out
+	}
 	if ( stop || pours != want ) {
 		pours = want;
 		// (and not what else it does: usually the mouse would only move you sideways)
@@ -232,6 +236,17 @@ void CG_DrawDeck( void ) {
 		text = "Hold the right mouse button and walk: a trail of powder. A shot lights it";
 		w = CG_DrawStrlen( text ) * 6;
 		CG_DrawStringExt( 320 - w / 2, 330, text, colorYellow, qtrue, qtrue, 6, 11, 0 );
+	}
+	if ( cg.snap->ps.weapon == WP_KEG && cg.snap->ps.stats[STAT_HEALTH] > 0 && cg.snap->ps.ammo[WP_KEG] > 0 ) {
+		// what's left in the keg in your hands
+		a = 1 - cg.snap->ps.ammo[AMMO_POURED] / (float)KEG_HEAPS;
+		VectorSet( colour, 0, 0, 0 );
+		colour[3] = 0.5f;
+		CG_FillRect( 8, 420, 92, 8, colour );
+		VectorSet( colour, 1, 0.3f + 0.4f * a, 0.1f );
+		colour[3] = 0.9f;
+		CG_FillRect( 10, 422, 88 * a, 4, colour );
+		CG_DrawStringExt( 8, 408, "Powder", colorWhite, qtrue, qtrue, 6, 10, 0 );
 	}
 	if ( cg.snap->ps.weapon != WP_MAP || cg.snap->ps.stats[STAT_HEALTH] <= 0 ) {
 		return;

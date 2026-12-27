@@ -688,7 +688,7 @@ gentity_t *fire_rocket (gentity_t *self, vec3_t start, vec3_t dir) {
 	bolt->parent = self;
 	bolt->damage = CANNON_DAMAGE;		// broadside: the hand cannon
 	bolt->splashDamage = CANNON_BLAST;
-	bolt->splashRadius = 120;
+	bolt->splashRadius = CANNON_RADIUS;
 	bolt->methodOfDeath = MOD_ROCKET;
 	bolt->splashMethodOfDeath = MOD_ROCKET_SPLASH;
 	bolt->clipmask = MASK_SHOT;

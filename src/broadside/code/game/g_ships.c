@@ -23,7 +23,7 @@ Where they are and where it's wet: bg_ships.c. What you see and hear: cgame/cg_s
 #define DIVE			1800	// and here nothing sticks out any more
 #define SAIL_FROM		7000
 #define SAIL_TIME		19000
-#define ISLE_FROM		7500	// so far ahead you see the island first
+#define ISLE_FROM		7200	// so far ahead you see the island first
 #define ISLE_SPEED		420.0f	// under full sail
 #define ISLE_SLOWS		14000	// ms
 #define ISLE_WARNS		15000	// before the ship sails again
@@ -1132,6 +1132,8 @@ static void RunBrig( int ship ) {
 
 // ------------------------------------------------------------ every frame
 
+gentity_t *G_TestEntityPosition( gentity_t *ent );
+
 /*
 The island goes to there, with everybody on it, and what's in its way comes along. (One by one: for
 G_MoverPush the first who can't move is the end of it, for all of them)
@@ -1156,7 +1158,7 @@ static void MoveIsle( const vec3_t to ) {
 			continue;
 		}
 		on = ent->s.groundEntityNum == hull->s.number;
-		if ( !on && ( !BG_OnIsle( ent->r.currentOrigin ) || !G_TestEntityPosition( ent ) ) ) {
+		if ( !on && ( fabs( ent->r.currentOrigin[0] - to[0] ) > 1700 || fabs( ent->r.currentOrigin[1] - ISLE_Y - to[1] ) > 3000 || G_TestEntityPosition( ent ) != hull ) ) {
 			continue;
 		}
 		VectorCopy( ent->r.currentOrigin, was );
@@ -1175,7 +1177,7 @@ static void MoveIsle( const vec3_t to ) {
 			if ( ent->client ) {
 				VectorCopy( was, ent->client->ps.origin );
 			}
-			if ( G_TestEntityPosition( ent ) ) {
+			if ( G_TestEntityPosition( ent ) == hull ) {
 				if ( ent->client ) {
 					G_Damage( ent, hull, hull, NULL, NULL, 1000, 0, MOD_CRUSH );
 				} else {

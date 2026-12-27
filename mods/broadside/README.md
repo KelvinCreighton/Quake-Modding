@@ -49,7 +49,7 @@ To play: `./play.sh broadside +map broadside`
 | **Brass Musket** | 7 | One very strong shot, straight, that leaves a streak of smoke | crow's nest |
 | **Treasure Map** | 8 | See below | |
 | **Harpoon** | H | On a line. Hits a player: hold attack to reel them in. Hits wood: it pulls you there | front deck |
-| **Powder Kegs** | J | Blows up on whatever it hits. Look down or crouch to put it there as a trap: it stays until it's shot. One keg sets off the next. **Hold the right mouse button and walk to pour a trail of powder** (costs no kegs): any shot or explosion lights it, it burns for 2 seconds, and it sets off the kegs that stand in it | gun deck, at the front |
+| **Powder Kegs** | J | Blows up on whatever it hits. Look down or crouch to put it there as a trap: it stays until it's shot. One keg sets off the next. **Hold the right mouse button and walk to pour a trail of powder**: a full keg is enough for about 2 seconds of running, and the bar above your ammo shows what is left in it. You can carry 10. For the powder: any shot or explosion lights it, it burns for 4 seconds, and it sets off the kegs that stand in it | gun deck, at the front |
 
 The keys are in **Setup → Controls → Shoot**, if you want others.
 

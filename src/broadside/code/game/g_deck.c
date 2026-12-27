@@ -175,7 +175,7 @@ static void Powder_Burn( gentity_t *p ) {
 			}
 		} else if ( e->health > 0 && level.time - e->client->powderTime > 300 ) {
 			e->client->powderTime = level.time;
-			G_Damage( e, p, p->parent, NULL, NULL, 18, 0, MOD_POWDER );
+			G_Damage( e, p, p->parent, NULL, NULL, 36, 0, MOD_POWDER );
 		}
 	}
 }

@@ -312,7 +312,7 @@ void G_ShipBotInit( void ) {
 
 		VectorSet( at, i & 1 ? 251 : -251, i & 2 ? 375 : -105, SHIP_MAIN + 24 );
 		pier[i & 1][i >> 1][0] = NearNode( at, 60, qfalse, 0 );
-		VectorSet( at, i & 1 ? 975 : -975, ISLE_Y + ( i & 2 ? 375 : -105 ), 272 );
+		VectorSet( at, i & 1 ? 1195 : -1195, ISLE_Y + ( i & 2 ? 375 : -105 ), 272 );
 		pier[i & 1][i >> 1][1] = NearNode( at, 60, qfalse, 0 );
 		if ( pier[i & 1][i >> 1][0] < 0 || pier[i & 1][i >> 1][1] < 0 ) {
 			G_Printf( "bots: no pier %i: %i %i\n", i, pier[i & 1][i >> 1][0], pier[i & 1][i >> 1][1] );
@@ -577,7 +577,7 @@ static int BestGun( bot_state_t *bs, float dist ) {
 	} guns[] = {
 		{ WP_GAUNTLET, 0, 60, 12 },
 		{ WP_MACHINEGUN, 0, 4000, 20 },
-		{ WP_ROCKET_LAUNCHER, 130, 1000, 80 },
+		{ WP_ROCKET_LAUNCHER, 230, 1000, 80 },
 		{ WP_RAILGUN, 250, 8000, 82 },
 		{ WP_BLUNDER, 0, 380, 80 },
 		{ WP_HARPOON, 180, 950, 66 },
@@ -651,7 +651,7 @@ static void Fight( bot_state_t *bs, gentity_t *self, shipBot_t *b, gentity_t *en
 	if ( level.time - b->enemySeen < 150 + 650 * ( 1 - skill ) || self->client->ps.weaponstate == WEAPON_RAISING || self->client->ps.stats[STAT_LINE] ) {
 		return;
 	}
-	if ( ( weapon == WP_ROCKET_LAUNCHER || weapon == WP_KEG ) && dist < 130 ) {
+	if ( ( weapon == WP_ROCKET_LAUNCHER && dist < 210 ) || ( weapon == WP_KEG && dist < 130 ) ) {
 		return;
 	}
 	if ( ( weapon == WP_GAUNTLET && dist > 80 ) || weapon == WP_MAP ) {

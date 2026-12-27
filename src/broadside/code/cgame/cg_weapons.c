@@ -1675,6 +1675,8 @@ void CG_FireWeapon( centity_t *cent ) {
 }
 
 
+void Boom( vec3_t at, vec3_t dir, float size, float dark, int planks );		// cg_ships.c
+
 /*
 =================
 CG_MissileHitWall
@@ -1744,7 +1746,8 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 		shader = cgs.media.grenadeExplosionShader;
 		sfx = cgs.media.sfx_rockexp;
 		mark = cgs.media.burnMarkShader;
-		radius = 64;
+		radius = 90;
+		Boom( origin, dir, 84, 0.35f, 6 );		// broadside: it reaches far
 		light = 300;
 		isSprite = qtrue;
 		break;

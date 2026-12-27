@@ -220,9 +220,9 @@ extern	float		bg_sailing;		// how fast the ships go, 1 = as usual, 0 = at anchor
 
 // the island
 #define ISLE_Y				-5200	// where it is in the map (maps/broadside.py)
-#define ISLE_X				822		// how far from x = 0 when it's there: its piers end at the rail of the ship
-#define ISLE_WIDE			1010
-#define ISLE_LONG			1520
+#define ISLE_X				1042	// how far from x = 0 when it's there: its piers end at the rail of the ship
+#define ISLE_WIDE			1240
+#define ISLE_LONG			1960
 #define ISLE_NONE			0		// s.weapon of it
 #define ISLE_NEAR			1
 #define ISLE_HERE			2		// s.time2 = when the ship sails
@@ -308,7 +308,7 @@ int BG_ShipContents( const vec3_t p, int contents );
 // broadside: the guns (g_pirateguns.c)
 #define HOOK_FIRE_TIME		500
 #define MAP_REACH			100		// so close to the X, with the map in your hands
-#define POWDER_BURNS		2000	// ms, one heap of it
+#define POWDER_BURNS		4000	// ms, one heap of it
 #define BLUNDER_AMMO		8
 #define BLUNDER_FIRE_TIME	1100
 #define BLUNDER_PELLETS		14
@@ -323,13 +323,17 @@ int BG_ShipContents( const vec3_t p, int contents );
 #define HARPOON_DAMAGE		45
 #define HARPOON_PULL		760
 #define HARPOON_PULL_TIME	1600
-#define CANNON_AMMO			15		// the hand cannon
-#define CANNON_FIRE_TIME	533
+#define CANNON_AMMO			30		// the hand cannon
+#define CANNON_FIRE_TIME	355
 #define CANNON_SPEED		1500
 #define CANNON_GRAVITY		600		// its balls fall: aim higher at the other ship
 #define CANNON_DAMAGE		130
 #define CANNON_BLAST		120		// near it
-#define KEG_AMMO			8		// (a box of them has 4)
+#define CANNON_RADIUS		240
+#define KEG_AMMO			10		// (a box of them has 4)
+#define KEG_MAX				10		// more nobody can carry
+#define KEG_HEAPS			15		// so many heaps of powder are in one (40 or more apart)
+#define AMMO_POURED			WP_GRENADE_LAUNCHER	// ps.ammo of a gun there isn't: heaps that are gone from the keg in your hands
 #define KEG_FIRE_TIME		600
 #define BUTTON_POUR			BUTTON_AFFIRMATIVE	// with kegs in your hands: right mouse button (cg_deck.c)
 #define KEG_SPEED			620
